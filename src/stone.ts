@@ -16,8 +16,9 @@ import {
   Vector3,
   Vector4,
 } from 'three'
-import { Granite, clamp, shearUV } from './geology'
-import type { Pose } from './rig'
+import { clamp } from './core/math'
+import { Granite, shearUV } from './geology'
+import type { Pose } from './core/rig'
 
 const surfaceVertex = /* glsl */ `
   attribute vec3 stone;

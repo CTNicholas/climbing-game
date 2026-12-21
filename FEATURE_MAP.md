@@ -14,8 +14,10 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Shared code
 
-| Shared | Purpose |
-| ------ | ------- |
+| Shared                   | Purpose                                                             |
+| ------------------------ | ------------------------------------------------------------------- |
+| [math](src/core/math.ts) | Clamp, interpolate and smoothly ramp quantities across simulations. |
+| [rig](src/core/rig.ts)   | Exchange poses, limb order, grip and sound cues in world units.     |
 
 ## Not yet migrated
 
@@ -40,7 +42,6 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | `src/light.ts`            | `src/features/scenery`    |
 | `src/main.ts`             | `src/pitch`               |
 | `src/rack.ts`             | `src/features/protection` |
-| `src/rig.ts`              | `src/core`                |
 | `src/steering.ts`         | `src/features/climbing`   |
 | `src/stone.ts`            | `src/features/rock`       |
 | `src/style.css`           | `src/features/controls`   |

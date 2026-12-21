@@ -1,5 +1,5 @@
 import { MathUtils, Vector3, type Group } from 'three'
-import type { Chain } from '../rig'
+import type { Chain } from '../core/rig'
 import { Loft } from './loft'
 import { ribs, weave } from './weave'
 

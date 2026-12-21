@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
-import { clamp, ramp, type Contact } from './geology'
-import { limbs, type Limb, type Pose } from './rig'
+import { clamp, ramp } from './core/math'
+import { type Contact } from './geology'
+import { limbs, type Limb, type Pose } from './core/rig'
 
 const { min, max, abs, exp, hypot } = Math
 export const mass = 74,

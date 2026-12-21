@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Pose } from './rig'
+import type { Pose } from './core/rig'
 
 const V = T.Vector3
 const { sin, cos, PI } = Math

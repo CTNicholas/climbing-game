@@ -1,7 +1,8 @@
 import { Vector2, Vector3 } from 'three'
 import { Anatomy, footDrop, reach } from './anatomy'
-import { Granite, clamp, mix, ramp, type Contact } from './geology'
-import { limbs, side, type Limb, type SoundCue } from './rig'
+import { clamp, mix, ramp } from './core/math'
+import { Granite, type Contact } from './geology'
+import { limbs, side, type Limb, type SoundCue } from './core/rig'
 import { Balance } from './support'
 
 export const step = 1 / 120

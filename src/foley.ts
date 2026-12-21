@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three'
-import type { Pose, SoundCue } from './rig'
+import type { Pose, SoundCue } from './core/rig'
 
 const tau = 2 * Math.PI
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))

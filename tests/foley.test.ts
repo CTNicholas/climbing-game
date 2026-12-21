@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera } from 'three'
 import { Foley } from '../src/foley'
-import { Pose } from '../src/rig'
+import { Pose } from '../src/core/rig'
 
 test('procedural audio draws unsigned fractions on both sides of 0.5', () => {
   const foley = new Foley()

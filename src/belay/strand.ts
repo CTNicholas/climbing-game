@@ -1,5 +1,5 @@
 import { Matrix3, Vector3 } from 'three'
-import type { RockHeight } from '../rig'
+import type { RockHeight } from '../core/rig'
 
 // SI units. Material coordinates run from the first knot towards the brake.
 export const RADIUS = 0.0055

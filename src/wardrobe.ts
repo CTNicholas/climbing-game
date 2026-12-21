@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Chain, Pose } from './rig'
+import type { Chain, Pose } from './core/rig'
 import { Loft } from './wardrobe/loft'
 import { weave } from './wardrobe/weave'
 import { Shoes } from './wardrobe/shoes'

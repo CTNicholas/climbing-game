@@ -1,15 +1,9 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import type { Grip } from './rig'
+import type { Grip } from './core/rig'
 
 const { abs, min, max, floor, exp } = Math
-export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v))
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t
-export function ramp(a: number, b: number, value: number) {
-  const u = clamp((value - a) / (b - a))
-  return u * u * (3 - 2 * u)
-}
-
+import { clamp, mix, ramp } from './core/math'
 function hash(x: number, y: number) {
   let k = Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801)
   k = Math.imul(k ^ (k >>> 15), 2246822507)

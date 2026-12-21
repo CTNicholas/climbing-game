@@ -20,7 +20,7 @@ import {
   type PerspectiveCamera,
 } from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
-import { clamp, ramp } from './geology'
+import { clamp, ramp } from './core/math'
 
 // A small-radius obscurance pass for contact under the fingers, gear and cloth.
 // Samples use view-space metres so the effect doesn't swell as the lens zooms.

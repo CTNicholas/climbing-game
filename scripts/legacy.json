@@ -18,7 +18,6 @@
   "src/light.ts": "src/features/scenery",
   "src/main.ts": "src/pitch",
   "src/rack.ts": "src/features/protection",
-  "src/rig.ts": "src/core",
   "src/steering.ts": "src/features/climbing",
   "src/stone.ts": "src/features/rock",
   "src/style.css": "src/features/controls",

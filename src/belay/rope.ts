@@ -11,7 +11,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three'
-import type { RockHeight } from '../rig'
+import type { RockHeight } from '../core/rig'
 import { RADIUS, type Strand } from './strand'
 
 const RINGS = 168,

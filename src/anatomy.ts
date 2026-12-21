@@ -1,7 +1,8 @@
 import { Euler, Quaternion, Vector3 } from 'three'
-import { clamp, mix, ramp } from './geology'
-import { limbs, Pose, side } from './rig'
-import type { Chain, Limb, RockHeight } from './rig'
+import { clamp, mix, ramp } from './core/math'
+
+import { limbs, Pose, side } from './core/rig'
+import type { Chain, Limb, RockHeight } from './core/rig'
 
 const { max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]

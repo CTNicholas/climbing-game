@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Pose, RockHeight } from './rig'
+import type { Pose, RockHeight } from './core/rig'
 import { Hand } from './alpinist/hands'
 import { head, neck } from './alpinist/head'
 import { finish, V } from './alpinist/surface'

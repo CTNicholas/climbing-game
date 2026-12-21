@@ -1,5 +1,5 @@
 import { Group, Vector3 } from 'three'
-import type { RockHeight } from './rig'
+import type { RockHeight } from './core/rig'
 import { Attachment, Strand } from './belay/strand'
 import { RopeSkin } from './belay/rope'
 import { station } from './belay/station'

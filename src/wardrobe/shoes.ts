@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Chain } from '../rig'
+import type { Chain } from '../core/rig'
 
 // Asymmetric right last, in mm relative to the tip of the big toe.
 // Length, lateral offset, half-width, outsole, rand, vamp.

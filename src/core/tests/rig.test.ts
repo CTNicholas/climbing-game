@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Pose, limbs, side } from '../src/rig'
+import { Pose, limbs, side } from '../rig'
 
 test('pose starts with isolated limb chains and defaults', () => {
   const pose = new Pose()

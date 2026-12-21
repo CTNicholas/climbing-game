@@ -1,6 +1,7 @@
 import { Vector2, Vector3 } from 'three'
-import { clamp } from './geology'
-import { limbs, type Limb } from './rig'
+import { clamp } from './core/math'
+
+import { limbs, type Limb } from './core/rig'
 import { ClimbingPad } from './gamepad'
 import { Steering } from './steering'
 import type { Climb } from './climb'

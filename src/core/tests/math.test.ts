@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clamp, mix, ramp } from '../src/geology'
+import { clamp, mix, ramp } from '../math'
 
 test('clamp respects default and explicit bounds', () => {
   assert.equal(clamp(-2), 0)

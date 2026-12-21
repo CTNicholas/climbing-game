@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { RockHeight } from '../rig'
+import type { RockHeight } from '../core/rig'
 
 const silver = 0xcbd0cd,
   bright = 0xe4e3db,

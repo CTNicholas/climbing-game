@@ -5,7 +5,7 @@ import { Belay } from '../src/belay'
 import { Climb, step } from '../src/climb'
 import type { Granite, Contact } from '../src/geology'
 import { reach, upper, lower } from '../src/anatomy'
-import type { Limb } from '../src/rig'
+import type { Limb } from '../src/core/rig'
 import { rock as wall, station } from './granite'
 
 const limbs: Limb[] = [0, 1, 2, 3]

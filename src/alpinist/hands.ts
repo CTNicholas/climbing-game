@@ -12,8 +12,8 @@ import {
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { Chain, RockHeight } from '../rig'
-import { clamp, ramp } from '../geology'
+import type { Chain, RockHeight } from '../core/rig'
+import { clamp, ramp } from '../core/math'
 
 const { cos, sin, min, max, exp } = Math
 const up = new Vector3(0, 1, 0)
