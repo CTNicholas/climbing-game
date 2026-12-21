@@ -3,6 +3,7 @@ import type { Climb } from './climb'
 import { clamp, ramp } from '../../core/math'
 import { type Contact } from '../rock'
 import { limbs, side, type Limb } from '../../core/rig'
+import { nearbyTouch } from './touch'
 
 export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number) {
   const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.15 : 2)
@@ -33,7 +34,7 @@ export class Steering {
   private last: Limb | null = null
   private travel = 0
   private offset = new Vector2()
-  private pending: Contact | null = null
+  private pending: { target: Contact | null; released: boolean } | null = null
   constructor(private game: Climb) {}
 
   get selected() {
@@ -63,39 +64,52 @@ export class Steering {
 
   point(patch: Contact | null) {
     const i = this.begin()
-
-    this.pending = i === null && this.manual !== null && this.game.moving !== null ? patch : null
-    if (i !== null) this.game.aim(i, patch)
+    if (i === null) {
+      if (this.manual === null || this.game.moving === null || this.game.status !== 'climbing') return false
+      this.pending = { target: patch, released: false }
+    } else {
+      this.pending = null
+      this.game.aim(i, patch)
+    }
+    return true
   }
 
   drive(x: number, y: number, dt: number) {
     const amount = Math.hypot(x, y)
     if (!amount) {
       this.travel = 0
-      if (this.pending && this.game.moving === null) this.point(this.pending)
+      if (this.pending && this.game.moving === null) {
+        const { target, released } = this.pending
+        this.pending = null
+        if (this.game.status !== 'climbing') this.manual = null
+        else if (this.point(target) && released) this.release(true)
+      }
       return
     }
     this.pending = null
     const i = this.begin()
     if (i === null) return
-    const tip = this.game.pose.limbs[i].tip
+    const { root, end, tip } = this.game.pose.limbs[i]
     const aim = this.game.movements[i]!.target?.point ?? tip
     this.travel += dt
     const step = (dt * (0.27 + 0.69 * ramp(0.035, 0.23, this.travel))) / Math.max(1, amount)
 
     const origin = this.game.drawing ? aim : tip
-    this.offset.set(aim.x - origin.x + x * step, aim.y - origin.y + y * step).clampLength(0, 0.075)
-    this.game.aim(
-      i,
-      this.game.wall.contact(
-        clamp(origin.x + this.offset.x, -1.78, 1.78),
-        clamp(origin.y + this.offset.y, -2.25, 5.6),
-        i >= 2,
-      ),
-    )
+    let lateral = aim.x - origin.x + x * step
+    if (i >= 2 && !x) {
+      const straight = ramp(0.69, 0.82, end.distanceTo(root))
+      const recess = ramp(0.32, 0.55, root.z - end.z)
+      lateral = (root.x - tip.x) * straight * recess * step * Math.max(0, y)
+    }
+    this.offset.set(lateral, aim.y - origin.y + y * step).clampLength(0, 0.075)
+    const xAim = clamp(origin.x + this.offset.x, -1.78, 1.78)
+    const u = i < 2 ? xAim : this.game.body.toeX(i, xAim)
+    const ceiling = i < 2 ? 5.6 : Math.min(5.6, this.game.body.maxToeHeight(i, u))
+    const v = clamp(origin.y + this.offset.y, -2.25, ceiling)
+    this.game.aim(i, this.game.wall.contact(u, v, i >= 2))
   }
 
-  grip(dragged = false) {
+  grip(pointing = false) {
     const i = this.live
     if (i === null || this.game.drawing) return false
     const to = this.game.movements[i]!.target
@@ -103,10 +117,33 @@ export class Steering {
     if (
       !to ||
       this.game.preview(i, to) === 'out' ||
-      (!dragged && Math.hypot(tip.x - to.point.x, tip.y - to.point.y) > 0.085)
+      (!pointing && Math.hypot(tip.x - to.point.x, tip.y - to.point.y) > 0.085)
     ) {
       return false
     }
+    return this.commit(i)
+  }
+
+  release(pointing: boolean) {
+    if (this.pending) {
+      this.pending.released = true
+      return true
+    }
+    if (this.grip(pointing)) return true
+    const i = this.live
+    if (i === null || this.game.drawing) return false
+    if (this.game.movements[i]!.target && !this.game.supports[i].touch) {
+      const touch = nearbyTouch(this.game.body, this.game.wall, i, this.game.pose.limbs[i].tip)
+      if (!touch) {
+        this.cancel()
+        return true
+      }
+      this.game.aim(i, touch)
+    }
+    return this.commit(i)
+  }
+
+  private commit(i: Limb) {
     this.game.place(i)
     this.last = i
     this.manual = null

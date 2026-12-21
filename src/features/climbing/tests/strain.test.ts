@@ -103,6 +103,7 @@ test('a forced slip warns with a visible limb tremor before the shot tightens, t
       hand.set({ ...hand.patch!, purchase: 0.45 })
     }
     release(1)
+    const released = climb.time
     const p = climb.pose
     const limb = p.limbs[feet ? 3 : 0]
     let shaky = 0,
@@ -118,8 +119,10 @@ test('a forced slip warns with a visible limb tremor before the shot tightens, t
       peak = Math.max(peak, p.panic)
     }
     assert.equal(climb.falls, 1)
+    const delay = climb.time - released
+    assert.ok(delay > 1 && delay < 1.18, `fell after ${delay}s on ${feet ? 'two feet' : 'one hand'}`)
     assert.ok(
-      shaky >= 0.42 && warning > 0.23 && warning < 0.85 && peak > 0.8,
+      shaky >= 0.42 && warning > 0.58 && warning < 0.85 && peak > 0.8,
       JSON.stringify({ feet, shaky, warning, peak }),
     )
     assert.ok(p.limbs.every((a) => a.strain === 0))
@@ -143,6 +146,24 @@ test('a sound one-arm hang can ride out the initial jolt without a false fall wa
   const arm = climb.pose.limbs[0]
   assert.ok(arm.contact && arm.load > 650 && arm.strain > 0.2)
   assert.equal(climb.pose.panic, 0)
+  assert.equal(climb.falls, 0)
+})
+
+test('a late reach can still save the stance almost a second after the last hand comes off', () => {
+  const { climb, run, release } = stance()
+  const hold = climb.supports[1].patch!
+  release(0)
+  run(60)
+  release(1)
+  run(60)
+  climb.lift(1)
+  climb.aim(1, hold)
+  climb.place(1)
+  run(48)
+  const [, hand, left, right] = climb.pose.limbs
+  assert.ok(!hand.contact && left.contact && right.contact && climb.pose.panic > 0.8)
+  run(120)
+  assert.ok(hand.contact && hand.tip.equals(hold.point) && left.contact && right.contact)
   assert.equal(climb.falls, 0)
 })
 

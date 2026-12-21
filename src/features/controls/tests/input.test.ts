@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { fireEvent, getByRole } from '@testing-library/dom'
+import { fireEvent, getByRole, queryByRole } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
+import type { Vector3 } from 'three'
 import { Belay } from '../../rope'
 import { CameraRig } from '../../camera'
 import { Climb } from '../../climbing'
@@ -146,20 +147,29 @@ test('empty left drag, middle-button drag and plain wheel are inert', () => {
   dom.window.close()
 })
 
-test('releasing a quick drag lets the trailing shoe finish at that spot without another click', () => {
+function onWall() {
   const { dom, canvas, input, game, rig } = boot()
-  const tick = () => {
-    input.step(1 / 120)
-    game.tick()
-    rig.update(game.pose, 1 / 120)
+  const tick = (count = 1) => {
+    for (let i = 0; i < count; i++) {
+      input.step(1 / 120)
+      game.tick()
+      rig.update(game.pose, 1 / 120)
+    }
   }
-  for (let i = 0; i < 120; i++) tick()
+  const at = (point: Vector3) => {
+    const { x, y } = rig.project(point)
+    return { pointerId: 1, clientX: x, clientY: y, button: 0 }
+  }
+  tick(120)
+  return { dom, canvas, input, game, rig, tick, at }
+}
+
+test('releasing a quick drag lets the trailing shoe finish at that spot without another click', () => {
+  const { dom, canvas, input, game, tick, at } = onWall()
   const shoe = game.pose.limbs[2]
-  const from = rig.project(shoe.tip)
   const goal = rock.contact(-0.4, 0.47, true).point
-  const to = rig.project(goal)
-  const start = { pointerId: 1, clientX: from.x, clientY: from.y, button: 0 }
-  const end = { ...start, clientX: to.x, clientY: to.y }
+  const start = at(shoe.tip)
+  const end = at(goal)
   fireEvent.pointerDown(canvas, start)
   fireEvent.pointerMove(canvas, end)
   for (let i = 0; i < 12; i++) tick()
@@ -177,6 +187,120 @@ test('releasing a quick drag lets the trailing shoe finish at that spot without 
   assert.ok(shoe.contact && shoe.tip.distanceTo(goal) < 0.008)
   assert.equal(game.moves, 1)
   assert.equal(game.falls, 0)
+  dom.window.close()
+})
+
+test('clicking to place a trailing limb ends pointer control immediately and keeps the clicked spot', () => {
+  const { dom, canvas, input, game, rig, tick, at } = onWall()
+  const shoe = game.pose.limbs[2]
+  const goal = rock.contact(-0.4, 0.47, true).point
+  const start = at(shoe.tip)
+  const end = at(goal)
+  fireEvent.pointerDown(canvas, start)
+  fireEvent.pointerUp(canvas, start)
+  assert.equal(game.moving, null)
+  fireEvent.pointerMove(canvas, end)
+  tick(8)
+  assert.ok(rig.locked && input.steering.live === 2 && shoe.tip.distanceTo(goal) > 0.3)
+  fireEvent.pointerDown(canvas, end)
+  fireEvent.pointerUp(canvas, end)
+  assert.equal(input.steering.live, null)
+  assert.ok(!rig.locked && !shoe.contact)
+  fireEvent.pointerMove(canvas, start)
+  tick(100)
+  assert.ok(shoe.contact && shoe.tip.distanceTo(goal) < 0.008)
+  assert.equal(game.moves, 1)
+  dom.window.close()
+})
+
+test('releasing beyond arm span ends the drag at the wall instead of following the next mouse move', () => {
+  const { dom, canvas, input, game, rig, tick, at } = onWall()
+  const arm = game.pose.limbs[1]
+  const start = at(arm.tip)
+  const far = at(rock.contact(1.41, 2.12, false).point)
+  fireEvent.pointerDown(canvas, start)
+  fireEvent.pointerMove(canvas, far)
+  tick(54)
+  const stop = arm.tip.clone()
+  assert.ok(input.steering.live === 1 && !arm.contact)
+  fireEvent.pointerUp(canvas, far)
+  fireEvent.pointerMove(canvas, start)
+  assert.equal(input.steering.live, null)
+  assert.ok(!rig.locked)
+  tick(120)
+  assert.ok(game.supports[1].touch && !arm.hang && arm.tip.distanceTo(stop) < 0.18)
+  assert.equal(game.moving, null)
+  assert.equal(game.moves, 0)
+  dom.window.close()
+})
+
+test('a single click after steering to the limit ends the move even if the key is still down', () => {
+  for (const [i, select, code] of [
+    [2, 'KeyA', 'KeyW'],
+    [1, 'KeyD', 'KeyD'],
+  ] as const) {
+    const { dom, canvas, input, game, tick } = onWall()
+    fireEvent.keyDown(document, { code: 'Space' })
+    fireEvent.keyDown(document, { code: select })
+    fireEvent.keyUp(document, { code: select })
+    fireEvent.keyUp(document, { code: 'Space' })
+    fireEvent.keyDown(document, { code })
+    tick(240)
+    assert.equal(input.steering.live, i)
+    const stop = game.pose.limbs[i].tip.clone()
+    const click = { pointerId: 1, clientX: 80, clientY: 90, button: 0 }
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    assert.equal(input.steering.live, null)
+    tick(140)
+    fireEvent.keyUp(document, { code })
+    assert.equal(game.moving, null)
+    assert.ok(game.supports[i].touch && game.pose.limbs[i].tip.distanceTo(stop) < 0.18, `limb ${i}`)
+    dom.window.close()
+  }
+})
+
+test('a second drag released before the first lands runs once, unless cancelled', () => {
+  for (const cancel of [false, true]) {
+    const { dom, canvas, input, game, tick, at } = onWall()
+    const first = rock.contact(-0.4, 0.47, true).point
+    const second = rock.contact(0.405, 0.67, true).point
+    const [, , left, right] = game.pose.limbs
+    const start = right.tip.clone()
+    for (const [shoe, goal] of [
+      [left, first],
+      [right, second],
+    ] as const) {
+      fireEvent.pointerDown(canvas, at(shoe.tip))
+      fireEvent.pointerMove(canvas, at(goal))
+      tick(6)
+      fireEvent.pointerUp(canvas, at(goal))
+    }
+    assert.ok(!left.contact && right.contact && input.steering.live === null)
+    if (cancel) fireEvent.keyDown(document, { code: 'Escape', key: 'Escape' })
+    fireEvent.pointerMove(canvas, at(start))
+    tick(170)
+    assert.ok(left.contact && left.tip.distanceTo(first) < 0.008)
+    assert.ok(right.contact && right.tip.distanceTo(cancel ? start : second) < 0.008)
+    assert.equal(game.moves, cancel ? 1 : 2)
+    assert.equal(game.moving, null)
+    assert.equal(input.steering.live, null)
+    dom.window.close()
+  }
+})
+
+test('letting go away from the wall releases just that hand and unlocks the pointer', () => {
+  const { dom, canvas, input, game, rig, tick, at } = onWall()
+  const arm = game.pose.limbs[1]
+  const off = { pointerId: 1, clientX: 3600, clientY: -900, button: 0 }
+  fireEvent.pointerDown(canvas, at(arm.tip))
+  fireEvent.pointerMove(canvas, off)
+  fireEvent.pointerUp(canvas, off)
+  fireEvent.pointerMove(canvas, at(arm.tip))
+  tick(90)
+  assert.ok(arm.hang > 0.9 && !game.supports[1].touch && !rig.locked)
+  assert.equal(input.steering.live, null)
+  assert.equal(game.pose.limbs.filter((c) => c.contact).length, 3)
   dom.window.close()
 })
 
@@ -207,6 +331,44 @@ test('only deliberate limb selection shows a name; grips, misses and releases ha
   input.draw()
   assert.ok(selection.hidden)
   assert.equal(document.querySelector('#mark, [data-state]'), null)
+  dom.window.close()
+})
+
+test('hold feedback clears on a new reach, lost contact, camera change or pause, without replaying', () => {
+  const { dom, input, game, rig } = boot()
+  const marks = () => queryByRole(document.body, 'img', { name: /medium hold/i })
+  const draw = () => {
+    input.draw()
+    return marks()
+  }
+  const place = () => {
+    input.reset()
+    rig.reset(game.pose)
+    input.placed(0, 'medium')
+    for (let k = 0; k < 20; k++) game.tick()
+    assert.ok(draw())
+  }
+  place()
+  input.steering.select(3)
+  input.steering.point(rock.contact(0.131, 0.237, true))
+  assert.equal(draw(), null)
+  place()
+  game.letGo()
+  assert.equal(draw(), null)
+  place()
+  rig.camera.rotateY(Math.PI)
+  rig.camera.updateMatrixWorld()
+  assert.equal(draw(), null)
+  for (const code of ['KeyP', 'KeyH']) {
+    place()
+    fireEvent.keyDown(document, { code })
+    assert.equal(marks(), null)
+    fireEvent.keyDown(document, { code })
+    assert.equal(draw(), null)
+  }
+  place()
+  input.reset()
+  assert.equal(draw(), null)
   dom.window.close()
 })
 

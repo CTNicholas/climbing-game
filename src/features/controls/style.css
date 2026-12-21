@@ -82,6 +82,37 @@ h1,
   opacity: 0;
   pointer-events: none;
 }
+#hold-quality {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% -50%;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+  color: #adffd4;
+}
+#hold-quality[data-quality='medium'] {
+  color: #ffd182;
+}
+#hold-quality[data-quality='poor'] {
+  color: #ff8878;
+}
+#hold-quality span {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  transform: skewX(-14deg);
+  background: currentColor;
+  box-shadow:
+    0 0 0 1px #12171496,
+    0 1px 5px #0b100ec9;
+}
+#hold-quality[data-quality='poor'] span:nth-child(n + 2),
+#hold-quality[data-quality='medium'] span:last-child {
+  background: #fbf8f0;
+  opacity: 0.3;
+}
 #hint,
 #selection,
 #readout,

@@ -6,7 +6,7 @@ Advance the fixed step before drawing. Cap elapsed time after tab switches and d
 
 Load the chosen granite face alongside the hand and valley assets. The anchor, camera, rope and both climbers use that face. Each reset applies the current starting position and team seat and clears the local gear, chalk and movement. Use one lighting clock for the sun, scenery and developer slider, independent of simulation time.
 
-Send each landing to the sound and dust systems, with lingering chalk only for handholds. Send local slip risk to the light and audio mix and camera focus to the final render pass. Each avatar carries its own drawn and placed gear.
+Send each landing to the sound and dust systems, with lingering chalk only for handholds. Pass a scored landing's hold quality to the local controls only. Send local slip risk to the light and audio mix and camera focus to the final render pass. Each avatar carries its own drawn and placed gear.
 
 ## Files
 

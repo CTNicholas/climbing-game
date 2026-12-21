@@ -36,8 +36,9 @@ async function openPitch() {
   const sound = new Foley()
   const stone = new Stone(wall, scans)
   const belay = new Belay(wall.height, master)
-  const game = new Climb(wall, belay, (name, at, strength, i) => {
+  const game = new Climb(wall, belay, (name, at, strength, i, quality) => {
     sound.play(name, at, strength)
+    if (quality && i !== undefined) input.placed(i, quality)
     if (name === 'hand') stone.deposit(at)
     if (name === 'hand' || name === 'slip' || name === 'foot')
       stone.puff(at, strength * (i !== undefined && i > 1 ? 0.41 : 1), name === 'slip')

@@ -246,12 +246,12 @@ export class Hand {
     return lift
   }
 
-  private wrist(chain: Chain, dt: number) {
+  private wrist(chain: Chain, dt: number, braced: boolean) {
     const { x, y, z, mesh, direction, desired, bones } = this
     mesh.position.copy(chain.end)
     y.subVectors(chain.tip, chain.end).normalize()
     if (y.lengthSq() < 0.01) y.copy(up)
-    z.copy(outward).lerp(chain.normal, chain.contact ? 0.41 : 0.09)
+    z.copy(outward).lerp(chain.normal, braced ? 0.72 : chain.contact ? 0.41 : 0.09)
 
     z.lerp(desired.set(this.side, 0, 0.48), chain.hang)
     desired.crossVectors(y, z)
@@ -261,9 +261,10 @@ export class Hand {
     x.normalize()
     if (desired.lengthSq() < 0.002) desired.copy(x)
     desired.normalize()
-    const rest =
-      (0.394 - 0.193 * this.hook + 0.17 * max(0, -y.z - 0.51)) * (1 - chain.hang) - 0.045 * chain.hang
-    const lift = chain.contact ? this.clearPalm(rest) : rest
+    const rest = braced
+      ? 0.09
+      : (0.394 - 0.193 * this.hook + 0.17 * max(0, -y.z - 0.51)) * (1 - chain.hang) - 0.045 * chain.hang
+    const lift = chain.contact || braced ? this.clearPalm(rest) : rest
     this.lift += (lift - this.lift) * (dt ? 1 - exp(-28 * dt) : 1)
     const delta = Math.atan2(direction.crossVectors(x, desired).dot(y), x.dot(desired))
     x.applyAxisAngle(y, dt ? clamp(delta, -dt * 10, dt * 10) : delta)
@@ -313,9 +314,10 @@ export class Hand {
     return padBase.z + y.z * forward + z.z * depth - surface
   }
 
-  private pad(f: Digit, base: Vector3, thumb: boolean, coupling: number, tip: Vector3) {
+  private pad(f: Digit, base: Vector3, thumb: boolean, coupling: number, tip: Vector3, braced: boolean) {
     const { point, anchor, padBase, x, y, z, mesh } = this
     let across = thumb ? f.lateral + 0.012 * this.hook : f.lateral * (1.046 - 0.081 * this.hook)
+    if (braced) across *= 1.16
     if (f.lateral === 0) {
       const r = f.radius
       const slope =
@@ -329,7 +331,7 @@ export class Hand {
       dz = anchor.z + f.radius - base.z
     const low = Math.sqrt(max(0.0001, f.chord(thumb ? 1.18 : 1.65, coupling) - dx * dx))
     const high = Math.sqrt(max(0.0001, f.chord(thumb ? 0.56 : 0.36, coupling) - dx * dx))
-    const preferred = clamp(Math.hypot(dy, dz), low, high)
+    const preferred = braced && !thumb ? high : clamp(Math.hypot(dy, dz), low, high)
     const start = clamp(Math.atan2(dz, dy), -1.29, 0.12)
     padBase
       .copy(mesh.position)
@@ -337,7 +339,9 @@ export class Hand {
       .addScaledVector(y, base.y)
       .addScaledVector(z, base.z)
     let best = Infinity
-    for (const reach of [preferred, high, low]) {
+    for (let trial = 0; trial < 3; trial++) {
+      const reach = trial === 0 ? preferred : trial === 1 ? high : low
+      if (trial && reach === preferred) continue
       const gap = (angle: number) => this.gap(reach * cos(angle), reach * sin(angle), f.radius)
       let angle = start,
         dist = gap(start)
@@ -407,16 +411,17 @@ export class Hand {
 
   update(chain: Chain, dt: number, time = 0) {
     const { cam } = chain
-    const grip =
-      chain.grip === 'crimp' ? 0.91 : chain.grip === 'jam' ? 0.63 : chain.grip === 'ledge' ? 0.48 : 0.09
-    const hook = chain.contact ? min(1, grip + chain.load / 2050) : 0.18
-    this.hook += (hook - this.hook) * (dt ? 1 - exp(-25 * dt) : 1)
-    this.wrist(chain, dt)
-    this.settle(chain, time)
     const free =
       chain.contact || cam !== null
         ? 0
         : ramp(0.003, 0.069, chain.tip.z - this.height(chain.tip.x, chain.tip.y))
+    const braced = !chain.contact && cam === null && chain.hang < 0.001 && !free
+    const grip =
+      chain.grip === 'crimp' ? 0.91 : chain.grip === 'jam' ? 0.63 : chain.grip === 'ledge' ? 0.48 : 0.09
+    const hook = chain.contact ? min(1, grip + chain.load / 2050) : braced ? 0 : 0.18
+    this.hook += (hook - this.hook) * (dt ? 1 - exp(-25 * dt) : 1)
+    this.wrist(chain, dt, braced)
+    this.settle(chain, time)
     for (const [i, f] of this.fingers.entries()) {
       const thumb = f.start === 31
       const base = this.bones[f.start].position
@@ -430,7 +435,7 @@ export class Hand {
         else if (i === 1) goal.set(0.012, stemY + 0.011, stemZ - 0.02)
         else if (i === 2) goal.set(0.022, stemY - 0.004, stemZ - 0.01)
         else goal.set(0.035, stemY - 0.017, stemZ + 0.004)
-      } else if (free < 1) this.pad(f, base, thumb, coupling, chain.tip)
+      } else if (free < 1) this.pad(f, base, thumb, coupling, chain.tip, braced)
       if (free > 0) {
         const v = this.direction,
           rest = chain.hang

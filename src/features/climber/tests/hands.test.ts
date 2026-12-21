@@ -161,6 +161,49 @@ test('after a reach into open air each shoulder rolls back, the wrist follows th
   }
 })
 
+test('an unweighted hand rests palm-down with spread fingers instead of crimping smooth granite', () => {
+  for (const [i, x, y] of [
+    [0, 0.198, 1.66],
+    [1, 0.38, 1.53],
+  ] as const) {
+    const climb = new Climb(rock, new Belay(rock.height, station))
+    const arm = climb.pose.limbs[i]
+    const hand = new Hand(i ? 1 : -1, source, rock.height)
+    const target = rock.contact(x, y, false)
+    for (let frame = 0; frame < 140; frame++) {
+      if (frame === 48) {
+        climb.lift(i)
+        climb.aim(i, target)
+      }
+      if (frame === 72) climb.place(i)
+      climb.tick()
+      climb.tick()
+      hand.update(arm, frame ? 1 / 60 : 0, climb.time)
+    }
+    assert.ok(arm.tip.equals(target.point) && !arm.contact && !arm.hang)
+    const bones = hand.mesh.skeleton.bones
+    const bends = origins.slice(0, 4).map((k) => {
+      const first = bones[k + 1].position.clone().sub(bones[k].position)
+      return first.angleTo(bones[k + 2].position.clone().sub(bones[k + 1].position))
+    })
+    const gap = (v: Vector3) => v.z - rock.height(v.x, v.y)
+    const pads = hand.pads.slice(0, 4).map(gap)
+    const spread = hand.pads[0].distanceTo(hand.pads[3])
+    const wrist = gap(arm.end)
+    const state = JSON.stringify({ i, wrist, bends, spread, pads })
+    assert.ok(wrist > 0.024 && wrist < 0.052, state)
+    assert.ok(Math.max(...bends) < 0.52 && spread > 0.066, state)
+    assert.ok(pads.filter((d) => d > 0 && d < 0.018).length >= 3, state)
+    const planted = hand.pads.map((pad) => pad.clone())
+    arm.hang = 0.0001
+    for (let k = 0; k < 30; k++) hand.update(arm, 1 / 60)
+    assert.ok(
+      hand.pads.every((pad, j) => pad.distanceTo(planted[j]) < 0.002),
+      'interpolated palm curled',
+    )
+  }
+})
+
 test('skinned hands reach real rock without lengthening, including through the release and catch', () => {
   const sim = new Climb(rock, new Belay(rock.height, station))
   const hands = [-1, 1].map((side) => new Hand(side, source, rock.height))

@@ -12,9 +12,13 @@ Use Node 24+, a desktop browser with WebGL 2 and hardware acceleration, and Bun 
 
 Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. Change direction at any point before committing. Read the rock and the limb itself: there are no hold labels or targeting rings.
 
-A catch can stir a faint puff of chalk; a brush sends a few grains downwards. You can rest a palm or shoe on blank rock, but it won't hold your weight. If a loaded limb starts shaking, shift your weight or find a better hold. Faster breathing, a heartbeat and a brief change in peripheral light warn of an imminent slip. A deliberate drop is immediate.
+After a hand or shoe grips, count the bright strokes beside it: **one is poor, two are medium, three are good**. They fade away within a second. A catch can stir a faint puff of chalk; a brush sends a few grains downwards. On blank stone the hand rests palm-flat or the shoe presses against the wall. Neither takes weight or shows a grade.
 
-- **WASD** steers the suggested hand or foot. **Left click** grips at the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again. A fast drag can get ahead of a hand or foot. Release over a reachable spot and the limb will catch up and settle there.
+For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness.
+
+If a loaded limb starts shaking, shift your weight or find a better hold. Faster breathing, a heartbeat and a brief change in peripheral light warn of an imminent slip. A failing grip takes about 0.9 seconds to give way. A deliberate drop is immediate.
+
+- **WASD** steers the suggested hand or foot. **Left click** confirms the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again. One release is enough, even if the limb is still catching up. If the target is too far away, the limb tries to rest on nearby rock. You can start the next drag while the first is landing.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
 - **Right click** cancels an active reach or undoes the last placement. Hold it still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.

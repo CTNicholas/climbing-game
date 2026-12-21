@@ -4,8 +4,8 @@ import { clamp } from '../../core/math'
 import { limbs, type Limb } from '../../core/rig'
 import { ClimbingPad } from './gamepad'
 import { DeveloperMenu, type Clock } from './developer'
-import { Steering } from '../climbing'
-import type { Climb } from '../climbing'
+import { HoldMarks } from './hold-marks'
+import { Steering, type Climb, type HoldQuality } from '../climbing'
 import type { CameraRig } from '../camera'
 import type { GearAction } from '../protection'
 import type { Foley } from '../sound'
@@ -26,6 +26,7 @@ export class Input {
   private notice = element('notice')
   private noticeUntil = 0
   private selection = element('selection')
+  private readonly marks = new HoldMarks()
   private key = new Set<string>()
   private pad = new ClimbingPad()
   private developer?: DeveloperMenu
@@ -169,6 +170,7 @@ export class Input {
     this.game.charging = false
     this.steering.cancel()
     this.selection.hidden = true
+    this.marks.clear()
     this.canvas.removeAttribute('data-aim')
   }
   reset() {
@@ -199,7 +201,7 @@ export class Input {
   }
   private finish() {
     if (this.game.drawing) return this.gear('place')
-    if (!this.steering.grip(this.active === 'limb')) return
+    if (!this.steering.release(this.pointing)) return
     this.rig.locked = this.pointing = this.armed = false
     this.waitForNeutral = true
   }
@@ -208,6 +210,9 @@ export class Input {
     this.rig.locked = this.pointing = this.armed = false
     this.waitForNeutral = true
     this.backTime = 0
+  }
+  placed(i: Limb, quality: HoldQuality) {
+    this.marks.show(i, quality, this.game.time)
   }
   notify(message: string, duration = 2.7) {
     this.notice.textContent = message
@@ -334,7 +339,7 @@ export class Input {
       this.active = e.button === 2 ? 'turn' : 'look'
     else if (e.button === 2) this.active = 'back'
     else if (e.shiftKey) this.active = 'lean'
-    else if (this.steering.live !== null) this.active = 'grip'
+    else if (this.pointing || this.steering.live !== null) this.active = 'grip'
     else if ((this.touch = this.closest()) !== null) {
       this.active = 'limb'
       this.interacted = true
@@ -344,8 +349,7 @@ export class Input {
     const i = this.steering.selected
     const patch = this.target(i)
     if (!this.pointing && this.active !== 'limb' && this.game.preview(i, patch) === 'out') return
-    this.steering.point(patch)
-    this.rig.locked = this.pointing = this.steering.live !== null
+    this.rig.locked = this.pointing = this.steering.point(patch)
   }
   private move(e: PointerEvent) {
     if (this.paused || (this.id !== -1 && e.pointerId !== this.id)) return
@@ -480,6 +484,8 @@ export class Input {
     const { status, time } = this.game
     this.developer?.update(this.game.pose.breathRate)
     const ready = status !== 'sent' && status !== 'resting' && !this.paused && !this.rig.free
+    if (ready) this.marks.draw(this.game, this.rig)
+    else this.marks.clear()
     this.notice.classList.toggle(
       'fade',
       time >= this.noticeUntil || (!this.rig.free && (status === 'sent' || status === 'caught')),

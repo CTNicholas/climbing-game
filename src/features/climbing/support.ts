@@ -10,7 +10,14 @@ const lever = new Vector3(),
   change = new Vector3(),
   t = new Vector3()
 
+const solidPurchase = 0.81
 export const takesWeight = (c: Contact) => c.grip !== 'none' && c.purchase >= 0.16
+export type HoldQuality = 'poor' | 'medium' | 'good'
+
+export function holdQuality(i: Limb, c: Contact): HoldQuality {
+  if (c.purchase < (i < 2 ? 0.44 : 0.54)) return 'poor'
+  return c.purchase < solidPurchase ? 'medium' : 'good'
+}
 
 export class Support {
   touch: Contact | null = null
@@ -31,12 +38,17 @@ export class Support {
     this.share = 1
   }
 
+  slips(losing: boolean, dt: number) {
+    this.slipping = clamp(this.slipping + dt * (losing ? 1 / 0.9 : -3.6))
+    return this.slipping >= 1
+  }
+
   warn(a: Chain, overreach: number, tipping: number, dt: number) {
-    const weak = ramp(0.81, 0.32, this.patch!.purchase)
+    const weak = ramp(solidPurchase, 0.32, this.patch!.purchase)
     const pressure = ramp(0.77 - 0.44 * weak, 1 - 0.29 * weak, this.fraction)
     const tiring = ramp(0.57, 1, a.fatigue) * ramp(0, 80, a.load)
     const losing = a.fatigue >= 1 || this.overload > 0.183 || overreach > 0.038 || tipping > 0.49
-    this.slipping = clamp(this.slipping + dt * (losing ? 1 / 0.68 : -3.6))
+    const slipped = this.slips(losing, dt)
     const target = max(
       pressure * (0.45 + weak * 0.25),
       tiring,
@@ -46,7 +58,7 @@ export class Support {
     )
     a.strain += (target - a.strain) * (1 - exp(-dt * (target > a.strain ? 14 : 7)))
     if (a.strain < 0.001) a.strain = 0
-    return this.slipping >= 1
+    return slipped
   }
 
   prepare(i: Limb, pose: Pose) {

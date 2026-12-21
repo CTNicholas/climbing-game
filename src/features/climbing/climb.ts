@@ -3,7 +3,8 @@ import { Anatomy, reach } from './anatomy'
 import { clamp, mix, ramp } from '../../core/math'
 import { Granite, type Contact } from '../rock'
 import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
-import { Balance, takesWeight } from './support'
+import { Balance, holdQuality, takesWeight, type HoldQuality } from './support'
+import { canTouch, nearbyTouch } from './touch'
 import { followAim } from './steering'
 import { Breathing } from './breath'
 import { Draw } from './draw'
@@ -19,7 +20,13 @@ export interface Strand {
   step(dt: number, tie: Vector3, velocity: Vector3, takeIn: boolean, resting?: boolean): Vector3
   tension: number
 }
-export type Feedback = (name: SoundCue, position: Vector3, strength: number, i?: Limb) => void
+export type Feedback = (
+  name: SoundCue,
+  position: Vector3,
+  strength: number,
+  i?: Limb,
+  quality?: HoldQuality,
+) => void
 export type Status = 'climbing' | 'resting' | 'falling' | 'caught' | 'sent'
 export type Preview = 'out' | 'poor' | 'thin' | 'good'
 type Reach = {
@@ -29,6 +36,7 @@ type Reach = {
   released: number
   commit: boolean
   action: 'reach' | 'return' | 'undo' | 'shake' | 'gear'
+  bracing?: boolean
   handling?: boolean
   draw?: Draw
 }
@@ -156,7 +164,12 @@ export class Climb {
     const a = this.pose.limbs[i]
     const point = contact.point
     if (abs(point.x) > 1.78 || point.y > 5.6 || point.y < -2.25) return 'out'
-    if (i >= 2 && point.y > this.body.maxToeHeight(i, point.x) + 0.004) return 'out'
+    if (
+      i >= 2 &&
+      (abs(point.x - this.body.toeX(i, point.x)) > 0.004 ||
+        point.y > this.body.maxToeHeight(i, point.x) + 0.004)
+    )
+      return 'out'
     this.body.joint(i, point, targetJoint)
     const range = a.root.distanceTo(targetJoint)
     const lower = i < 2 ? 0.158 : 0.279
@@ -164,7 +177,7 @@ export class Climb {
     if (range > reach[i] + extra || range < lower - 0.168) return 'out'
     if (!takesWeight(contact)) return 'poor'
 
-    return contact.purchase < (i < 2 ? 0.44 : 0.54) || range > reach[i] - 0.008 || range < lower + 0.01
+    return holdQuality(i, contact) === 'poor' || range > reach[i] - 0.008 || range < lower + 0.01
       ? 'thin'
       : 'good'
   }
@@ -193,6 +206,7 @@ export class Climb {
         return
       }
       move.action = 'return'
+      move.bracing = false
       move.target = move.old
     }
     move.commit = true
@@ -334,7 +348,7 @@ export class Climb {
       this.status = 'climbing'
       this.seat = null
     }
-    this.body.solve(dt, this.time)
+    this.body.solve(dt, this.time, this.supports)
   }
 
   cancelInput() {
@@ -407,24 +421,24 @@ export class Climb {
     a.hang = hand && !to ? min(1, a.hang + dt * 3.8) : max(0, a.hang - dt * 4.5)
     const point = a.hang ? a.end : a.tip
     if (to) {
-      wish.copy(to.point)
+      if (!hand && m.action === 'reach') this.body.stepTarget(i, to.point, wish)
+      else wish.copy(to.point)
       if (a.hang) {
         this.body.joint(i, to.point, wish)
         const around = ramp(0.24, 0.86, a.hang)
         wish.x += s * max(0, 0.25 - s * (wish.x - a.root.x)) * around
         wish.z = mix(wish.z, a.root.z + 0.14, around)
-      }
-      if (!hand) {
-        const height = this.body.maxToeHeight(i, wish.x)
-        if (wish.y > height) {
-          wish.y = height
-          wish.z = this.wall.height(wish.x, wish.y)
-        }
+      } else if (hand && m.action === 'reach' && !m.bracing && (!m.commit || this.preview(i, to) === 'out')) {
+        this.body.limitHandAim(i, wish)
       }
       const d = point.distanceTo(wish)
       wish.z += m.commit ? 0.072 * ramp(0.018, 0.23, d) : 0.026 + 0.045 * ramp(0.04, 0.19, d)
       if (m.action === 'reach' || !m.commit) {
         followAim(i, vel, delta.subVectors(wish, point), dt)
+        if (!hand && s * vel.x < 0 && wish.y < point.y) {
+          const above = point.y - this.body.maxToeHeight(i, point.x)
+          vel.x *= ramp(0.06, 0, above)
+        }
         a.normal.lerp(to.normal, 1 - exp(-dt * 20)).normalize()
       } else {
         delta
@@ -478,14 +492,14 @@ export class Climb {
       vel.z = max(0, vel.z)
     }
     if (!m?.commit) return
-    const close = to && to.point.distanceTo(a.tip) < 0.006
+    const close = to && to.point.distanceTo(a.tip) < (m.bracing ? 0.012 : 0.006)
     if (close) {
       const candidate = this.preview(i, to)
       if (
         this.seat ||
         (candidate !== 'out' &&
           (candidate !== 'poor' || !p.falling) &&
-          a.root.distanceTo(targetJoint) <= reach[i] + 0.008 &&
+          (m.bracing || a.root.distanceTo(targetJoint) <= reach[i] + 0.008) &&
           a.root.distanceTo(targetJoint) > (hand ? 0.158 : 0.279))
       ) {
         this.anchor(i, to)
@@ -498,13 +512,32 @@ export class Climb {
           this.previous = m.old ? { limb: i, from: m.old, to } : null
           if (a.contact) {
             this.moves++
-            this.cue(hand ? 'hand' : 'foot', a.tip, clamp(0.42 + m.age * 0.58), i)
+            this.cue(hand ? 'hand' : 'foot', a.tip, clamp(0.42 + m.age * 0.58), i, holdQuality(i, to))
           } else this.cue('slip', a.tip, 0.34, i)
         }
         return
       }
     }
-    if (!to || (close && !takesWeight(to)) || m.released > 0.72) {
+    const missed = (close && !takesWeight(to)) || m.released > 0.72
+    if (to && m.action === 'reach' && !m.bracing && !p.falling) {
+      const blocked =
+        m.released > 0.32 &&
+        m.released - dt <= 0.32 &&
+        (!hand || !takesWeight(to)) &&
+        a.tip.distanceTo(to.point) < 0.11 &&
+        !canTouch(this.body, i, to.point)
+      if (missed || blocked) {
+        const at = hand && this.preview(i, to) !== 'out' ? to.point : a.tip
+        const touch = nearbyTouch(this.body, this.wall, i, at)
+        if (touch) {
+          m.target = touch
+          m.bracing = true
+          m.released = 0
+          return
+        }
+      }
+    }
+    if (!to || missed) {
       if (m.action === 'reach') this.cue('slip', a.tip, 0.49, i)
       this.movements[i] = null
     }
@@ -555,14 +588,15 @@ export class Climb {
       const target = m?.target ?? (this.supports[i].patch ? null : this.supports[i].touch)
       if (!target) continue
       const a = p.limbs[i]
-      this.body.joint(i, target.point, targetJoint)
+      const at = i >= 2 && m?.action === 'reach' ? this.body.stepTarget(i, target.point, wish) : target.point
+      this.body.joint(i, at, targetJoint)
       delta.subVectors(targetJoint, a.root)
       const d = delta.length()
       const inside = (i < 2 ? 0.193 : 0.324) - d
       const f = m ? (m.draw ? ramp(0.48, 0.95, m.age) : ramp(0.02, 0.2, m.age)) : 1
       if (i >= 2 && hands) {
-        const high = ramp(hy - 0.71, hy - 0.63, target.point.y)
-        const rise = min(hy - 0.53 + 0.028 * high, target.point.y + 0.2) - goal.y
+        const high = ramp(hy - 0.71, hy - 0.63, at.y)
+        const rise = min(hy - 0.53 + 0.028 * high, at.y + 0.2) - goal.y
         goal.y += max(0, rise) * f
       }
       if (i >= 2 && inside > 0) {
@@ -690,13 +724,7 @@ export class Climb {
       if (!a.contact) {
         if (support.touch) {
           const at = support.touch.point
-          const length = this.body.joint(i, at, targetJoint).distanceTo(a.root)
-          if (
-            !p.falling &&
-            length <= reach[i] + 0.008 &&
-            length > (i < 2 ? 0.158 : 0.279) &&
-            (i < 2 || at.y <= this.body.maxToeHeight(i, at.x) + 0.004)
-          ) {
+          if (!p.falling && !support.slips(!canTouch(this.body, i, at), dt)) {
             a.tip.copy(at)
             continue
           }
@@ -712,7 +740,7 @@ export class Climb {
     }
     p.panic = max(ramp(0.14, 0.86, danger), p.panic * exp(-dt * 8))
     if (p.panic < 0.001) p.panic = 0
-    this.body.solve(dt, this.time, this.drawing)
+    this.body.solve(dt, this.time, this.supports, this.drawing)
 
     const stable =
       hands === 2 &&
