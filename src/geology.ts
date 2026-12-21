@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three
 import { MeshBVH } from 'three-mesh-bvh'
 import type { Grip } from './rig'
 
-const { abs, min, max, floor, sqrt, exp } = Math
+const { abs, min, max, floor, exp } = Math
 export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export function ramp(a: number, b: number, value: number) {

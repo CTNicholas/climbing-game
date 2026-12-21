@@ -46,13 +46,13 @@ class AudioClock {
     return { numberOfChannels: n, duration: frames / rate, getChannelData: (i: number) => data[i] }
   }
   createBufferSource() {
-    const clock = this
+    const logStart = () => this.starts.push(this.currentTime)
     return {
       connect,
       loop: false,
       playbackRate: param(),
       start() {
-        if (!this.loop) clock.starts.push(clock.currentTime)
+        if (!this.loop) logStart()
       },
     }
   }

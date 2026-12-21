@@ -4,6 +4,7 @@ const LH = 0,
   RH = 1,
   LF = 2,
   RF = 3
+/** @type {[0|1|2|3, number, number][]} */
 export const moves = [
   [LF, -0.4, 0.47],
   [RF, 0.405, 0.67],

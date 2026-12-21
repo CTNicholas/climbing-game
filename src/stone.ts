@@ -217,7 +217,7 @@ export class Stone {
       y = ((at.y + 2.25) * N) / 4
     // Deposit separated pads and a few rubbed-down streaks; not a hold marker.
     for (let k = 0; k < 4; k++) {
-      let dx = x + (k - 1.5) * 5,
+      const dx = x + (k - 1.5) * 5,
         dy = y + this.random() * 5
       for (let n = 0; n < 245; n++) {
         const r = this.random() ** 2

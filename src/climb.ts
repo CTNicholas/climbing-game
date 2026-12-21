@@ -546,7 +546,11 @@ export class Climb {
     this.stride(dt)
     let hands = 0,
       feet = 0
-    for (const i of limbs) if (p.limbs[i].contact) i < 2 ? hands++ : feet++
+    for (const i of limbs) {
+      if (!p.limbs[i].contact) continue
+      if (i < 2) hands++
+      else feet++
+    }
     this.dynamics(dt, feet, hands)
     // With only the feet engaged, the unbalanced pitching moment opens the
     // body away from the face. A well balanced ledge buys time to re-grip.

@@ -5,23 +5,46 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:local": "node scripts/local.mjs dev",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --import tsx --test tests/*.test.ts",
-    "playtest": "node tools/playtest.mjs"
+    "preview:local": "node scripts/local.mjs preview",
+    "test": "node scripts/tasks.mjs test",
+    "test:coverage": "node scripts/tasks.mjs coverage",
+    "test:baseline": "node scripts/baseline.mjs",
+    "playtest": "node tools/playtest.mjs",
+    "e2e": "node scripts/local.mjs e2e",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "fix": "node scripts/tasks.mjs fix",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:baseline",
+    "check:all": "npm run check && npm run e2e"
   },
   "dependencies": {
+    "@liveblocks/client": "3.25.3",
+    "@liveblocks/node": "3.25.3",
     "three": "0.188.0",
     "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@gltf-transform/core": "4.5.1",
+    "@testing-library/dom": "10.4.2",
+    "@types/jsdom": "30.0.0",
+    "@types/node": "24.19.5",
     "@types/three": "0.187.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "jsdom": "31.3.0",
+    "liveblocks": "1.10.0",
     "meshoptimizer": "1.1.1",
     "playwright": "1.66.1",
+    "prettier": "3.10.3",
     "sharp": "^0.34.5",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",
+    "typescript-eslint": "8.76.0",
     "vite": "8.4.5"
   }
 }
