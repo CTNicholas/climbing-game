@@ -1,4 +1,1 @@
-{
-  "node": { "files": 14, "tests": 43 },
-  "playwright": { "files": 1, "tests": 1 }
-}
+{ "node": { "files": 15, "tests": 69 }, "playwright": { "files": 1, "tests": 1 } }

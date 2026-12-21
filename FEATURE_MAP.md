@@ -1,0 +1,57 @@
+# Feature map
+
+Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependencies and `npm run owner -- <path>` for a file.
+
+## Features
+
+| Feature | What a user can do | Also called |
+| ------- | ------------------ | ----------- |
+
+## Composition
+
+| Composition | Purpose |
+| ----------- | ------- |
+
+## Shared code
+
+| Shared | Purpose |
+| ------ | ------- |
+
+## Not yet migrated
+
+| Legacy path               | Moving to                 |
+| ------------------------- | ------------------------- |
+| `src/alpinist.ts`         | `src/features/climber`    |
+| `src/alpinist/hands.ts`   | `src/features/climber`    |
+| `src/alpinist/head.ts`    | `src/features/climber`    |
+| `src/alpinist/helmet.ts`  | `src/features/climber`    |
+| `src/alpinist/surface.ts` | `src/features/climber`    |
+| `src/anatomy.ts`          | `src/features/climbing`   |
+| `src/belay.ts`            | `src/features/rope`       |
+| `src/belay/rope.ts`       | `src/features/rope`       |
+| `src/belay/station.ts`    | `src/features/rope`       |
+| `src/belay/strand.ts`     | `src/features/rope`       |
+| `src/camera.ts`           | `src/features/camera`     |
+| `src/climb.ts`            | `src/features/climbing`   |
+| `src/foley.ts`            | `src/features/sound`      |
+| `src/gamepad.ts`          | `src/features/controls`   |
+| `src/geology.ts`          | `src/features/rock`       |
+| `src/input.ts`            | `src/features/controls`   |
+| `src/light.ts`            | `src/features/scenery`    |
+| `src/main.ts`             | `src/pitch`               |
+| `src/rack.ts`             | `src/features/protection` |
+| `src/rig.ts`              | `src/core`                |
+| `src/steering.ts`         | `src/features/climbing`   |
+| `src/stone.ts`            | `src/features/rock`       |
+| `src/style.css`           | `src/features/controls`   |
+| `src/support.ts`          | `src/features/climbing`   |
+| `src/valley.ts`           | `src/features/scenery`    |
+| `src/wardrobe.ts`         | `src/features/climber`    |
+| `src/wardrobe/cuffs.ts`   | `src/features/climber`    |
+| `src/wardrobe/loft.ts`    | `src/features/climber`    |
+| `src/wardrobe/shoes.ts`   | `src/features/climber`    |
+| `src/wardrobe/weave.ts`   | `src/features/climber`    |
+
+## Across features
+
+World positions are metres, +Y up, +X right, +Z out of the cliff. Left hand, right hand, left foot and right foot keep that order. `tests/granite.ts` loads the production relief. `tools/` prepares optional assets and exercises real browser inputs; runtime assets are already in `public/`.

@@ -9,7 +9,7 @@ export function run(command, args) {
 }
 
 export function tests(dir = '') {
-  return globSync(['src/**/tests/*.test.ts', 'tests/**/*.test.ts'])
+  return globSync(['src/**/tests/*.test.ts', 'tests/**/*.test.ts', 'scripts/tests/*.test.mjs'])
     .filter((path) => !dir || path.startsWith(dir + '/') || path === dir)
     .sort()
 }
