@@ -1,0 +1,24 @@
+# Partners
+
+Invite one friend to climb the same pitch on a shared rope.
+
+The host wears green. Opening the invitation starts a second climber in rust to the left. Each plays with independent holds, camera, stamina and rack. The harnesses share an upper station. The other end shows the actual pose, cam placements and strand, including weight on the rope. Joining never restarts the host. A guest can leave and free the second seat. Host departure retires the team.
+
+No invite means no networking. `RopeTeam` accepts a `Connector` returning a `RopeLink`. The default dynamically imports the Liveblocks adapter. To change providers implement that contract, including admission, reconnection and stale-frame detection, and replace the server configuration. Keep simulation, room UI and drawing independent of the SDK.
+
+Send transient presence at most once per 33 ms and slower heartbeats while paused. Only the climber’s own load crosses the network. Validate finite, bounded packets before drawing, ease the joints and rope toward the latest sample, preserve knots and never extrapolate. A departure, reconnect, invalid snapshot or a second without new presence clears the partner and pull.
+
+The invite in `#team=` is separate from both the private room ID and a renewable seat ticket. The server keeps two short-lived seats in one process. An explicit leave releases a seat; leases expire after 90 seconds without renewal. Reload rotates a ticket. The server secret never belongs in browser code. See the [local and hosted setup](../../../README.md#climb-with-a-friend).
+
+## Files
+
+- `src/features/partners/frames.ts`: Encode, validate and interpolate bounded pose, gear, weight and strand samples.
+- `src/features/partners/index.ts`: Public session and provider contracts for the pitch and controls.
+- `src/features/partners/liveblocks.ts`: Lazily join a private room, renew a seat and relay transient presence.
+- `src/features/partners/server.ts`: Create private rooms, allocate seats and admit same-origin requests and local sockets.
+- `src/features/partners/session.ts`: Drive the provider-independent connection lifecycle and sample cadence.
+- `src/features/partners/tests/ascent.test.ts`: Climb both lines at once while exchanging real pose and rope samples.
+- `src/features/partners/tests/frames.test.ts`: Check real clipped stances, interpolation and invalid packets.
+- `src/features/partners/tests/rooms.test.ts`: Exercise two-seat admission, expiry, reload, closure and local socket binding.
+- `src/features/partners/tests/session.test.ts`: Verify substitution, throttling, cancellation and stale state removal.
+- `src/features/partners/transport.ts`: Define the narrow connection, state and packet interface.

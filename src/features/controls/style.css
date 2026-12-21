@@ -30,10 +30,9 @@ canvas {
   display: block;
   touch-action: none;
   outline: none;
-  cursor: grab;
 }
-canvas:active {
-  cursor: grabbing;
+canvas[data-limb] {
+  cursor: grab;
 }
 canvas[data-aim] {
   cursor: none;
@@ -85,6 +84,7 @@ h1,
 }
 #hint,
 #readout,
+#notice,
 #help {
   position: absolute;
   bottom: max(24px, env(safe-area-inset-bottom));
@@ -109,6 +109,20 @@ h1,
 #hint span {
   padding: 0 6px;
 }
+#notice {
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 70px);
+  transform: translateX(-50%);
+  background: #121e1bc4;
+  padding: 8px 15px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+  transition: opacity 0.28s;
+}
+#notice.fade,
 #hint.fade,
 #help.fade {
   opacity: 0;
@@ -204,11 +218,11 @@ h1,
   transform: rotate(90deg);
 }
 dialog {
-  width: min(422px, calc(100% - 32px));
+  width: min(458px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   background: #161d1bf5;
   color: inherit;
-  padding: 30px 32px;
+  padding: 26px 30px;
   border-radius: 16px;
   border: 1px solid #ffffff1a;
   box-shadow: 0 14px 46px #0003;
@@ -250,7 +264,7 @@ dl div {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  padding: 5px 0;
+  padding: 4px 0;
 }
 dd {
   color: #ced6cf;
@@ -271,13 +285,48 @@ kbd {
   padding: 0 4px;
   margin-left: 4px;
 }
-footer {
+footer,
+#team div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   align-items: center;
-  margin-top: 22px;
+  margin-top: 16px;
   font-size: 14px;
+}
+#team {
+  padding-top: 1px;
+  font-size: 14px;
+}
+#team button {
+  padding: 7px 0;
+  font-weight: 500;
+}
+#invite {
+  color: #ffcf94;
+}
+#team button:not(:disabled):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#team-status:not(:empty) {
+  margin-top: 6px;
+  color: #c8cec9;
+}
+#invite-link {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px;
+  border: 1px solid #ffffff38;
+  border-radius: 6px;
+  background: #0003;
+  color: inherit;
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#invite-link:focus-visible {
+  outline: 2px solid #ffd194;
 }
 footer button {
   padding: 10px 17px;
@@ -291,13 +340,16 @@ footer button {
 #back:hover {
   background: #fff;
 }
+#roam,
 #audio {
   padding-inline: 0;
   color: #d1dbd6;
 }
+#roam:hover,
 #audio:hover {
   color: #fff;
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 @media (max-width: 520px) {
   #hint {
@@ -310,7 +362,37 @@ footer button {
   dialog {
     padding: 22px 18px;
   }
+  footer {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  #back {
+    padding-inline: 12px;
+  }
   dl {
     font-size: 13px;
+  }
+  dl div {
+    flex-wrap: wrap;
+    gap: 3px 10px;
+  }
+  dd {
+    margin-left: auto;
+  }
+}
+@media (max-height: 800px) {
+  dialog {
+    padding-block: 18px;
+  }
+  dl {
+    margin: 10px 0;
+    padding-block: 8px;
+  }
+  dl div {
+    padding-block: 3px;
+  }
+  #team div,
+  footer {
+    margin-top: 8px;
   }
 }

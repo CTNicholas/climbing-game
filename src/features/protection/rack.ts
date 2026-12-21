@@ -602,6 +602,7 @@ export class Rack {
   private cuffs: T.Group[] = []
   private straps: Riser[] = []
   private draws: Hanger[] = []
+  private used = new Set<number>()
   private bag = new Hanger(new V(-0.055, 0.09, 0.134), -0.025, 8)
   private inverse = new T.Quaternion()
   private axis = new V()
@@ -643,6 +644,15 @@ export class Rack {
       this.draws.push(hanger)
     }
     this.group.add(...this.cuffs, ...this.straps, ...this.draws)
+  }
+
+  setUsed(slots: readonly number[]) {
+    this.used.clear()
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i]
+      if (Number.isInteger(slot) && slot >= 0 && slot < this.draws.length) this.used.add(slot)
+    }
+    for (let i = 0; i < this.draws.length; i++) this.draws[i].visible = !this.used.has(i)
   }
 
   update(p: Pose, time: number, dt: number) {

@@ -2,7 +2,7 @@
 
 See an articulated climber with fitted clothing and fingers that wrap the rock.
 
-Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths; clearance probes let the knuckles roll out of a crevice. A falling hand releases from the shoulder through the wrist. Bent sleeves preserve the outside arc, with hollow cuffs following each forearm. Eye view hides the head only.
+Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths; clearance probes let the knuckles roll out of a crevice. A falling hand releases from the shoulder through the wrist. Bent sleeves preserve the outside arc, with hollow cuffs following each forearm. Eye view hides only the local head and neck. The host wears fir green wool and the guest wears rust, using the same knit and fit.
 
 ## Files
 
@@ -13,6 +13,7 @@ Both hands share the scanned mesh and atlas, each with an independent skeleton. 
 - `src/features/climber/alpinist/surface.ts`: Share skin shading and mesh construction.
 - `src/features/climber/index.ts`: Public entry points for other features and the pitch.
 - `src/features/climber/tests/hands.test.ts`: Verify fixed finger spans, wall clearance, shoulder drops and cuffs through an ascent.
+- `src/features/climber/tests/wardrobe.test.ts`: Check distinct climber colours and matching knit relief.
 - `src/features/climber/wardrobe.ts`: Fit continuous knitwear and denim around bent joints.
 - `src/features/climber/wardrobe/cuffs.ts`: Join the sleeve and wrist with hollow ribbing.
 - `src/features/climber/wardrobe/loft.ts`: Build garment panels with matching tangent seams.

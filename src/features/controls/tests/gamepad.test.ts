@@ -18,7 +18,7 @@ function makePad(id = 'Pad', index = 0): MutablePad {
     connected: true,
     mapping: 'standard',
     axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 12 }, () => ({ pressed: false, touched: false, value: 0 })),
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
   }
 }
 
@@ -32,6 +32,31 @@ function setButton(pad: MutablePad, index: number, pressed: boolean) {
 function asGamepad(pad: MutablePad): Gamepad {
   return pad as unknown as Gamepad
 }
+
+test('directional pad handles cams, the rope and cleaning once per press, never on attachment', () => {
+  const input = new ClimbingPad()
+  const pad = makePad()
+  const poll = () => input.poll([asGamepad(pad)])
+  setButton(pad, 12, true)
+  poll()
+  assert.equal(input.gear, null)
+  setButton(pad, 12, false)
+  poll()
+  for (const [button, action] of [
+    [12, 'place'],
+    [13, 'rest'],
+    [14, 'clean'],
+  ] as const) {
+    setButton(pad, button, true)
+    poll()
+    assert.equal(input.gear, action)
+    assert.ok(input.active)
+    poll()
+    assert.equal(input.gear, null)
+    setButton(pad, button, false)
+    poll()
+  }
+})
 
 test('radial deadzone filters noise and maps movement/look axes', () => {
   const input = new ClimbingPad()
@@ -57,6 +82,27 @@ test('radial deadzone filters noise and maps movement/look axes', () => {
   assert.ok(input.move.y > 0)
   assert.ok(input.look.x > 0)
   assert.ok(input.look.y > 0)
+})
+
+test('free flight toggles once per right press while altitude stays continuous', () => {
+  const input = new ClimbingPad()
+  const pad = makePad()
+  const poll = () => input.poll([asGamepad(pad)])
+  poll()
+  setButton(pad, 15, true)
+  poll()
+  assert.ok(input.camera && input.active)
+  setButton(pad, 12, true)
+  poll()
+  assert.ok(!input.camera && input.height === 1)
+  poll()
+  assert.equal(input.height, 1)
+  setButton(pad, 12, false)
+  setButton(pad, 13, true)
+  poll()
+  assert.equal(input.height, -1)
+  input.reset()
+  assert.equal(input.height, 0)
 })
 
 test('selection emits one pick event and blocks move until neutral', () => {

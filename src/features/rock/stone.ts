@@ -18,6 +18,7 @@ import {
 } from 'three'
 import { clamp } from '../../core/math'
 import { Granite, shearUV } from './geology'
+import { ContactLight, type ContactSource } from './contact-light'
 import type { Pose } from '../../core/rig'
 
 const surfaceVertex = /* glsl */ `
@@ -26,10 +27,27 @@ const surfaceVertex = /* glsl */ `
 `
 const surfaceFragment = /* glsl */ `
   varying vec3 vPoint, vFace, vGeology;
-  uniform sampler2D quartz, shear, shearN, veins, veinsN, grain, residue;
+  uniform sampler2D quartz, shear, shearN, veins, veinsN, grain, weather, residue;
   uniform vec4 projection;
-  uniform vec4 contactAO[7];
-  uniform vec3 fingerPads[10];
+  uniform vec4 contactAO[14];
+  uniform vec3 fingerPads[20];
+  uniform bool paired;
+
+  float contactShade(int layer) {
+    float shade=1.;
+    for(int i=0;i<7;i++){
+      vec4 limb=contactAO[layer*7+i];
+      vec3 d=(vPoint-limb.xyz)*limb.w;
+      shade*=1.-.42*max(0.,1.-dot(d,d));
+      if(i<2 && dot(d,d)<3.6) {
+        for(int j=0;j<5;j++){
+          vec3 delta=vPoint-fingerPads[layer*10+i*5+j];
+          shade*=.42+.58*smoothstep(.000018,.00061,dot(delta,delta));
+        }
+      }
+    }
+    return shade;
+  }
 
   vec3 slab(sampler2D tex, vec3 p, vec3 w) {
     return texture2D(tex,p.xy,-.36).rgb*w.z + texture2D(tex,p.zy,-.36).rgb*w.x
@@ -41,43 +59,47 @@ const rockColour = /* glsl */ `
 
   vec3 average = normalize(vFace);
   vec3 facet = normalize(cross(dFdx(vPoint),dFdy(vPoint)))*(gl_FrontFacing ? 1. : -1.);
-  float corner = 1.-smoothstep(.65,.988,dot(average,facet));
-  vec3 stoneNormal = normalize(mix(average,facet,.09+.66*corner));
-  vec3 weights = pow(abs(average)+vec3(0.,0.,.16),vec3(5.));
+  float corner = 1.-smoothstep(.77,.993,dot(average,facet));
+  vec3 stoneNormal = normalize(mix(average,facet,.12+.74*corner));
+  vec3 weights = pow(abs(mix(average,stoneNormal,.55))+vec3(.035,.035,.069),vec3(3.8));
   weights /= dot(weights,vec3(1.));
   float distanceOut = length(vViewPosition);
   float broad = smoothstep(5.,65.,distanceOut);
   mat2 tilt=mat2(projection.x,-projection.y,projection.y,projection.x);
   vec3 s=vec3(tilt*vPoint.xy+projection.zw,vPoint.z*length(projection.xy)+.38);
-  vec3 v=vPoint*.155+vec3(.51,.26,.16);
-  vec3 fleck = slab(grain,vPoint*1.52,weights);
+  vec3 v=vPoint*.174+vec3(.51,.26,.16);
+  vec3 fleck = slab(grain,vPoint*1.36,weights);
   vec3 bed = slab(shear,s,weights);
   vec3 cracks = slab(veins,v,weights);
   vec3 feldspar = slab(quartz,vPoint*.443+vec3(.41,.28,.06),weights);
 
-  float dark = smoothstep(.49,.82,vGeology.y+(.30-feldspar.g)*.85);
-  float rust = smoothstep(.42,1.1,vGeology.z+1.35*(feldspar.r-feldspar.b));
-  vec3 rock = bed * clamp(.74+.79*feldspar,.63,1.45);
-  rock *= clamp(.40+2.16*mix(vec3(cracks.g),cracks,.6),.25,1.58);
-  rock *= mix(vec3(.91,.97,1.12),vec3(1.14,1.025,.92),rust);
-  rock *= mix(vec3(1.07,1.08,1.09),vec3(.75,.79,.85),dark);
-  rock *= clamp(1.+1.72*(fleck.b-.486),.12,1.85);
+  vec3 joint=vPoint*.367+vec3(.52,.22,.43);
+  vec4 faceRock=texture2D(weather,joint.xy,-.48);
+  vec4 cutRock=texture2D(weather,joint.zy,-.48);
+  vec4 crownRock=texture2D(weather,joint.xz,-.48);
+  vec4 rind=faceRock*weights.z+cutRock*weights.x+crownRock*weights.y;
+  float bloom=texture2D(weather,mat2(.72,.43,-.43,.72)*(vPoint.xy+.29*vPoint.z)+vec2(.35,.6),-.42).a;
+  float mica=smoothstep(.58,.96,vGeology.y+.67*(.3-feldspar.g)+.72*(.52-rind.b));
+  float rust=smoothstep(.31,.93,vGeology.z+.82*(feldspar.r-feldspar.b)-.15*mica);
+  float wear=smoothstep(.68,1.04,vGeology.x)*smoothstep(.47,.97,average.z);
+  float skin=smoothstep(.415,.70,bloom*.45*weights.z+rind.a*.61+mica*.28+.49*(.30-bed.g));
+  float seam=smoothstep(.15,.36,rind.b)*smoothstep(.055,.18,cracks.g);
+  float polish=clamp(.62*wear+.36*rind.b-.23*mica,0.,1.);
+  vec3 granite=mix(vec3(.304,.297,.283),vec3(.363,.267,.192),rust);
+  granite=mix(granite,vec3(.143,.149,.155),mica*.73);
+  vec3 rock=granite*mix(vec3(1.),clamp(bed*3.17,.22,1.85),.44-.31*polish);
+  rock*=clamp(.65+1.14*mix(vec3(feldspar.g),feldspar,.26),.60,1.42);
+  rock*=clamp(.74+.88*mix(vec3(cracks.g),cracks,.48),.59,1.34);
+  rock*=clamp(1.+(rind.b-.51)*1.27,.32,1.46)*(.57+.43*seam);
+  rock=mix(rock,rock*vec3(.34,.39,.365),skin*.79);
+  rock *= clamp(1.+(1.31+.42*mica)*(fleck.b-.485),.19,1.72);
   vec3 streak = slab(veins,vPoint*vec3(.059,.013,.034),weights);
   rock *= mix(vec3(1.),.32+1.87*streak,broad);
   vec2 chalkUV=(vPoint.xy+vec2(2.,2.25))/vec2(4.,8.);
   float chalk = texture2D(residue, chalkUV).r;
   rock = mix(rock, vec3(.97,.975,1.), chalk*(.57+fleck.b*.66));
-  float occlusion = mix(1.,vGeology.x,.81);
-  for(int i=0;i<7;i++){
-    vec3 d=(vPoint-contactAO[i].xyz)*contactAO[i].w;
-    occlusion*=1.-.42*max(0.,1.-dot(d,d));
-    if(i<2 && dot(d,d)<3.6) {
-      for(int j=0;j<5;j++){
-        vec3 delta=vPoint-fingerPads[i*5+j];
-        occlusion*=.42+.58*smoothstep(.000018,.00061,dot(delta,delta));
-      }
-    }
-  }
+  float occlusion = mix(1.,vGeology.x,.75)*contactShade(0);
+  if(paired) occlusion*=contactShade(1);
   diffuseColor.rgb *= rock*clamp(occlusion,.048,1.18);
 `
 const rockNormal = /* glsl */ `
@@ -88,20 +110,21 @@ const rockNormal = /* glsl */ `
   vec2 slope=(top.xy*2.-1.)*tilt/length(projection.xy);
   vec3 n=vec3(slope,0.)*weights.z + vec3(0.,left.yx)*weights.x + vec3(under.x,0.,under.y)*weights.y;
   vec2 hairline=texture2D(veinsN,v.xy).rg*2.-1.;
-  n = .58*n + vec3(hairline*.48 + (fleck.rg-.502)*1.14,0.)*weights.z;
+  vec3 spall=vec3(faceRock.rg-.502,0.)*weights.z
+        +vec3(0.,cutRock.gr-.502)*weights.x+vec3(crownRock.r-.502,0.,crownRock.g-.502)*weights.y;
+  n=(.44-.29*polish)*n+spall*1.10+vec3(hairline*.29+(fleck.rg-.502)*1.38,0.)*weights.z;
   n -= stoneNormal*dot(n,stoneNormal);
   normal = normalize(mat3(viewMatrix)*(stoneNormal+n*mix(1.,.5,broad)))*faceDirection;
 
-  float crystal=smoothstep(.52,.78,fleck.b)*smoothstep(.18,.56,feldspar.g);
-  roughnessFactor = clamp(.215+.76*top.b-.21*crystal+.045*rust+chalk*.15,.34,1.);
+  float crystal=smoothstep(.54,.78,fleck.b)*smoothstep(.13,.45,feldspar.g);
+  roughnessFactor = clamp(.295+.65*top.b-.31*crystal+.08*skin+chalk*.15,.33,1.);
 `
 
 const N = 1024
 const particles = 128
 export class Stone {
   readonly group = new Group()
-  private ao = Array.from({ length: 7 }, () => new Vector4(0, 0, 0, 1))
-  private pads = { value: [] as Vector3[] }
+  private light = new ContactLight()
   private chalk = new Uint8Array(N * N * 2)
   private residue = new DataTexture(this.chalk, N, N * 2, RedFormat)
   private dust = new BufferGeometry()
@@ -132,10 +155,10 @@ export class Stone {
       veins: map('veins', true),
       veinsN: map('veins-n'),
       grain: map('grain'),
+      weather: map('weather'),
       projection: { value: new Vector4(...shearUV) },
       residue: { value: this.residue },
-      contactAO: { value: this.ao },
-      fingerPads: this.pads,
+      ...this.light,
     }
     const mat = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.87 })
     mat.onBeforeCompile = (shader) => {
@@ -158,7 +181,7 @@ export class Stone {
             `
           #include <lights_fragment_end>
 
-          reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.165,.153,.145)*occlusion;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.102,.106,.112)*occlusion;
         `,
           )
     }
@@ -237,12 +260,8 @@ export class Stone {
     }
   }
 
-  update(p: Pose, dt: number, wind: number, pads: Vector3[]) {
-    this.pads.value = pads
-    for (let i = 0; i < 7; i++) {
-      const v = i < 4 ? p.limbs[i].tip : i === 4 ? p.pelvis : i === 5 ? p.chest : p.head
-      this.ao[i].set(v.x, v.y, v.z, i < 4 ? 13 : i === 6 ? 3.8 : 2.65)
-    }
+  update(p: Pose, dt: number, wind: number, pads: Vector3[], partner?: ContactSource) {
+    this.light.update(p, pads, partner)
     for (let i = 0; i < particles; i++)
       if (this.life[i] > 0) {
         this.life[i] = clamp(this.life[i] - dt * 1.44)

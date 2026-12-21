@@ -51,7 +51,7 @@ const finish = /* glsl */ `
       float incidence=(dot(n,d)-.0013)*inversesqrt(dd);
       obscured+=max(0.,incidence-.065)*max(0.,1.-dd/.047);
     }
-    return max(.44,1.-obscured*.132);
+    return max(.49,1.-obscured*.118);
   }
   void main(){
     vec3 p=recover(vUv);
@@ -59,24 +59,42 @@ const finish = /* glsl */ `
     vec2 u=vec2(1./size.x,0.), v=vec2(0.,1./size.y);
     vec3 soft=(texture2D(picture,vUv-u).rgb+texture2D(picture,vUv+u).rgb+
       texture2D(picture,vUv-v).rgb+texture2D(picture,vUv+v).rgb)*.25;
-    vec3 colour=(raw+clamp((raw-soft)*.17,-.035,.035))*ao(p);
+    vec3 colour=(raw+clamp((raw-soft)*.115,-.03,.03))*ao(p);
     vec2 edge=vUv-.5;
-    colour*=1.035-.40*dot(edge,edge);
+    colour*=1.018-.285*dot(edge,edge);
     gl_FragColor=vec4(max(vec3(0.),colour),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     float gray=dot(gl_FragColor.rgb,vec3(.24,.67,.09));
-    gl_FragColor.rgb=mix(vec3(gray),gl_FragColor.rgb,1.026)+
-      vec3(.008,.013,.021)*(1.-gray)*(1.-gray) + (hash(gl_FragCoord.yx)-.5)*.012;
+    gl_FragColor.rgb=mix(vec3(gray),gl_FragColor.rgb,.981)+
+      vec3(.012,.016,.025)*(1.-gray)*(1.-gray) + (hash(gl_FragCoord.yx)-.5)*.009;
   }
 `
+
+const shadowX = new Vector3(),
+  shadowY = new Vector3()
+
+export function aimShadow(sun: DirectionalLight, direction: Vector3, at: Vector3) {
+  const { camera, mapSize } = sun.shadow
+  const dx = (camera.right - camera.left) / mapSize.x
+  const dy = (camera.top - camera.bottom) / mapSize.y
+  shadowX.crossVectors(camera.up, direction).normalize()
+  shadowY.crossVectors(direction, shadowX)
+  const x = at.dot(shadowX),
+    y = at.dot(shadowY)
+  sun.target.position
+    .copy(at)
+    .addScaledVector(shadowX, Math.round(x / dx) * dx - x)
+    .addScaledVector(shadowY, Math.round(y / dy) * dy - y)
+  sun.position.copy(sun.target.position).addScaledVector(direction, 10)
+}
 
 export class Daylight {
   readonly scene = new Scene()
   readonly renderer: WebGLRenderer
   readonly sky = new Sky()
   readonly sun = new DirectionalLight()
-  readonly air = new HemisphereLight(0xc6e0ff, 0xe4c8ac)
+  readonly air = new HemisphereLight(0xbddeff, 0xf4dabf)
   readonly haze = new FogExp2(0xa0b9ce, 0.00031)
   readonly target: WebGLRenderTarget
   private direction = new Vector3()
@@ -148,7 +166,7 @@ export class Daylight {
     capture.dispose()
     u.showSunDisc.value = 1
 
-    const bounce = new DirectionalLight(0xffe1c8, 0.53)
+    const bounce = new DirectionalLight(0xffe3cd, 0.69)
     bounce.position.set(0.72, -0.12, -0.62)
     scene.add(sky, sun, sun.target, this.air, bounce)
     scene.fog = this.haze
@@ -159,7 +177,7 @@ export class Daylight {
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.bias = -0.00012
     sun.shadow.normalBias = 0.0025
-    sun.shadow.radius = 2
+    sun.shadow.radius = 1.85
     this.resize()
   }
 
@@ -186,23 +204,18 @@ export class Daylight {
     const bank = ramp(0.22, 0.96, 0.67 * Math.sin(t * 0.031 - 0.4) + 0.4 * Math.sin(t * 0.096 + 0.16))
     const hour = 0.21 * Math.sin(0.007 * t)
 
-    direction.set(-0.69 + hour, 0.63 - 0.33 * hour, 0.49 + 0.63 * hour).normalize()
+    direction.set(-0.61 + hour, 0.724 - 0.33 * hour, 0.493 + 0.51 * hour).normalize()
     const u = sky.material.uniforms
     u.time.value = t
     u.sunPosition.value.copy(direction)
     u.cloudCoverage.value = 0.31 + 0.286 * bank
-    sun.intensity = 5.58 - 3.89 * bank
-    sun.color.setRGB(1, 0.823 + 0.095 * bank, 0.658 + 0.185 * bank)
-    air.intensity = 0.78 + 0.53 * bank
-    this.scene.environmentIntensity = 0.067 + 0.031 * bank
+    sun.intensity = 5.08 - 3.61 * bank
+    sun.color.setRGB(1, 0.849 + 0.083 * bank, 0.696 + 0.16 * bank)
+    air.intensity = 1.05 + 0.63 * bank
+    this.scene.environmentIntensity = 0.098 + 0.038 * bank
     this.haze.density = 0.000219 + 0.000097 * bank
 
-    sun.target.position.set(
-      Math.round(at.x * 330) / 330,
-      Math.round(at.y * 330) / 330,
-      Math.round(at.z * 330) / 330,
-    )
-    sun.position.copy(sun.target.position).addScaledVector(direction, 10)
+    aimShadow(sun, direction, at)
     return wind
   }
 

@@ -111,7 +111,33 @@ async function seams() {
   console.log('Mineral fractures ready')
 }
 
-if (process.argv.includes('--swatches')) {
+async function weather() {
+  const n = 2560
+  const [stone, normal, lichen] = await Promise.all([
+    fetchJpg('rock_face_03', 'diff', 4),
+    fetchJpg('rock_face_03', 'nor_gl', 4),
+    fetchJpg('lichen_rock', 'diff', 2),
+  ])
+  const [tone, slopes, growth] = await Promise.all([
+    sharp(stone).greyscale().resize(n).raw().toBuffer(),
+    sharp(normal).resize(n).raw().toBuffer(),
+    sharp(lichen).resize(n).extractChannel(1).raw().toBuffer(),
+  ])
+  const pixels = new Uint8ClampedArray(n * n * 4)
+  for (let i = 0; i < tone.length; i++) {
+    pixels[4 * i] = slopes[3 * i]
+    pixels[4 * i + 1] = slopes[3 * i + 1]
+    pixels[4 * i + 2] = 128 + (tone[i] - 109) * 1.67
+    pixels[4 * i + 3] = Math.max(24, Math.round((growth[i] - 18) * 0.42) * 4)
+  }
+  await sharp(pixels, { raw: { width: n, height: n, channels: 4 } })
+    .webp({ quality: 94, alphaQuality: 80, smartSubsample: true, effort: 5 })
+    .toFile('public/stone/weather.webp')
+}
+
+if (process.argv.includes('--weather')) {
+  await weather()
+} else if (process.argv.includes('--swatches')) {
   const names = [
     'rock_face',
     'rock_face_03',
@@ -174,7 +200,7 @@ if (process.argv.includes('--swatches')) {
     .toFile('.work/outcrops.jpg')
 } else {
   await mkdir('public/stone', { recursive: true })
-  await Promise.all([bedrock(), seams()])
+  await Promise.all([bedrock(), seams(), weather()])
   const diffuse = await fetchJpg('rock_boulder_dry', 'diff', 2)
   await sharp(diffuse)
     .modulate({ saturation: 0.7 })

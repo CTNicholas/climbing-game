@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { JSDOM } from 'jsdom'
+import { RopeTeam, type LinkOptions } from '../../partners'
+import { bindTeam } from '../team'
+
+const invite = 'abcd'.repeat(8)
+
+function boot(hash = '') {
+  const dom = new JSDOM(readFileSync(new URL('../../../../index.html', import.meta.url), 'utf8'), {
+    url: `http://localhost:5301/pitch/?inspect${hash}`,
+  })
+  const { window } = dom
+  const { document } = window
+  Object.assign(globalThis, { window, document })
+  const notices: string[] = []
+  const requests: LinkOptions[] = []
+  const team = new RopeTeam(async (options) => {
+    requests.push(options)
+    options.onState('waiting')
+    return { seat: options.invite ? 1 : 0, invite, leave: () => {}, send: () => {} }
+  })
+  bindTeam(team, (msg) => notices.push(msg))
+  return {
+    dom,
+    requests,
+    notices,
+    team,
+    inviteButton: document.querySelector<HTMLButtonElement>('#invite')!,
+    leave: document.querySelector<HTMLButtonElement>('#leave')!,
+    field: document.querySelector<HTMLInputElement>('#invite-link')!,
+    status: document.querySelector('#team-status')!,
+  }
+}
+
+test('solo never connects; sharing omits debug parameters and selects a copyable link without clipboard access', async () => {
+  const { dom, inviteButton, leave, field, status, team, requests } = boot()
+  assert.equal(requests.length, 0)
+  inviteButton.click()
+  await Promise.resolve()
+  assert.equal(requests[0].invite, undefined)
+  assert.equal(team.seat, 0)
+  assert.match(status.textContent, /this computer/i)
+  assert.equal(field.value, `http://localhost:5301/pitch/#team=${invite}`)
+  assert.ok(!field.hidden && field.readOnly && !leave.hidden)
+  inviteButton.click()
+  await Promise.resolve()
+  assert.equal(field.selectionEnd, field.value.length)
+  assert.match(status.textContent, /copy/i)
+  leave.click()
+  assert.equal(team.state, 'solo')
+  assert.ok(field.hidden && !field.value)
+  assert.equal(dom.window.location.hash, '')
+  assert.equal(dom.window.location.search, '?inspect')
+  dom.window.close()
+})
+
+test('a guest joins once, sees their kit and can leave after a dropped connection', async () => {
+  const { dom, notices, requests, inviteButton, leave, field, status } = boot(`#team=${invite}`)
+  await Promise.resolve()
+  assert.equal(requests[0].invite, invite)
+  requests[0].onState('paired')
+  assert.match(notices.at(-1)!, /rust/i)
+  assert.ok(inviteButton.hidden && field.hidden && !leave.hidden)
+  requests[0].onState('reconnecting')
+  assert.match(status.textContent, /reconnecting/i)
+  leave.click()
+  assert.equal(dom.window.location.hash, '')
+  assert.equal(requests.length, 1)
+  dom.window.close()
+})

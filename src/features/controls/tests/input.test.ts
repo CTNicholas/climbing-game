@@ -49,7 +49,7 @@ function boot() {
   const rig = new CameraRig(rock, game.pose)
   const sound = new Foley()
   const input = new Input(canvas, game, rig, sound, () => game.reset())
-  return { dom, input }
+  return { dom, input, game, rig, canvas }
 }
 
 test('help button opens and closes paused dialog', () => {
@@ -67,6 +67,30 @@ test('help button opens and closes paused dialog', () => {
   fireEvent.click(back)
   assert.equal(dialog.open, false)
   assert.equal(input.paused, false)
+  dom.window.close()
+})
+
+test('gear shortcuts show only temporary feedback and do not repeat or run in the menu', () => {
+  const { input, dom, game } = boot()
+  const calls: string[] = []
+  input.onGear = (action) => {
+    calls.push(action)
+    return { ok: true, message: 'Cam placed' }
+  }
+  const press = (code: string, repeat = false) => fireEvent.keyDown(dom.window.document, { code, repeat })
+  press('KeyG')
+  press('KeyG', true)
+  press('KeyT')
+  press('KeyB')
+  assert.deepEqual(calls, ['place', 'rest', 'clean'])
+  const notice = document.getElementById('notice')!
+  assert.match(notice.textContent!, /Cam placed/)
+  game.time += 4
+  input.draw()
+  assert.ok(notice.classList.contains('fade'))
+  press('KeyH')
+  press('KeyG')
+  assert.equal(calls.length, 3)
   dom.window.close()
 })
 
@@ -103,5 +127,41 @@ test('pause state follows blur focus and visibility transitions', () => {
   Object.defineProperty(dom.window.document, 'hidden', { value: false, configurable: true })
   dom.window.document.onvisibilitychange?.(new dom.window.Event('visibilitychange'))
   assert.equal(input.paused, false)
+  dom.window.close()
+})
+
+test('empty left drag, middle-button drag and plain wheel are inert', () => {
+  const { dom, canvas, game, rig } = boot()
+  const start = rig.camera.position.clone()
+  const before = rig.camera.quaternion.clone()
+  for (const button of [0, 1]) {
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 18, clientY: 18, button })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 280, clientY: 192, button })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 280, clientY: 192, button })
+  }
+  fireEvent.wheel(canvas, { deltaY: 240, deltaMode: 0, timeStamp: 20 })
+  rig.update(game.pose, 0)
+  assert.ok(rig.camera.position.distanceTo(start) < 0.000001)
+  assert.ok(1 - Math.abs(rig.camera.quaternion.dot(before)) < 0.000001)
+  dom.window.close()
+})
+
+test('free camera consumes walking input, Escape returns to climbing, and the pause panel can toggle it', () => {
+  const { dom, input, game, rig } = boot()
+  const press = (code: string, key = '') => fireEvent.keyDown(dom.window.document, { code, key })
+  const start = rig.camera.position.clone()
+  press('KeyP')
+  press('KeyW')
+  for (let i = 0; i < 60; i++) {
+    input.step(1 / 120)
+    rig.update(game.pose, 1 / 120)
+  }
+  assert.ok(rig.free && rig.camera.position.distanceTo(start) > 0.4)
+  assert.equal(game.moving, null)
+  press('Escape', 'Escape')
+  assert.ok(!rig.free && !input.paused)
+  press('KeyH')
+  fireEvent.click(getByRole(dom.window.document.body, 'button', { name: /free camera/i }))
+  assert.ok(!input.paused && rig.free)
   dom.window.close()
 })

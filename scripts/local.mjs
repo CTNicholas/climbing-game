@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { globSync } from 'node:fs'
-import { createServer, preview } from 'vite'
+import { build, createServer, preview } from 'vite'
 
 const [mode, stage, extra] = process.argv.slice(2)
 const port = Number(process.env.PORT ?? 0)
@@ -48,10 +48,12 @@ if (stage !== 'serve') {
   if (!process.env.LIVEBLOCKS_BASE_URL)
     throw Error('Run through npm run dev:local to start local Liveblocks.')
   const options = { host: process.env.PITCH_HOST ?? '127.0.0.1', port, strictPort: !!port }
+  const config = mode === 'e2e' ? { build: { outDir: '.work/e2e-build' } } : {}
+  if (mode === 'e2e') await build(config)
   const server =
-    mode === 'preview'
-      ? await preview({ preview: options })
-      : await (await createServer({ server: options })).listen()
+    mode === 'dev'
+      ? await (await createServer({ server: options })).listen()
+      : await preview({ ...config, preview: options })
   server.printUrls()
   if (mode === 'e2e') {
     try {

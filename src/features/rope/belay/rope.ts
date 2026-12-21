@@ -12,7 +12,9 @@ import {
   Vector3,
 } from 'three'
 import type { RockHeight } from '../../../core/rig'
-import { RADIUS, type Strand } from './strand'
+import { RADIUS } from './strand'
+
+export type RopePoint = { position: Vector3; s: number; knot?: unknown }
 
 const RINGS = 168,
   SIDES = 10
@@ -93,13 +95,15 @@ export class RopeSkin extends Mesh<BufferGeometry, MeshStandardMaterial> {
     this.geometry.setAttribute('uv', this.uvs)
   }
 
-  update(strand: Strand) {
+  update(strand: { points: readonly RopePoint[] }) {
     const p = strand.points,
       last = p.length - 1
     if (last < 1) return
     for (let i = 0; i <= RINGS; i++) {
-      const t = (i * last) / RINGS,
-        j = Math.min(Math.floor(t), last - 1)
+      let t = (i * last) / RINGS
+      const near = Math.round(t)
+      if (p[near].knot && Math.round((near * RINGS) / last) === i) t = near
+      const j = Math.min(Math.floor(t), last - 1)
       const r = t - j,
         r2 = r * r,
         r3 = r2 * r

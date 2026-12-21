@@ -1,12 +1,12 @@
 # Above the Merced
 
-**Sunward Flake** is a short, single-player climbing problem on an exposed granite face. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the starting grips.
+**Sunward Flake** is a short solo or two-player climb on an exposed granite face. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the starting grips.
 
 ## Run
 
-Use a current Node.js release (22.13+ or 24+) and a desktop browser with WebGL 2 and hardware acceleration. From the project root, run `npm ci` once and then `npm run dev`. Open the local address Vite prints, normally http://127.0.0.1:5173/. Click or press a key to enable game sound. The game loads its assets locally. Opening `index.html` directly from disk won't work.
+Use Node 24+, a desktop browser with WebGL 2 and hardware acceleration, and Bun 1.3+ for local co-op. Run `npm ci` once. **`npm run dev:local`** starts the game and a private local Liveblocks server without keys. Open the address Vite prints. Use `npm run dev` for solo play without Bun, normally at http://127.0.0.1:5173/. Click or press a key to enable sound. The game loads assets locally. Opening `index.html` from disk won't work.
 
-`npm run build` creates `dist/`. `npm run preview` serves it. To play the saved version independently of changes to the source, stop any other preview for this project and run `npm run preview -- --outDir builds/natural-motion`. The previous motion is preserved in `builds/live-reach` and the older controls in `builds/sunward-flake`. Each build is standalone; serve it at the root of an HTTP origin.
+`npm run build` creates `dist/`. `npm run preview:local` serves that build with local multiplayer. `npm run preview` serves it without starting local Liveblocks. Set `PORT` to pin the local runner's address. Saved local checkpoints under `builds/` are independent of source edits: `npm run preview -- --outDir builds/rope-team` or substitute `natural-motion`, `live-reach` or `sunward-flake`. Static files alone support solo play.
 
 ## First moves
 
@@ -14,16 +14,37 @@ Press **C** to face the wall squarely. The first suggested limb is the left foot
 
 - **WASD** steers the suggested hand or foot. **Left click** grips at the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
-- **Right click** cancels an active reach or undoes the last placement. Hold it for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
+- **Right click** cancels an active reach or undoes the last placement. Hold it still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
-- Hold **Tab** to survey. **V** toggles eye view. Drag the wall or right-drag to look around. Scroll to zoom. **Option / Alt + drag** pans in third person.
+- **Right-drag** or **IJKL** turns the camera. **C** recenters a turn, then toggles a straight-on view. Hold **Tab** to survey. **V** toggles eye view. The follow camera ignores small shifts of weight. Middle-click and plain scrolling have no camera action.
+- **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
 
 On a standard gamepad, steer with the **left stick** and grip with **X / Square**. To choose a limb, hold **RB / R1** and tilt the **left stick** diagonally: up-left or up-right for hands, down-left or down-right for feet. Centre the stick before steering again. **B / Circle** cancels or undoes; hold to drop. **Y / Triangle** shakes out, **A / Cross** loads and pushes, **LB / L1** surveys and the **right stick** looks around. **Start** pauses and **Back** resets. Browser audio may need a click or key press.
 
 The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-design.md) link to the developer's explanation of limb selection and the published Cairn controls. The game uses its own reach, load, contact and cancellation logic.
 
+## Cams and resting
+
+Press **G** at the starting stance to set a removable cam in a nearby crack. Or steer a hand towards a crack first. Press **G** again to clip the rope through the carabiner. **T** sits back on a high clip, unloads your hands and recovers fatigue. Press **T** again to regain your holds. **B** takes a nearby unloaded cam back onto your rack. You carry five. D-pad **up**, **down** and **left** control placement/clipping, resting and removal. D-pad **right** toggles free flight; the sticks steer and turn, up/down change altitude.
+
+## Climb with a friend
+
+Open **H → Invite a friend → Copy link**. The host climbs in green and the guest starts on the left in rust. Both can move independently. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load. Restart resets only your climb. Pausing or flying doesn't pause your friend. **Leave team** frees the guest seat or, for the host, closes the invite.
+
+- **Same computer:** open the link in a second browser window. A `localhost` or `127.0.0.1` link only works here.
+- **Trusted local network:** after a build, run `PITCH_HOST=0.0.0.0 npm run preview:local`. Open the printed **Network** address yourself before creating the invite. Share the resulting link with one friend on that network. This exposes the preview to the LAN; stop the process when finished.
+- **Over the internet:** use a reachable app origin with a server running the [room endpoint](src/features/partners/server.ts) at `/api/partners`. Supply `LIVEBLOCKS_SECRET_KEY` only to that server. Vite dev and preview load this endpoint for local testing with an exported key. Never publish the key or use a `VITE_` prefix. The bundled seat store is ephemeral and single-process. Use shared transactional leases before running multiple server replicas; do not expose a Vite development server to the public internet.
+
+The client imports Liveblocks only when creating or joining a team. Poses, tension and rope samples use transient presence. See [partners](src/features/partners/FEATURE.md) for the replaceable transport and disconnect rules.
+
 ## Checks and recordings
+
+`npm run check` validates structure, formatting, lint, types and test counts. `npm run check:all` also builds and runs the browser suite against fresh, keyless local services. `npm run check:feature -- camera` scopes the fast checks. See [the project guide](AGENTS.md) and [feature map](FEATURE_MAP.md).
+
+The [rope team playtest](docs/rope-team-verification.md) covers automatic framing, granite contacts, cams, two solo finishes, shared load and disconnects. To capture the same images and input log locally, run `EVIDENCE=evidence/rope-team npm run check:all`.
+
+### Earlier motion checkpoint
 
 The [motion clip](evidence/motion/shoulders.mp4) shows a [missed grip](evidence/motion/arm-turned.jpg), the return to the wall and a [high step](evidence/motion/arm-high-step.jpg). The shoulder settles back as the arm drops, and the wrist follows the forearm. Near the top of a step, the hips lift and tilt slightly. From the starting stance this adds about 3.8 cm to the left shoe's reach without lengthening the leg.
 
@@ -42,7 +63,7 @@ This is one playable pitch, not a reconstruction of a complete El Capitan route.
 ## Assets
 
 - [Hand mesh and skin credits](public/hand/CREDITS.txt): a re-proportioned CC0 [WillItBlender hand](https://willitblender.dev/assets/1fda09d0-bcdd-4696-a555-aff3022443ea). The adapted photographic colour and relief maps use [Sciencia58's dorsal photograph](https://commons.wikimedia.org/wiki/File:Hand_male_1.jpg) and [Khunou S's palm photograph](https://commons.wikimedia.org/wiki/File:A_hand.jpg) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-- Granite: [Rock032](https://ambientcg.com/view?id=Rock032) from ambientCG, and [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05) and [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) from Poly Haven, all CC0. Adapted displacement, colour, normal and roughness maps are combined with locally generated mineral grain.
+- Granite: [Rock032](https://ambientcg.com/view?id=Rock032) from ambientCG, plus [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05), [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Lichen Rock](https://polyhaven.com/a/lichen_rock) from Poly Haven, all CC0. Adapted displacement, colour, normal and roughness maps are combined with locally generated mineral grain. `node tools/stone.mjs --weather` rebuilds just the weathering and lichen texture.
 - Background: modified Mapzen terrain tiles from USGS elevation data, with generated forest, river, shadows and surface colours. The game synthesizes its audio locally with Web Audio.
 
 The finished assets are included. Optional source bakes (`node tools/hand.mjs`, `node tools/stone.mjs`, `node tools/valley/bake.mjs`) download their respective source materials if needed. They are not part of startup or the normal build.

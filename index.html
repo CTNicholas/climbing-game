@@ -17,7 +17,10 @@
       ></canvas>
       <div id="mark" hidden aria-hidden="true"><i></i><span></span></div>
       <div id="readout" role="status" hidden><strong></strong><span></span></div>
-      <div id="hint" hidden>WASD to reach <span>·</span> Click to grip <span>·</span> H for controls</div>
+      <div id="notice" class="fade" role="status"></div>
+      <div id="hint" hidden>
+        WASD to reach <span>·</span> Click to grip <span>·</span> H for help &amp; invites
+      </div>
       <button id="help" type="button" aria-label="Pause and show controls" title="Controls (H)" hidden>
         ?
       </button>
@@ -25,8 +28,7 @@
         <p class="eyebrow">Above the Merced</p>
         <h1 id="route">Sunward Flake</h1>
         <p class="objective">
-          Follow the split in the granite. Plant both hands on the shelf by the anchor, three metres above
-          your starting grips.
+          Follow the small granite edges. Get both hands on the ledge beside the upper anchor.
         </p>
         <dl id="keys">
           <div>
@@ -54,16 +56,24 @@
             <dd>Arrows · hold &amp; release <kbd>F</kbd></dd>
           </div>
           <div>
-            <dt>Look around · zoom</dt>
-            <dd>Drag the wall · scroll</dd>
+            <dt>Place cam · clip rope</dt>
+            <dd><kbd>G</kbd> then <kbd>G</kbd></dd>
           </div>
           <div>
-            <dt>Face the wall · eye view</dt>
-            <dd><kbd>C</kbd> <kbd>V</kbd></dd>
+            <dt>Rest or resume · remove cam</dt>
+            <dd><kbd>T</kbd> · <kbd>B</kbd></dd>
           </div>
           <div>
-            <dt>Restart</dt>
-            <dd><kbd>R</kbd></dd>
+            <dt>Turn camera</dt>
+            <dd>Right drag or <kbd>IJKL</kbd></dd>
+          </div>
+          <div>
+            <dt>Recenter · eye view</dt>
+            <dd><kbd>C</kbd> · <kbd>V</kbd></dd>
+          </div>
+          <div>
+            <dt>Free camera · restart</dt>
+            <dd><kbd>P</kbd> · <kbd>R</kbd></dd>
           </div>
         </dl>
         <dl id="buttons" hidden>
@@ -88,8 +98,20 @@
             <dd>Hold &amp; release A / ×</dd>
           </div>
           <div>
-            <dt>Look around · survey</dt>
+            <dt>Place cam · clip rope</dt>
+            <dd>D-pad ↑ then ↑</dd>
+          </div>
+          <div>
+            <dt>Rest or resume · remove cam</dt>
+            <dd>D-pad ↓ · ←</dd>
+          </div>
+          <div>
+            <dt>Turn camera · survey</dt>
             <dd>Right stick · LB / L1</dd>
+          </div>
+          <div>
+            <dt>Free camera</dt>
+            <dd>D-pad →</dd>
           </div>
           <div>
             <dt>Restart · pause</dt>
@@ -97,11 +119,20 @@
           </div>
         </dl>
         <p class="tip">
-          The next limb is picked for you. A dot means good purchase, a ring means marginal support, and a
-          cross means a miss.
+          A dot means good grip, a ring means thin, and a cross means a miss. Aim a hand at a crack or let the
+          climber find one. Clip above your harness to rest.
         </p>
+        <section id="team" aria-label="Rope team" hidden>
+          <div>
+            <button type="button" id="invite">Invite a friend</button>
+            <button type="button" id="leave" hidden>Leave team</button>
+          </div>
+          <input id="invite-link" aria-label="Invitation link" readonly hidden />
+          <p id="team-status" role="status"></p>
+        </section>
         <footer>
           <button type="button" id="back">Resume</button>
+          <button type="button" id="roam">Free camera</button>
           <button type="button" id="audio">Sound on</button>
         </footer>
       </dialog>

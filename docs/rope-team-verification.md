@@ -1,0 +1,28 @@
+# Sunward Flake verification · 21 December 2026
+
+`npm run build` and two concurrent `npm run check:all` runs passed on the local `agent-friendly` branch. The second run used `CI=true` in a separate source copy with its own dependencies, browser profiles, output and ephemeral Liveblocks server. No other Git worktree or hosted project was used. Both runs passed 120 Node tests in 25 files and four browser flows, without skips.
+
+## What was played
+
+- **Camera.** The [foot reversal](EXAMPLE_CHANGE.md) no longer shifted the wall in the measured 1536 × 900 run. A separate simulation projected and picked every next hold on the 32-move climb in automatic follow at 1536 × 900, 1280 × 800 and 900 × 1280. No targets were off-screen or obscured. Browser input verified that right drag turns, C returns, middle drag and unmodified wheel have no effect, and flying out of either follow or eye view preserves the starting stance.
+- **Granite.** Across 33,750 samples, 2,041 met the small upward lip criterion and 186 met the steep cross-slope criterion, versus 1,523 and 4,519 before the shelf pass. These are sample counts, not distinct holds. The [rock tests](../src/features/rock/tests/rock.test.ts) also distinguish a fingertip ledge from blank stone above it and check the rendered triangle against the pick. See the [photographic references](pitch.md).
+- **Solo.** Chrome completed two 32-placement ascents without falling, one using selection and click and one using dragging. A separate 1.21 m fall reached 2,273 N in the game and the climber regained the wall. The browser also exercised a missed grip, an undo, pause, mute, reset and a fractional render scale. With the first cam clipped, the tested drop was under 0.55 m. Sitting took weight off both hands, blocked removal under load and allowed recovery of the cam after standing.
+- **Two players.** Separate Chrome contexts used a real local Liveblocks invite. Each player saw the other move a foot before committing the step. The guest regained the same seat on reload. The checks followed both tie-ins and clips to one station, confirmed load transfer in both directions, refused a third player, then verified departure without a fall. A separate two-player simulation exchanged encoded rope and pose data through simultaneous 32- and 28-move ascents on different holds.
+
+To repeat the browser checks and save local screenshots, run `EVIDENCE=evidence/rope-team npm run check:all`. The solo log is `playtest.json`; `first-person.jpg`, `rest.jpg` and `team-rest.jpg` show the main views. Do not share the invitation screenshot.
+
+## Project checks
+
+The original local checkpoint had 27 Node tests. Before moving files, `f5f96fa` pinned 43 Node tests and one browser flow. The migration ended at `cfd658f` with 69 Node tests including 26 structure fixtures. The existing browser test was unchanged through that move. The [feature map](../FEATURE_MAP.md) assigns every gameplay feature its own folder, tests, public exports and behaviour notes. The app entry delegates to `src/pitch/`; only shared rig and scalar math live in `src/core/`. Liveblocks sits behind the [partner connection contract](../src/features/partners/FEATURE.md).
+
+There was no development history before the initial checkpoint. Excluding `main.ts`, the 14 source commits through the migration touched one directory area in 7 cases and one mapped feature in 6. Those commits mostly moved files and rewired imports. They cannot predict normal feature locality. The feature split follows gameplay responsibilities and import boundaries. No legacy folders remain.
+
+- `npm run structure` checks layer direction, cycles, explicit exports, provider and server isolation, test placement, feature inventories, summaries and review checklist sync. It also flags long files for future splits. During the move, 319 standalone source comment lines were removed; behaviour and invariants belong in the feature notes and tests. No lint or type suppressions needed triage.
+- `npm run check` also checks Prettier, ESLint with zero warnings, TypeScript and the test baseline. The scoped checks for camera, controls and partners passed. `owner`, `graph`, coverage, invalid CLI arguments, `fix` and both Cursor and Claude formatting payloads were exercised.
+- In a disposable copy, `new:feature` generated a feature that passed the full check. Removing its test failed at 121 → 120. A lowered baseline failed as stale under `CI=true`. Restoring the fixture passed. In the local review drill, the formatting error belonged under **Checks**; changing the follow distance without updating the camera notes was the review finding.
+
+## Limits and optional follow-up
+
+The local build uses a dynamically loaded multiplayer client. Vite reports a size warning for the main Three.js bundle (898 kB minified, 255 kB gzip). The workflow parsed and its local equivalents passed; `actionlint` was unavailable. Hosted Liveblocks, a second physical computer, public deployment and remote CI were not tested. See the [multiplayer setup](../README.md#climb-with-a-friend) for network access and the single-process lease limit.
+
+No remote or hosted reviewer was configured. If publishing to GitHub later, first set up an `origin` with the original `main` branch. Then use `git push -u origin agent-friendly` and `gh pr create --base main --head agent-friendly --fill`. After the workflow has run on the default branch, require `check-build-e2e` in the branch ruleset. Add actual maintainers for the workflow, scripts and baseline in `.github/CODEOWNERS` before requiring owner review. The project-local review instructions are in `.claude/skills/above-the-merced-review/SKILL.md`.

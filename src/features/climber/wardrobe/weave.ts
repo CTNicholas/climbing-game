@@ -4,7 +4,8 @@ const tau = Math.PI * 2
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const bell = (x: number) => 1 / (1 + x * x)
 
-const yarn = [0x335445, 0x233e39, 0xb9a482, 0xe1d4b5, 0xa35937, 0xc8844e, 0x677969]
+const fir = [0x335445, 0x233e39, 0xb9a482, 0xe1d4b5, 0xa35937, 0xc8844e, 0x677969]
+const madder = [0x96442f, 0x632d29, 0xccaa81, 0xe8dec6, 0x294759, 0x588192, 0xb67146]
 const chart = [
   '1111111111111111',
   '2222222222222222',
@@ -65,7 +66,8 @@ const dimensions = {
   leg: [512, 896],
 }
 
-export function weave(part: keyof typeof dimensions) {
+export function weave(part: keyof typeof dimensions, guest = false) {
+  const yarn = guest ? madder : fir
   const [w, h] = dimensions[part]
   const wool = part === 'body' || part === 'sleeve' || part === 'cuff'
   const diffuse = new Uint8Array(w * h * 4),
@@ -219,6 +221,11 @@ export function weave(part: keyof typeof dimensions) {
     vertexColors: true,
   }
   return wool
-    ? new T.MeshPhysicalMaterial({ ...base, sheen: 0.29, sheenColor: 0xb3c8bf, sheenRoughness: 0.81 })
+    ? new T.MeshPhysicalMaterial({
+        ...base,
+        sheen: 0.29,
+        sheenColor: guest ? 0xe5b99e : 0xb3c8bf,
+        sheenRoughness: 0.81,
+      })
     : new T.MeshStandardMaterial(base)
 }

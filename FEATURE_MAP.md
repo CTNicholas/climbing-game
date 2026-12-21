@@ -4,23 +4,24 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Features
 
-| Feature                                          | What a user can do                                                                 | Also called                   |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------- |
-| [camera](src/features/camera/FEATURE.md)         | Frame a reach, see through the climber’s eyes or survey the route.                 | lens, view, projection        |
-| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock.    | hands, sleeves, shoes, helmet |
-| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.             | IK, fatigue, high step, dyno  |
-| [controls](src/features/controls/FEATURE.md)     | Choose and move a limb with the mouse, keyboard or controller, and pause for help. | gamepad, bindings, menu       |
-| [protection](src/features/protection/FEATURE.md) | Carry a rack and chalk bag that follow the harness on each move.                   | draws, harness, knot          |
-| [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.              | stone, slab, jams             |
-| [rope](src/features/rope/FEATURE.md)             | Climb on slack and feel the rope progressively catch a fall.                       | belay, brake, tension, anchor |
-| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and the effects of wind, sunlight and shadow on the pitch.    | forest, lighting, exposure    |
-| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.           | Foley, mute, wind             |
+| Feature                                          | What a user can do                                                                 | Also called                    |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------ |
+| [camera](src/features/camera/FEATURE.md)         | Follow the climb, turn the view, survey the route or fly freely.                   | lens, eye view, free camera    |
+| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock.    | hands, sleeves, shoes, helmet  |
+| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.             | IK, fatigue, high step, dyno   |
+| [controls](src/features/controls/FEATURE.md)     | Choose and move a limb with the mouse, keyboard or controller, and pause for help. | gamepad, bindings, invite menu |
+| [partners](src/features/partners/FEATURE.md)     | Invite one friend to climb the same pitch on a shared rope.                        | co-op, multiplayer, Liveblocks |
+| [protection](src/features/protection/FEATURE.md) | Place removable cams, clip in, rest and recover the gear.                          | rack, cleaning, harness, clip  |
+| [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.              | shelves, cracks, granite, jams |
+| [rope](src/features/rope/FEATURE.md)             | Feel the rope catch a fall and carry weight through clips to a partner.            | belay, brake, tension, anchor  |
+| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and the effects of wind, sunlight and shadow on the pitch.    | forest, lighting, exposure     |
+| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.           | Foley, mute, wind              |
 
 ## Composition
 
-| Composition                   | Purpose                                                   |
-| ----------------------------- | --------------------------------------------------------- |
-| [pitch](src/pitch/FEATURE.md) | Launch the route, wire the simulation and present frames. |
+| Composition                   | Purpose                                                           |
+| ----------------------------- | ----------------------------------------------------------------- |
+| [pitch](src/pitch/FEATURE.md) | Launch the pitch and coordinate the player, simulation and world. |
 
 ## Shared code
 

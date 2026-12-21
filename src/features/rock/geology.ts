@@ -1,9 +1,11 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import type { Grip } from '../../core/rig'
+import { clamp, mix, ramp } from '../../core/math'
+import { shelves } from './shelves'
 
 const { abs, min, max, floor, exp } = Math
-import { clamp, mix, ramp } from '../../core/math'
+
 function hash(x: number, y: number) {
   let k = Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801)
   k = Math.imul(k ^ (k >>> 15), 2246822507)
@@ -46,19 +48,19 @@ function displacement(tile: Uint8Array, x: number, y: number) {
 }
 
 const faults = [
-  [-0.38, -0.04, 0.14, 1.35, 0.075, 0.027],
-  [0.66, 0.28, -0.25, 1.0, 0.054, 0.017],
-  [-0.62, 0.55, 0.37, 0.86, 0.046, 0.015],
-  [0.02, 0.93, -0.14, 1.35, 0.026, 0.013],
-  [0.78, 1.36, -0.42, 0.85, 0.066, 0.025],
-  [-0.51, 1.83, 0.11, 0.96, 0.028, 0.011],
-  [0.24, 2.13, 0.32, 0.8, 0.051, 0.012],
-  [-0.78, 2.44, -0.31, 1.55, 0.085, 0.026],
-  [0.68, 2.98, 0.06, 1.35, 0.037, 0.01],
-  [-0.18, 3.29, -0.18, 0.55, 0.027, 0.015],
-  [0.94, 3.58, 0.31, 1.12, 0.062, 0.021],
-  [-0.55, 3.8, 0.32, 1.22, 0.048, 0.011],
-  [0.15, 4.52, -0.06, 2.8, 0.125, 0.032],
+  [-0.38, -0.04, 0.14, 1.35, 0.056, 0.013],
+  [0.9, 0.13, -0.25, 1.26, 0.033, 0.006],
+  [-1.58, 0.85, -0.33, 0.96, 0.042, 0.008],
+  [0.02, 0.93, -0.14, 1.35, 0.024, 0.008],
+  [1.17, 1.23, -0.42, 0.78, 0.042, 0.011],
+  [-1.41, 1.64, 0.33, 1.13, 0.036, 0.01],
+  [0.29, 2.09, 0.32, 0.8, 0.029, 0.006],
+  [-1.5, 2.64, -0.31, 1.38, 0.064, 0.017],
+  [1.47, 2.98, 0.06, 1.04, 0.036, 0.01],
+  [-0.38, 3.16, -0.18, 0.55, 0.02, 0.007],
+  [1.18, 3.66, 0.31, 0.67, 0.041, 0.014],
+  [-0.85, 3.8, 0.32, 1.22, 0.034, 0.009],
+  [0.15, 4.52, -0.06, 1.64, 0.084, 0.017],
   [-0.72, 5.25, 0.41, 0.92, 0.065, 0.02],
   [0.75, 5.8, -0.12, 2.15, 0.04, 0.014],
 ]
@@ -66,19 +68,36 @@ const faults = [
 function split(y: number) {
   return -0.44 + 0.153 * y + 0.065 * noise(y * 1.26, 8.2) + 0.022 * kink(y * 3.6, -2)
 }
-function fork(y: number) {
+function joint(d: number, aperture: number, depth: number) {
+  const crack = clamp(0.5 + (aperture - abs(d)) / 0.016)
+  return depth * (0.32 * plate(-d - aperture, 0.019, 0.151) - crack)
+}
+
+function fractures(x: number, y: number, chip: number) {
+  const rough = 0.007 * kink(7.8 * y, 62) + 0.004 * noise(x * 21.5, y * 24)
+  const main = x - split(y) + rough + 0.013 * kink(y * 5.1, 11)
+  const opening = 0.012 + 0.006 * kink(y * 3.35, -31) + 0.003 * kink(y * 12.4, -7)
+  const left = ramp(0.71, 0.94, y) * ramp(1.73, 1.51, y) * (1 - 0.69 * ramp(0.14, 0, abs(y - 1.17)))
+  const right = y - 1.338 + 0.24 * (x - 0.42) - 0.56 * chip - 0.013 * kink(10.2 * x, 91)
+  const west = x + 0.99 + 0.61 * (y - 1.75) - rough - 0.017 * kink(y * 7.1, 41)
+  const upper = x - 0.395 + 0.48 * (y - 3.84) - 0.55 * chip + 0.029 * kink(5.8 * y, 3)
+  const branch = main + 0.18 * (y - 2.7) + 0.03 * kink(y * 5.2, 4)
   return (
-    0.31 + 0.081 * y - 0.43 * ramp(2.55, 4.75, y) + 0.084 * noise(y * 1.23, -5.2) + 0.018 * kink(y * 3.4, 91)
+    joint(main, opening, 0.052) * left +
+    joint(right, 0.012 + 0.17 * chip, 0.039) * ramp(0.236, 0.381, x) * ramp(0.72, 0.54, x) +
+    joint(west, 0.013 - 0.29 * chip, 0.039) * ramp(1.49, 1.67, y) * ramp(1.96, 1.8, y) +
+    joint(upper, 0.011 - 0.26 * chip, 0.039) * ramp(3.18, 3.55, y) * ramp(4.16, 3.87, y) +
+    joint(branch, opening, 0.042) * ramp(2.04, 2.41, y) * ramp(3.01, 2.79, y)
   )
 }
 
 function relief(x: number, y: number, tile: Uint8Array) {
   const away = max(abs(x) - 1.3, abs(y - 2) - 3, 0)
-  const crest = max(0, -x - 2.32 + 0.16 * noise(y * 0.76, 4))
+  const crest = max(0, -x - 2.03 + 0.111 * kink(y * 0.76, 4) + 0.036 * kink(y * 3.6, 31))
 
   const rib = x - y * 0.041
   let z =
-    -crest * (0.105 + 0.57 * ramp(4.5, 24, crest)) -
+    -crest * (1.01 + 0.16 * ramp(0.6, 5, crest)) -
     max(0, x - 4) * 0.29 -
     0.056 * y -
     0.02 +
@@ -88,58 +107,32 @@ function relief(x: number, y: number, tile: Uint8Array) {
   z += ramp(3, 90, away) * (11 * noise(rib * 0.062, y * 0.012) + 5 * noise(rib * 0.12, 0.038 * y))
   z += ramp(55, 280, away) * (16 * noise(rib * 0.014, y * 0.008) + 5 * noise(rib * 0.21, y * 0.045))
 
-  const tilt = clamp(y - 1, -3, 5)
-  const buttress = x - 0.35 * tilt - 0.07 * kink(y * 0.77, 43) - 0.022 * kink(y * 3.2, 27)
   if (x < -1.25) {
-    z +=
-      ramp(-1.25, -1.74, x) *
-      (0.23 * plate(-buttress - 1.93, 0.082, 1.43) -
-        0.18 * plate(-buttress - 2.23, 0.062, 0.67) +
-        0.38 * plate(buttress + 2.83, 0.14, 1.33) -
-        0.18 * plate(buttress + 3.17, 0.16, 1.05) +
-        0.18 * plate(-buttress - 4.35, 0.41, 1.43) -
-        0.19 * abs(noise(buttress * 1.28, y * 0.33)) -
-        0.135 * tilt)
+    const bevel = -x - 1.67 + 0.055 * kink(1.28 * y, 17)
+    z += ramp(-1.25, -2.1, x) * (0.073 * noise(x * 1.8, y * 0.71) - 0.042 * clamp(y - 1, -3, 5))
+    z -= 0.23 * clamp(bevel, 0, 0.86)
   }
   if (away > 5) return z
 
   const u = x - 0.195 * y,
     v = y + 0.19 * x
+  const grain = noise(32 * x, 28 * y)
   z +=
     ramp(5, 1, away) *
-    ((1 + 1.27 * ramp(-0.44, -2.15, x)) * displacement(tile, x, y) +
-      0.026 * noise(1.1 * u, 0.75 * v) -
-      0.024 * abs(noise(1.4 * u + 0.4 * v, 1.23 * v)) +
+    (0.49 * displacement(tile, x, y) +
+      0.043 +
+      0.029 * noise(1.1 * u, 0.75 * v) -
+      0.025 * abs(noise(1.4 * u + 0.4 * v, 1.23 * v)) +
       0.005 * kink(4.7 * u + 1.83 * v, 37) +
-      0.0024 * noise(32 * x, 28 * y))
-  const rough = 0.009 * kink(7.8 * y, 62) + 0.005 * noise(x * 21.5, y * 24)
+      0.0029 * grain)
   const chip = 0.019 * kink(5.6 * x - 1.21 * y, 19) + 0.008 * noise(x * 15, y * 14) + 0.004 * kink(43 * x, 41)
-  const a = x - split(y) + rough
-  const b = x - fork(y) + rough - 0.008 * kink(9 * y, 0)
-  const aperture = 0.021 + 0.011 * kink(y * 2.35, -31)
-  const pinch = 0.016 + 0.009 * kink(y * 1.75, 23)
-
-  const fissure =
-    -0.101 * clamp(0.5 + (aperture - abs(a)) / 0.019) +
-    0.073 * plate(-a - 0.006, 0.024, 0.58) +
-    0.023 * plate(a, 0.03, 0.37) -
-    0.084 * clamp(0.5 + (pinch - abs(b)) / 0.016) +
-    0.067 * plate(b + 0.006, 0.022, 0.53)
-  const spur = x + 0.51 * y - 1.43 + chip
-  const dihedral = x - 1.31 - 0.12 * y + rough
+  z += shelves(x, y, chip, grain) + fractures(x, y, chip)
   z +=
-    (fissure +
-      0.061 * plate(-a - 0.053, 0.112, 0.74) * ramp(1.56, 2.24, y) +
-      0.119 * ramp(2.05, 2.95, y) -
-      0.06 * ramp(3.2, 3.9, y) +
-      0.064 * plate(-u - 0.92 + chip, 0.028, 0.47) * ramp(0.8, 2.2, y) +
-      (0.028 * plate(-spur, 0.018, 0.61) - 0.016 * clamp(1 - abs(spur) * 64)) *
-        ramp(0.28, 0.79, x) *
-        ramp(0.13, 0.86, y) -
-      0.047 * clamp(1 - abs(dihedral) / 0.017) +
-      0.139 * plate(dihedral + 0.018, 0.061, 0.97) +
-      0.121 * plate(-u - 1.27 + rough, 0.042, 0.68) -
-      0.064 * plate(u + 1.36 + rough, 0.023, 0.62)) *
+    (0.091 * ramp(2.05, 2.95, y) -
+      0.043 * ramp(3.2, 3.9, y) +
+      0.091 * ramp(1.26, 2.24, x + 0.21 * kink(y * 0.78, 41)) +
+      0.054 * ramp(0.15, 0.87, x - 0.12 * y) -
+      0.038 * ramp(-0.95, -1.91, x + y * 0.21)) *
     ramp(4, 0.7, away)
 
   for (let k = 0; k < faults.length; k++) {
@@ -149,7 +142,7 @@ function relief(x: number, y: number, tile: Uint8Array) {
     const t = f[1] + dx * f[2] - y
     if (t < -0.14 || t > 0.75) continue
     const h = t + 0.55 * chip + 0.033 * kink(x * 2.33, k) + 0.009 * kink(9 * x, k)
-    const lip = plate(h, 0.018, 0.33 + f[4] * 2.4)
+    const lip = plate(h, 0.019, 0.16 + f[4] * 3.1)
     const notch = clamp(1 - abs(h + 0.014) / 0.016)
     const broken = k === 12 || k === 0 ? 1 : ramp(-0.45, 0.27, noise(2.5 * u, k * 1.4) + 0.18)
     z +=
@@ -161,7 +154,7 @@ function relief(x: number, y: number, tile: Uint8Array) {
   return z
 }
 
-const density = 80
+const density = 100
 const minX = -3,
   maxX = 2,
   minY = -2.5,
@@ -226,18 +219,23 @@ function graniteSheet(tile: Uint8Array) {
       p[n] = x
       p[n + 1] = y
       p[n + 2] = relief(x, y, tile)
-      const streak = x - 0.31 * y + 0.12 * noise(x * 0.93, y * 0.88) + 0.043 * noise(x * 4, y * 2)
-      const coarse = noise(1.82 * streak, 0.83 * y)
+      const streak = x - 0.29 * y + 0.082 * kink(y * 1.37, 26) + 0.031 * noise(x * 4, y * 2)
+      const coarse = noise(1.31 * streak, 0.63 * y)
+      const vein = abs(streak + 0.32 + 0.18 * kink(y * 0.73, 13) + 0.048 * kink(9 * y, 53))
+      const vertical = x + 0.029 * noise(x, y * 1.5) + 0.043 * coarse + 0.047 * p[n + 2]
+      const run =
+        noise(vertical * 4.6, 0.54 * y) +
+        0.41 * noise(vertical * 17.2, y * 1.1) +
+        0.18 * noise(vertical * 36, y * 2.5)
       geo[n + 1] = clamp(
-        0.49 + 0.68 * coarse + 0.28 * noise(5 * streak, 3 * y) + 0.17 * noise(13 * x, 18 * y),
+        0.33 +
+          0.53 * coarse +
+          0.24 * noise(4.2 * streak, 2.8 * y) +
+          0.14 * noise(11 * x, 13 * y) +
+          0.32 * ramp(0.094, 0.014, vein) +
+          0.2 * run,
       )
-      const vertical = x + 0.029 * noise(x, y * 1.5) + 0.043 * coarse
-      geo[n + 2] =
-        0.74 +
-        0.22 * noise(vertical * 4.6, 0.54 * y) +
-        0.1 * noise(vertical * 15, y * 1.1) +
-        0.21 * noise(x * 0.37, y * 0.13) +
-        0.065 * noise(28 * x, 23 * y)
+      geo[n + 2] = clamp(0.45 - 0.34 * run + 0.27 * noise(x * 0.77, y * 0.27) + 0.075 * noise(26 * x, 17 * y))
     }
   }
 
@@ -259,32 +257,28 @@ function graniteSheet(tile: Uint8Array) {
 }
 
 function exfoliation(base: (x: number, y: number) => number, tile: Uint8Array) {
-  const width = 58,
-    height = 214,
+  const width = 42,
+    height = 140,
     p = new Float32Array(width * height * 3),
     geo = new Float32Array(p.length)
   for (let i = 0, n = 0; i < height; i++) {
-    const y = mix(-0.8, 2.64, i / (height - 1))
-    const edge = -0.718 + 0.136 * y + 0.054 * kink(y * 2.23, 72) + 0.013 * kink(y * 9.23, 12)
-    const widthAt = 0.52 + 0.09 * noise(y * 0.88, 2)
-    const lift = ramp(-0.76, 0.52, y) * ramp(2.623, 2.36, y)
+    const x = mix(-0.56, -1.44, i / (height - 1))
+    const edge = 0.89 + 0.17 * (x + 1) + 0.036 * kink(x * 3.1, 72) + 0.009 * kink(x * 14.2, 12)
+    const widthAt = 0.22 + 0.077 * noise(x * 2.32, 2)
+    const lift = ramp(-1.44, -1.21, x) * ramp(-0.56, -0.81, x)
     for (let j = 0; j < width; j++, n += 3) {
-      const t = j / 44
-      const turn = ramp(44, 49, j)
-      const bevel = 0.008 * noise(y * 19, t * 16) + 0.003 * noise(y * 43, t * 23)
-      const x = edge - widthAt * abs(t - 1) + 0.03 * turn + bevel
+      const t = j / 34
+      const turn = ramp(34, 39, j)
+      const bevel = 0.003 * noise(x * 29, t * 9) + 0.001 * noise(x * 56, t * 15)
+      const y = edge - widthAt * abs(t - 1) + 0.012 * turn + bevel
       const root = base(x, y)
-      const front = 0.105 * min(t, 1) + 0.59 * displacement(tile, x, y) + 0.014 * kink(2.1 * y - t, 9) + bevel
+      const front = 0.045 * min(t, 1) + 0.24 * displacement(tile, x, y) + 0.004 * kink(9.1 * x - t, 9) + bevel
       p[n] = x
       p[n + 1] = y
-      p[n + 2] =
-        mix(root, -0.056 * y - 0.008 + front + 0.021 * noise(y * 2.15, t * 1.6), lift * ramp(0.03, 0.6, t)) -
-        0.044 * (1 - ramp(0.04, 0.34, t) * lift) -
-        turn * 0.066 -
-        0.115 * ramp(49, 57, j)
-      geo[n] = 1 - 0.6 * turn
+      p[n + 2] = root + front * lift - 0.018 * (1 - ramp(0.04, 0.51, t) * lift) - turn * 0.059
+      geo[n] = 1 - 0.35 * turn
       geo[n + 1] = 0.45 + 0.31 * noise(5 * x, 2 * y)
-      geo[n + 2] = 0.78 + 0.14 * noise(x * 14, y * 0.5)
+      geo[n + 2] = 0.49 + 0.14 * noise(x * 14, y * 0.5)
     }
   }
   return surfaceGrid(width, height, p, geo)
@@ -326,7 +320,7 @@ export class Granite {
 
   height = (x: number, y: number) => {
     const z = this.base(x, y)
-    if (x < -1.52 || x > -0.26 || y < -0.8 || y > 2.64) return z
+    if (x < -1.45 || x > -0.55 || y < 0.42 || y > 1.07) return z
     this.vertical.origin.set(x, y, 2)
     const hit = this.peel.raycastFirst(this.vertical, DoubleSide, 0, 2 - z)
     return hit ? max(z, hit.point.z) : z
@@ -350,14 +344,14 @@ export class Granite {
     const normal = new Vector3(clamp(l - r, -0.11, 0.11), clamp(b - t, -0.104, 0.104), 0.115).normalize()
     const recess = max(0, min(l, r) - min(ml, mr, z))
     const across = max(max(l, ml, z) - min(l, ml, z), max(r, mr, z) - min(r, mr, z))
-    const jam = max(ramp(0.016, 0.055, recess), ramp(0.038, 0.084, across))
+    const jam = max(ramp(0.012, 0.041, recess), 0.53 * ramp(0.039, 0.08, across))
     const up = h(x, y - 0.015) - h(x, y + 0.023)
     const slope =
       0.56 * up +
       0.22 * (b - t) +
       0.15 *
         (h(x - 0.021, y - 0.02) - h(x - 0.021, y + 0.022) + h(x + 0.021, y - 0.02) - h(x + 0.021, y + 0.022))
-    const edge = ramp(0.001, 0.027, slope)
+    const edge = ramp(0.0025, 0.022, slope)
     const roughness = clamp((abs(z - (ml + mr) * 0.5) + abs(z - 0.5 * (b + t))) * 43)
     const friction = (foot ? 0.83 : 0.54) + 0.205 * roughness
     const purchase = clamp(max(jam, edge, 0.16 * roughness) + (foot ? 0.42 + 0.085 * normal.y : 0.04))

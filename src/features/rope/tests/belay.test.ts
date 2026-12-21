@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Mesh, Vector3 } from 'three'
 import { Belay } from '../belay'
+import { ReturnStrand } from '../return'
 import { Attachment, RADIUS, Strand } from '../belay/strand'
 
 const dt = 1 / 120
@@ -148,4 +149,69 @@ test('inputs remain untouched, and drawing reuses a shadow-casting tube and conn
   belay.step(dt, tie, v, true)
   belay.draw()
   assert.equal(mesh.geometry.getAttribute('position'), vertices)
+})
+
+test('a clipped strand passes through every guide and takes up slack before a shorter fall', () => {
+  const belay = new Belay(flat, master)
+  const first = new Vector3(-0.23, 1.48, 0.16)
+  const second = new Vector3(0.08, 1.62, 0.18)
+  belay.reset(start)
+  belay.route([first, second], start)
+  const path = belay.line()
+  assert.deepEqual(path[0], start)
+  assert.deepEqual(path.at(-1), master)
+  assert.ok(path.findIndex((p) => p.equals(second)) > 0)
+  assert.ok(path.findIndex((p) => p.equals(first)) > path.findIndex((p) => p.equals(second)))
+  const trial = fall(belay, start, 5)
+  assert.ok(trial.firstLoad > 0.05 && trial.firstLoad < 0.25)
+  assert.ok(trial.drop < 0.47)
+  assert.ok(Math.abs(trial.tension - weight) < 35)
+  belay.reset(start)
+  assert.ok(!belay.line().some((p) => p.equals(second)))
+  assert.ok(fall(belay, start).drop > 0.95)
+})
+
+test('sitting tensions even a short clipped span, then pays it out again without pulling the player off', () => {
+  const belay = new Belay(flat, master)
+  const guide = start.clone().add(new Vector3(0.04, 0.43, -0.055))
+  const v = new Vector3()
+  belay.route([guide], start)
+  for (let i = 0; i < 260; i++) belay.step(dt, start, v, true, true)
+  assert.ok(belay.tension > 400 && belay.tension < weight)
+  for (let i = 0; i < 120; i++) belay.step(dt, start, v, true)
+  assert.ok(belay.tension < 10)
+})
+
+test('shared load follows the nearest clip, does not feed back and clears on disconnect', () => {
+  const belay = new Belay(flat, master)
+  const v = new Vector3()
+  belay.route([new Vector3(-0.2, 1.48, 0.18)], start)
+  belay.partnerLoad = 3000
+  let force = belay.step(dt, start, v, true)
+  assert.ok(force.length() < 45)
+  for (let i = 0; i < 90; i++) force = belay.step(dt, start, v, true)
+  assert.ok(force.x < -10 && force.y > 100 && force.length() < 260)
+  assert.ok(belay.ownLoad < 10)
+  belay.partnerLoad = 0
+  assert.ok(belay.step(dt, start, v, true).length() < 10)
+})
+
+test('the far end meets the other harness and the same station, keeping its carabiner on the line', () => {
+  const other = new ReturnStrand(flat, master)
+  const guide = new Vector3(0.2, 1.7, 0.11)
+  const belay = new Belay(flat, master)
+  belay.route([guide], start)
+  const line = belay.line()
+  const tie = start.clone().addScalar(0.004)
+  other.draw(tie, line, [guide])
+  const vertices = other.geometry.getAttribute('position')
+  const point = new Vector3()
+  for (const target of [tie, guide, master]) {
+    let distance = Infinity
+    for (let i = 0; i < vertices.count; i++)
+      distance = Math.min(distance, point.fromBufferAttribute(vertices, i).distanceTo(target))
+    assert.ok(Math.abs(distance - RADIUS) < 0.0001)
+  }
+  assert.deepEqual(line[0], start)
+  assert.ok(other.castShadow)
 })

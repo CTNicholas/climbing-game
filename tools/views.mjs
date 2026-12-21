@@ -10,16 +10,21 @@ export async function browserRun(width, height, fn, url = 'http://127.0.0.1:5173
   try {
     const page = await browser.newPage({ viewport: { width, height } })
     const errors = []
+    const warnings = new Set()
     page.on('pageerror', (e) => {
       errors.push(e)
       console.error(e)
     })
     page.on('console', (msg) => {
-      if (msg.type() === 'error' || msg.type() === 'warning') console.error(msg.text())
+      if (msg.type() === 'error' || (msg.type() === 'warning' && !warnings.has(msg.text())))
+        console.error(msg.text())
+      if (msg.type() === 'warning') warnings.add(msg.text())
       if (msg.type() === 'error') errors.push(msg.text())
     })
-    await page.goto(new URL('?inspect', url).href)
-    await page.waitForFunction(() => window.pitch?.read().time > 0.77, {}, { timeout: 19000 })
+    const inspected = new URL(url)
+    inspected.searchParams.set('inspect', '')
+    await page.goto(inspected.href)
+    await page.waitForFunction(() => window.pitch?.read().time > 0.77, {}, { timeout: 45000 })
     const state = () => page.evaluate(() => window.pitch.read())
     const shot = (name) => page.screenshot({ path: name + '.jpg', quality: 94, type: 'jpeg' })
     const seconds = async (n) => {
@@ -47,7 +52,7 @@ if (import.meta.main) {
   await browserRun(
     w,
     h,
-    async ({ page, shot, seconds, state, key, drag }) => {
+    async ({ page, shot, seconds, state, key }) => {
       await shot(`${path}/start`)
       console.log(
         'renderer',
@@ -67,16 +72,23 @@ if (import.meta.main) {
         s.hip,
         s.limbs.map((l) => l.pixel),
       )
+      await page.keyboard.down('Space')
+      await key('w')
+      await page.keyboard.up('Space')
+      await key('Escape')
+      await seconds(0.55)
+      await shot(`${path}/wall`)
       await key('c')
       await seconds(0.65)
       await shot(`${path}/front`)
       await key('v')
       await seconds(0.19)
       await shot(`${path}/contact`)
-      await drag(0.26 * w, 0.56 * h, 0.45 * w, -25)
-      await shot(`${path}/valley`)
-      await drag(0.42 * w, 0.43 * h, 0.17 * w, 0.33 * h)
-      await shot(`${path}/down`)
+      await key('v')
+      await page.keyboard.down('Tab')
+      await seconds(0.65)
+      await shot(`${path}/survey`)
+      await page.keyboard.up('Tab')
       await key('r')
       await seconds(0.65)
       await key('x')

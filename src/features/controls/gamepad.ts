@@ -1,5 +1,6 @@
 import { Vector2 } from 'three'
 import type { Limb } from '../../core/rig'
+import type { GearAction } from '../protection'
 
 const deadzone = 0.22
 
@@ -19,6 +20,10 @@ const enum Button {
   rb = 5,
   back = 8,
   start = 9,
+  up = 12,
+  down = 13,
+  left = 14,
+  right = 15,
 }
 
 function mapped(pad: Gamepad | null): pad is Gamepad {
@@ -45,6 +50,9 @@ function quadrant(x: number, yUp: number): Limb {
 export class ClimbingPad {
   readonly move = new Vector2()
   readonly look = new Vector2()
+  gear: GearAction | null = null
+  camera = false
+  height = 0
 
   private _selecting = false
   private _pick: Limb | null = null
@@ -101,6 +109,9 @@ export class ClimbingPad {
   reset() {
     this.move.set(0, 0)
     this.look.set(0, 0)
+    this.gear = null
+    this.camera = false
+    this.height = 0
     this._selecting = false
     this._pick = null
     this._grip = false
@@ -137,6 +148,8 @@ export class ClimbingPad {
 
     this._connected = true
     this._pick = null
+    this.gear = null
+    this.camera = false
 
     const left = radial(pad.axes[Axis.leftX] ?? 0, pad.axes[Axis.leftY] ?? 0)
     const right = radial(pad.axes[Axis.rightX] ?? 0, pad.axes[Axis.rightY] ?? 0)
@@ -179,6 +192,10 @@ export class ClimbingPad {
         Button.rb,
         Button.back,
         Button.start,
+        Button.up,
+        Button.down,
+        Button.left,
+        Button.right,
       ]) {
         this.previous[id] = pressed(id)
       }
@@ -192,14 +209,22 @@ export class ClimbingPad {
       this._rest = edge(Button.y)
       this._pause = edge(Button.start)
       this._restart = edge(Button.back)
+      this.camera = edge(Button.right)
+      const place = edge(Button.up),
+        rest = edge(Button.down),
+        clean = edge(Button.left)
+      this.gear = place ? 'place' : rest ? 'rest' : clean ? 'clean' : null
     }
 
     this._cancel = pressed(Button.b)
     this._scope = pressed(Button.lb)
     this._push = pressed(Button.a)
+    this.height = Number(pressed(Button.up)) - Number(pressed(Button.down))
 
     this._active = !!(
       this._pick !== null ||
+      this.gear ||
+      this.camera ||
       this._grip ||
       this._rest ||
       this._pause ||
