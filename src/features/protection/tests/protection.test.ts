@@ -61,6 +61,25 @@ test('draw from the belt, aim freely, then fit only at the chosen crack or cance
   assert.equal(game.moves + game.falls, 0)
 })
 
+test('a hand carrying a cam catches up to a fast change of aim before it can set the piece', () => {
+  const { game, gear, advance } = pitch()
+  const hand = game.pose.limbs[1]
+  assert.ok(gear.act('place', 1).ok)
+  advance(1.2)
+  const from = hand.tip.clone()
+  game.aim(1, rock.contact(0.1, 1.6, false))
+  advance(0.1)
+  const distance = from.distanceTo(hand.tip)
+  assert.ok(distance > 0.08 && distance < 0.22, `a carried cam travelled ${distance} m in 100 ms`)
+  advance(0.3)
+  assert.ok(Math.hypot(hand.tip.x - 0.1, hand.tip.y - 1.565) < 0.015)
+  game.aim(1, rock.contact(0.39, 1.35, false))
+  advance(0.1)
+  assert.ok(!gear.act('place').ok)
+  advance(0.3)
+  assert.ok(gear.act('place').ok)
+})
+
 test('a dropped climber never leaves an unplaced cam suspended in the air', () => {
   const { game, gear, advance } = pitch()
   assert.ok(gear.act('place').ok)

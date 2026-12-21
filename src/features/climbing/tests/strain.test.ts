@@ -53,6 +53,41 @@ test('load on a poor grip makes only that arm tremble around a fixed fingertip, 
   assert.equal(climb.falls, 0)
 })
 
+test('a weak hand can wobble through a long opposite reach while the shoes take most of the weight', () => {
+  for (const [hand, x, y] of [
+    [1, 0.56, 1.323],
+    [0, 0.387, 1.387],
+  ] as const) {
+    const { climb, run } = stance()
+    const hold = rock.contact(x, y, false)
+    const other = hand === 0 ? 1 : 0
+    const backup = climb.supports[other].patch!
+    const arm = climb.pose.limbs[hand]
+    assert.equal(hold.grip, 'sloper')
+    climb.lift(hand)
+    climb.aim(hand, hold)
+    run(80)
+    climb.place(hand)
+    run(100)
+    assert.ok(arm.contact && arm.tip.equals(hold.point))
+    climb.lift(other)
+    climb.aim(other, rock.contact(backup.point.x + (other ? 0.18 : -0.18), backup.point.y + 0.24, false))
+    run(80)
+    const [, , left, right] = climb.pose.limbs
+    assert.ok(left.load + right.load > 500 && arm.strain > 0.35)
+    for (let i = 0; i < 1200; i++) {
+      climb.tick()
+      assert.ok(arm.contact && arm.tip.equals(hold.point), `hand ${hand} slipped after ${i} ticks`)
+      assert.equal(climb.pose.panic, 0)
+    }
+    climb.cancelInput()
+    run(120)
+    assert.ok(climb.pose.limbs[other].tip.equals(backup.point))
+    assert.ok(climb.pose.limbs.every((c) => c.contact))
+    assert.equal(climb.falls, 0)
+  }
+})
+
 test('a forced slip warns with a visible limb tremor before the shot tightens, then fades on the rope', () => {
   for (const feet of [true, false]) {
     const { climb, run, release } = stance()

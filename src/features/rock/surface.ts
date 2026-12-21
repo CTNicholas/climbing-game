@@ -17,6 +17,52 @@ function risingDiagonal(lowerLeft: number, lowerRight: number, upperLeft: number
   return abs(lowerLeft - upperRight) < abs(lowerRight - upperLeft)
 }
 
+export function frontSurface(geometry: BufferGeometry) {
+  const p = geometry.getAttribute('position').array
+  const index = geometry.getIndex()!.array
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const { min: lo, max: hi } = geometry.boundingBox!
+  const col = (x: number) => Math.floor((x - lo.x) * 50)
+  const row = (y: number) => Math.floor((y - lo.y) * 50)
+  const width = col(hi.x) + 1
+  const cells: number[][] = new Array(width * (row(hi.y) + 1))
+  for (let t = 0; t < index.length; t += 3) {
+    const a = index[t] * 3,
+      b = index[t + 1] * 3,
+      c = index[t + 2] * 3
+    const left = col(min(p[a], p[b], p[c])),
+      right = col(max(p[a], p[b], p[c]))
+    const bottom = row(min(p[a + 1], p[b + 1], p[c + 1])),
+      top = row(max(p[a + 1], p[b + 1], p[c + 1]))
+    for (let y = bottom; y <= top; y++)
+      for (let x = left; x <= right; x++) (cells[y * width + x] ??= []).push(t)
+  }
+
+  return (x: number, y: number, z: number) => {
+    if (x < lo.x || x > hi.x || y < lo.y || y > hi.y) return z
+    const bucket = cells[row(y) * width + col(x)]
+    if (!bucket) return z
+    for (const t of bucket) {
+      const a = index[t] * 3,
+        b = index[t + 1] * 3,
+        c = index[t + 2] * 3
+      const dx = x - p[a],
+        dy = y - p[a + 1]
+      const bx = p[b] - p[a],
+        by = p[b + 1] - p[a + 1],
+        cx = p[c] - p[a],
+        cy = p[c + 1] - p[a + 1]
+      const det = bx * cy - by * cx
+      if (!det) continue
+      const u = (dx * cy - dy * cx) / det
+      if (u < 0 || u > 1) continue
+      const v = (dy * bx - dx * by) / det
+      if (v >= 0 && u + v <= 1) z = max(z, (1 - u - v) * p[a + 2] + u * p[b + 2] + v * p[c + 2])
+    }
+    return z
+  }
+}
+
 function refinements(width: number, points: Float32Array, refine: boolean) {
   const count = points.length / 3
   const horizontal = new Uint32Array(count)

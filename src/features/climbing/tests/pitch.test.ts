@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rock, station } from '../../../../tests/granite'
+import { rock, splitPillar, stationFor } from '../../../../tests/granite'
 import { Climb, step } from '../climb'
 import { Belay } from '../../rope'
 import { limbs } from '../../../core/rig'
@@ -8,10 +8,10 @@ import { lower, upper } from '../anatomy'
 import { Steering } from '../steering'
 import { moves } from '../../../../tools/take.mjs'
 
-function traverse(fps: number) {
+function traverse(fps: number, wall = rock, route = moves) {
   const events: string[] = []
-  const belay = new Belay(rock.height, station)
-  const climb = new Climb(rock, belay, (cue, _p, _power, i) => events.push(cue + (i ?? '')))
+  const belay = new Belay(wall.height, stationFor(wall))
+  const climb = new Climb(wall, belay, (cue, _p, _power, i) => events.push(cue + (i ?? '')))
   const steering = new Steering(climb)
   let frame = 0,
     ticks = 0,
@@ -39,7 +39,7 @@ function traverse(fps: number) {
           Math.abs(a.root.distanceTo(a.bend) - upper[i]),
           Math.abs(a.end.distanceTo(a.bend) - lower[i]),
         )
-        if (a.contact) padError = Math.max(padError, Math.abs(rock.height(a.tip.x, a.tip.y) - a.tip.z))
+        if (a.contact) padError = Math.max(padError, Math.abs(wall.height(a.tip.x, a.tip.y) - a.tip.z))
         if (i < 2) {
           armRoom = Math.min(armRoom, a.bend.distanceTo(climb.pose.limbs[i + 2].bend))
           if (a.contact) {
@@ -48,20 +48,20 @@ function traverse(fps: number) {
             wristAngle = Math.max(wristAngle, a.end.clone().sub(a.bend).angleTo(a.tip.clone().sub(a.end)))
           }
         } else if (a.contact) kneeRise = Math.min(kneeRise, a.bend.y - a.end.y)
-        intrusion = Math.max(intrusion, rock.height(a.bend.x, a.bend.y) + (i < 2 ? 0.056 : 0.068) - a.bend.z)
+        intrusion = Math.max(intrusion, wall.height(a.bend.x, a.bend.y) + (i < 2 ? 0.056 : 0.068) - a.bend.z)
         jump = Math.max(jump, last[i].distanceTo(a.bend))
         last[i].copy(a.bend)
       }
     }
   }
   run(1)
-  for (const [n, [i, x, y]] of moves.entries()) {
-    const patch = rock.contact(x, y, i >= 2)
+  for (const [n, [i, x, y]] of route.entries()) {
+    const patch = wall.contact(x, y, i >= 2)
     const start = climb.pose.limbs[i].tip.clone()
     steering.select(i)
     run(0.5, (time) => {
       const t = Math.min(1, time / 0.375)
-      steering.point(rock.contact(start.x + (x - start.x) * t, start.y + (y - start.y) * t, i >= 2))
+      steering.point(wall.contact(start.x + (x - start.x) * t, start.y + (y - start.y) * t, i >= 2))
     })
     const c = climb.pose.limbs[i]
     assert.ok(!c.contact && c.tip.distanceTo(patch.point) < 0.05, `Limb ${i} not following on move ${n + 1}`)
@@ -74,7 +74,7 @@ function traverse(fps: number) {
   }
   run(1)
   assert.equal(climb.status, 'sent')
-  assert.equal(climb.moves, moves.length)
+  assert.equal(climb.moves, route.length)
   assert.equal(climb.falls, 0)
   assert.equal(events.filter((name) => name === 'finish').length, 1)
   assert.ok(padError < 1e-6, `planted contact drifted ${padError}m`)
@@ -94,4 +94,41 @@ test('same ascent at 30, 60 and 144 Hz, with stationary contacts and constant li
   const a = traverse(30)
   assert.deepEqual(traverse(60), a)
   assert.deepEqual(traverse(144), a)
+})
+
+test('Split Pillar can be climbed from the bottom past the projecting wedges to the belay', () => {
+  traverse(60, splitPillar(), [
+    [2, -0.4, 0.47],
+    [3, 0.405, 0.67],
+    [0, -0.099, 1.91],
+    [1, 0.525, 1.925],
+    [2, -0.312, 1.011],
+    [3, 0.451, 1.164],
+    [0, -0.065, 2.285],
+    [1, 0.57, 2.28],
+    [2, -0.294, 1.4],
+    [3, 0.498, 1.578],
+    [0, -0.048, 2.67],
+    [1, 0.59, 2.66],
+    [2, -0.19, 1.805],
+    [3, 0.542, 1.895],
+    [0, 0.025, 3.032],
+    [1, 0.59, 3.06],
+    [2, -0.065, 2.235],
+    [3, 0.52, 2.315],
+    [0, 0.04, 3.45],
+    [1, 0.463, 3.427],
+    [2, -0.08, 2.545],
+    [3, 0.596, 2.641],
+    [0, 0.14, 3.81],
+    [1, 0.396, 3.767],
+    [2, -0.12, 2.895],
+    [3, 0.61, 3.034],
+    [0, 0.098, 4.085],
+    [1, 0.287, 4.16],
+    [2, -0.145, 3.4],
+    [3, 0.542, 3.51],
+    [0, -0.091, 4.534],
+    [1, 0.226, 4.512],
+  ])
 })

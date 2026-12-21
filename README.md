@@ -1,6 +1,6 @@
 # Above the Merced
 
-**Sunward Flake** is a short solo or two-player climb on an exposed granite face. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the starting grips.
+Climb solo or with a friend on **Sunward Flake** or **Split Pillar**. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the lowest starting grips.
 
 ## Run
 
@@ -14,7 +14,7 @@ Press **C** to face the wall squarely. The first suggested limb is the left foot
 
 A catch can stir a faint puff of chalk; a brush sends a few grains downwards. You can rest a palm or shoe on blank rock, but it won't hold your weight. If a loaded limb starts shaking, shift your weight or find a better hold. Faster breathing, a heartbeat and a brief change in peripheral light warn of an imminent slip. A deliberate drop is immediate.
 
-- **WASD** steers the suggested hand or foot. **Left click** grips at the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again.
+- **WASD** steers the suggested hand or foot. **Left click** grips at the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again. A fast drag can get ahead of a hand or foot. Release over a reachable spot and the limb will catch up and settle there.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
 - **Right click** cancels an active reach or undoes the last placement. Hold it still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
@@ -22,7 +22,9 @@ A catch can stir a faint puff of chalk; a brush sends a few grains downwards. Yo
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
 
-The pitch opens at golden hour (19:00). **F2** or **backtick** toggles the developer menu. Move **Time of day** in five-minute steps, select **Golden hour** to reset the light, or check the climber's breathing rate. The setting is local and survives a climb restart. Use **P** first to change the light on a frozen pose. Turn out toward the valley in free flight or eye view to bring the distant trees into focus.
+**F2** or **backtick** opens the developer menu. Choose **Rock face → Split Pillar** to try the deeper cleft, overlapping wedges and overhang. Pick a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL, for example `?wall=pillar&start=upper-left`. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
+
+Each face opens at golden hour (19:00). Move **Time of day** in five-minute steps, select **Golden hour** to reset the light, or check the climber's breathing rate. The setting is local and survives a restart on the same wall. Use **P** first to change the light on a frozen pose. Turn out toward the valley in free flight or eye view to bring the distant trees into focus.
 
 On a standard gamepad, steer with the **left stick** and grip with **X / Square**. To choose a limb, hold **RB / R1** and tilt the **left stick** diagonally: up-left or up-right for hands, down-left or down-right for feet. Centre the stick before steering again. **B / Circle** cancels or undoes; hold to drop. **Y / Triangle** shakes out, **A / Cross** loads and pushes, **LB / L1** surveys and the **right stick** looks around. **Start** pauses and **Back** resets. Browser audio may need a click or key press.
 
@@ -38,7 +40,9 @@ On a controller use **D-pad up** to draw, the **left stick** to aim, **X / Squar
 
 ## Climb with a friend
 
-Open **H → Invite a friend → Copy link**. The host climbs in green and the guest starts on the left in rust. Both can move independently. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load. Restart resets only your climb. Pausing or flying doesn't pause your friend. **Leave team** frees the guest seat or, for the host, closes the invite.
+Open **H → Invite a friend → Copy link**. The host climbs in green. The link puts the guest in rust on the same wall, opposite the host's starting position. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load.
+
+Restart resets only your climb. Pausing or flying doesn't pause your friend. When a connected player switches tabs, their climber, gear and rope stay visible. If updates stop for a second, the rope stops pulling on their partner until fresh movement data arrives. **Leave team** frees the guest seat or, for the host, closes the invite.
 
 If the game reports a solo server, start `npm run dev:local` and open the new address it prints. A tab still pointing at an old solo server cannot create a room.
 
@@ -54,7 +58,7 @@ The client imports Liveblocks only when creating or joining a team. Poses, tensi
 
 ### Tracking down dropped frames
 
-- `npm run perf` exercises the production game in Chrome at 1728 × 1080, DPR 2. `.work/perf/performance.json` records startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
+- `npm run perf` exercises both production faces in Chrome at 1728 × 1080, DPR 2. `.work/perf/performance.json` and `.work/perf/performance-pillar.json` record startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
 - `npm run profile` builds a separate instrumented game with resolution pinned. `.work/profile/profile.txt` and `profile.json` break down the slow frames by main-thread work and compare paired renders with one cost removed at a time. A slow draw submission alone does not measure GPU time. Compare the paired render timings; don't add them up.
 - Run one browser benchmark at a time. Set `EVIDENCE` to keep separate before and after reports. The first-drag measurement in `perf` includes browser automation; `profile` measures pointer-down to the first submitted drag frame.
 
@@ -74,12 +78,13 @@ The first ascent used **Space** to choose each limb, mouse movement to steer and
 - `node tools/valley/check.mjs` checks the terrain assets, camera clearance and default view.
 - With a server running, `npm run playtest -- http://127.0.0.1:4173/` drives a fresh Chrome page using mouse and keyboard. Use `CHROME_PATH` to select another Chromium executable. The default output is `.work/playtest/`. Add `--record` for a WebM of the canvas and game audio. Browser screenshots include the interface. The `?inspect` page exposes observations and screen projections only. The input choices in `tools/take.mjs` are not loaded by the game.
 
-This is one playable pitch, not a reconstruction of a complete El Capitan route. The wall and holds are synthetic. The 120 Hz simulation approximates joint constraints, grip, fatigue, body torque, rope slack and elastic arrest. Finger poses follow each hand's physical contact patch; a finger can bridge a crack, and soft tissue can intersect a sharp lip slightly. It is not a climbing safety model. See [pitch notes](docs/pitch.md) and [terrain provenance](docs/valley.md).
+These are short, original climbing lines, not a reconstruction of a complete El Capitan route. The walls combine modelled holds and scanned surface detail. The 120 Hz simulation approximates joint constraints, grip, fatigue, body torque, rope slack and elastic arrest. Finger poses follow each hand's physical contact patch; a finger can bridge a crack, and soft tissue can intersect a sharp lip slightly. It is not a climbing safety model. See [pitch notes](docs/pitch.md) and [terrain provenance](docs/valley.md).
 
 ## Assets
 
 - [Hand mesh and skin credits](public/hand/CREDITS.txt): a re-proportioned CC0 [WillItBlender hand](https://willitblender.dev/assets/1fda09d0-bcdd-4696-a555-aff3022443ea). The adapted photographic colour and relief maps use [Sciencia58's dorsal photograph](https://commons.wikimedia.org/wiki/File:Hand_male_1.jpg) and [Khunou S's palm photograph](https://commons.wikimedia.org/wiki/File:A_hand.jpg) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Granite: [Rock032](https://ambientcg.com/view?id=Rock032) from ambientCG, plus [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05), [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Lichen Rock](https://polyhaven.com/a/lichen_rock) from Poly Haven, all CC0. Adapted displacement, colour, normal and roughness maps are combined with locally generated mineral grain. `node tools/stone.mjs --weather` rebuilds just the weathering and lichen texture.
+- Split Pillar: `blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py` rebuilds `public/stone/pillar.bin` with Blender 5.3. The bake uses the Marble Cliff 05 and Rock Face 03 displacement maps above, downloading them to `.work/scans/` on first use. Only Split Pillar loads the result.
 - Background: modified Mapzen terrain tiles from USGS elevation data, with generated forest, river, shadows and surface colours. The game synthesizes its audio locally with Web Audio.
 
 The finished assets are included. Optional source bakes (`node tools/hand.mjs`, `node tools/stone.mjs`, `node tools/valley/bake.mjs`) download their respective source materials if needed. They are not part of startup or the normal build.

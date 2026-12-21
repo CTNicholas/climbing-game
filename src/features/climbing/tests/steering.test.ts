@@ -19,6 +19,43 @@ function start() {
   return { game, input, run, limbs: game.pose.limbs }
 }
 
+test('a fast cursor leads each limb, which gathers speed and settles at the latest aim', () => {
+  for (const [i, x, y] of [
+    [0, -0.222, 1.525],
+    [1, 0.14, 1.61],
+    [2, -0.4, 0.47],
+    [3, 0.405, 0.67],
+  ] as const) {
+    const { game, input, run, limbs } = start()
+    const tip = limbs[i].tip
+    const from = tip.clone()
+    const previous = tip.clone()
+    input.select(i)
+    input.point(rock.contact(x, y, i >= 2))
+    let peak = 0
+    for (let tick = 1; tick <= 60; tick++) {
+      run(1)
+      const speed = Math.hypot(tip.x - previous.x, tip.y - previous.y) / step
+      peak = Math.max(peak, speed)
+      if (tick === 5) assert.ok(speed < 1.5, `limb ${i} launched at ${speed} m/s`)
+      if (tick === 12) {
+        const travel = tip.distanceTo(from)
+        assert.ok(travel > 0.055 && travel < 0.18, `limb ${i} travelled ${travel} m in 100 ms`)
+      }
+      previous.copy(tip)
+    }
+    assert.ok(peak < 2.4, `limb ${i} peaked at ${peak} m/s`)
+    assert.ok(Math.hypot(tip.x - x, tip.y - y) < 0.01)
+    assert.equal(input.live, i)
+    assert.equal(game.moves, 0)
+    input.point(rock.contact(from.x, from.y, i >= 2))
+    run(10)
+    assert.ok(tip.distanceTo(from) > 0.18)
+    run(60)
+    assert.ok(Math.hypot(tip.x - from.x, tip.y - from.y) < 0.01)
+  }
+})
+
 test('steering moves the actual limb before gripping, pauses, reverses and returns to the low step', () => {
   const { game, input, run, limbs } = start()
   assert.equal(input.selected, 2)
@@ -102,6 +139,32 @@ test('a hand or shoe can touch blank stone for several breaths without taking we
     assert.ok(c.contact && c.tip.equals(original.point) && c.load > 0)
     assert.equal(game.moves, 1)
   }
+})
+
+test('two sound footholds give time to finish a reach with the other palm resting on blank rock', () => {
+  const { game, input, run, limbs } = start()
+  const blank = rock.contact(0.198, 1.66, false)
+  const ledge = game.supports[0].patch!
+  input.select(0)
+  input.point(blank)
+  run(60)
+  assert.ok(input.grip())
+  run(80)
+  input.select(1)
+  input.point(ledge)
+  run(240)
+  assert.ok(limbs[0].tip.equals(blank.point) && !limbs[0].contact && !limbs[0].load)
+  assert.ok(limbs[2].load + limbs[3].load > 500)
+  assert.equal(game.pose.panic, 0)
+  assert.ok(input.grip())
+  run(120)
+  assert.ok(limbs[1].contact && limbs[1].tip.equals(ledge.point))
+  assert.equal(game.moves, 1)
+  assert.equal(game.falls, 0)
+  input.select(1)
+  input.point(ledge)
+  run(600)
+  assert.equal(game.falls, 1, 'a resting palm is not a permanent handhold')
 })
 
 test('an unweighted touch survives cancel and undo but cannot support a rope rest or arrest a fall', () => {

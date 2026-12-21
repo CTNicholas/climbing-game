@@ -159,7 +159,8 @@ export class Balance {
 
       const shear = hand ? 0 : max(0, hypot(s.force.x, s.force.y) - s.force.z * s.patch.friction)
       const saturated = s.fraction > 0.989 || (!hand && shear > 0 && s.patch.purchase < 0.57)
-      const lost = saturated && deficit > 0.095 && s.share > 0.8
+      const needed = s.force.y + error.y
+      const lost = saturated && deficit > 0.095 && s.share > 0.8 && (!hand || needed > mass * gravity * 0.55)
       s.overload = clamp(s.overload + dt * (lost ? 0.35 + min(1, deficit) * 1.7 : -1.4), 0, 0.24)
       effort = max(effort, (hand ? 0.88 : 0.55) * flex + 0.53 * a.fatigue)
     }

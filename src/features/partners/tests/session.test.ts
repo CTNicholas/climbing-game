@@ -67,6 +67,36 @@ test('a substitute transport only gets live states at the wire cadence, with slo
   assert.equal(team.advance(0.02), null)
 })
 
+test('missing render frames release stale tension but keep a connected climber until departure', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  let peer!: LinkOptions
+  const team = new RopeTeam(async (options) => {
+    peer = options
+    return { invite, seat: 0, send: () => {}, leave: () => {} }
+  })
+  await team.start()
+  peer.onState('paired')
+  const resting = frame(520)
+  resting.resting = true
+  resting.pose.pelvis.set(-1.08, 0.91, 0.3)
+  peer.onFrame(encode(resting))
+  assert.equal(team.advance(0.016)?.load, 520)
+  now = 800
+  assert.equal(team.advance(0.016)?.load, 520)
+  now = 1400
+  const idle = team.advance(0.016)
+  assert.ok(idle?.resting && idle.pose.pelvis.equals(resting.pose.pelvis))
+  assert.equal(idle.load, 0)
+  now = 300_000
+  assert.deepEqual(team.advance(0.016)?.line, resting.line)
+  assert.equal(team.state, 'paired')
+  peer.onFrame(encode(frame(400)))
+  assert.equal(team.advance(0.016)?.load, 400)
+  peer.onState('waiting')
+  assert.equal(team.advance(0.016), null)
+})
+
 test('cancelling a pending admission releases its eventual seat and ignores its callbacks', async () => {
   let admit!: (link: RopeLink) => void
   const pending = new Promise<RopeLink>((resolve) => {

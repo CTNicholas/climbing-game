@@ -146,6 +146,40 @@ test('empty left drag, middle-button drag and plain wheel are inert', () => {
   dom.window.close()
 })
 
+test('releasing a quick drag lets the trailing shoe finish at that spot without another click', () => {
+  const { dom, canvas, input, game, rig } = boot()
+  const tick = () => {
+    input.step(1 / 120)
+    game.tick()
+    rig.update(game.pose, 1 / 120)
+  }
+  for (let i = 0; i < 120; i++) tick()
+  const shoe = game.pose.limbs[2]
+  const from = rig.project(shoe.tip)
+  const goal = rock.contact(-0.4, 0.47, true).point
+  const to = rig.project(goal)
+  const start = { pointerId: 1, clientX: from.x, clientY: from.y, button: 0 }
+  const end = { ...start, clientX: to.x, clientY: to.y }
+  fireEvent.pointerDown(canvas, start)
+  fireEvent.pointerMove(canvas, end)
+  for (let i = 0; i < 12; i++) tick()
+  assert.equal(input.steering.live, 2)
+  assert.ok(!shoe.contact && shoe.tip.distanceTo(goal) > 0.3)
+  fireEvent.pointerUp(canvas, end)
+  fireEvent.pointerMove(canvas, start)
+  const previous = shoe.tip.clone()
+  for (let i = 0; i < 100; i++) {
+    tick()
+    const speed = Math.hypot(shoe.tip.x - previous.x, shoe.tip.y - previous.y) * 120
+    assert.ok(speed < 2.4, `shoe sped up on release: ${speed} m/s`)
+    previous.copy(shoe.tip)
+  }
+  assert.ok(shoe.contact && shoe.tip.distanceTo(goal) < 0.008)
+  assert.equal(game.moves, 1)
+  assert.equal(game.falls, 0)
+  dom.window.close()
+})
+
 test('only deliberate limb selection shows a name; grips, misses and releases have no targeting overlay', () => {
   const { dom, input, game } = boot()
   fireEvent.keyDown(document, { code: 'Space' })

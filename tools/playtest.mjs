@@ -85,13 +85,14 @@ await browserRun(
     }
     const reach = async (i, x, y, dragging = false) => {
       const [u, v] = await xy(x, y),
-        start = (await state()).limbs[i]
+        stance = await state(),
+        start = stance.limbs[i]
       assert.ok(u >= 0 && u < 1440 && v >= 0 && v < 900, `limb ${i} outside viewport`)
       await page.mouse.move(start.pixel[0], start.pixel[1])
       if (dragging) await page.mouse.down()
       else await choose(i)
       await page.mouse.move(u, v, { steps: 16 })
-      await seconds(0.16)
+      await seconds(stance.status === 'caught' ? 0.5 : 0.16)
       const before = await state(),
         l = before.limbs[i]
       assert.equal(before.live, i, `expected limb ${i} to move before grip`)

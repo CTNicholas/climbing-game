@@ -4,7 +4,9 @@ Launch the pitch and coordinate the player, simulation and world.
 
 Advance the fixed step before drawing. Cap elapsed time after tab switches and discard the accumulator when pausing. Free flight freezes the local game while the input and camera keep updating. Keep sending the local pose at a reduced cadence during pause. A second avatar and the return rope appear only when needed. Pass the partner’s reported load to the local belay and block the occupied cam sites. The opt-in inspection surface reports observations only and cannot alter player or clock state.
 
-Load hand, valley and granite textures while building the contact mesh. Use one lighting clock for the sun, scenery and developer slider, independent of simulation time. Send each landing to the sound and dust systems, with lingering chalk only for handholds. Send local slip risk to the light and audio mix and camera focus to the final render pass. Each avatar carries its own drawn and placed gear.
+Load the chosen granite face alongside the hand and valley assets. The anchor, camera, rope and both climbers use that face. Each reset applies the current starting position and team seat and clears the local gear, chalk and movement. Use one lighting clock for the sun, scenery and developer slider, independent of simulation time.
+
+Send each landing to the sound and dust systems, with lingering chalk only for handholds. Send local slip risk to the light and audio mix and camera focus to the final render pass. Each avatar carries its own drawn and placed gear.
 
 ## Files
 

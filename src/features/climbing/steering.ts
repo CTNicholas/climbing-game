@@ -1,8 +1,13 @@
-import { Vector2 } from 'three'
+import { Vector2, type Vector3 } from 'three'
 import type { Climb } from './climb'
 import { clamp, ramp } from '../../core/math'
 import { type Contact } from '../rock'
 import { limbs, side, type Limb } from '../../core/rig'
+
+export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number) {
+  const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.15 : 2)
+  velocity.lerp(desired, 1 - Math.exp(-dt * 46)).clampLength(0, desired.length())
+}
 
 export function suggest(game: Climb, last: Limb | null) {
   let best = -Infinity,
@@ -90,7 +95,7 @@ export class Steering {
     )
   }
 
-  grip() {
+  grip(dragged = false) {
     const i = this.live
     if (i === null || this.game.drawing) return false
     const to = this.game.movements[i]!.target
@@ -98,7 +103,7 @@ export class Steering {
     if (
       !to ||
       this.game.preview(i, to) === 'out' ||
-      Math.hypot(tip.x - to.point.x, tip.y - to.point.y) > 0.085
+      (!dragged && Math.hypot(tip.x - to.point.x, tip.y - to.point.y) > 0.085)
     ) {
       return false
     }

@@ -63,7 +63,7 @@ Fix the first failing gate, rerun that command, then run `npm run check`. The ba
 
 Treat load time, first input and frame pacing as part of gameplay. For renderer, animation, simulation, input, audio, multiplayer or asset changes:
 
-1. Use `EVIDENCE=.work/before npm run perf` and a separate `EVIDENCE=.work/after` run on the same machine and browser. Run GPU work one job at a time. Compare follow, sustained drag, survey and eye views at the same drawing buffer, including p95 frame time and frames over 25 ms. Record any resolution drop.
+1. Use `EVIDENCE=.work/before npm run perf` and a separate `EVIDENCE=.work/after` run on the same machine and browser. Run GPU work one job at a time. Compare follow, sustained drag, survey and eye views on both faces at the same drawing buffer, including p95 frame time and frames over 25 ms. Record any resolution drop.
 2. Use `npm run profile` to attribute costs before optimizing. Inspect first draw/uploads, first drag, slow frames and paired render timings. Check the new profile against the old one, then verify with the uninstrumented `perf` build. Keep probes out of normal play.
 3. Keep deterministic resolution, draw and triangle limits in `tests/e2e/performance.spec.mjs`. On a known device use `PERF_MIN_FPS=50 npm run perf` to also require sustained speed and no auto-downscale. Investigate regressions; don't hide them by losing close-up detail, lowering quality or widening budgets.
 
@@ -92,6 +92,8 @@ Treat load time, first input and frame pacing as part of gameplay. For renderer,
 - Local server path: Bun >= 1.3 for `npm run dev:local` (or `npm run preview:local` after build).
 - Browser: Chrome installed or `CHROME_PATH` set.
 - Isolation: each independent checkout uses its own build directory, free ports and ephemeral Liveblocks server. Set `PORT` for a stable address. Default to loopback; expose `PITCH_HOST` only by request.
+- Launch: `/` starts on Sunward Flake, lower right. `?wall=pillar&start=upper-left` selects Split Pillar, upper left. F2 lists all six positions. Invite links carry the chosen face and start; the guest takes the opposite side.
+- The Split Pillar bake is shipped. To rebuild it, run `blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py` from the repo root in a separate process (Blender 5.3, two CC0 displacement scans cached in `.work/scans/`).
 - Browser checks run against the production bundle. Set `EVIDENCE` for a separate output directory. `npm run test:coverage -- <feature>` reports unexercised lines without a global percentage gate.
 - Test data is local and keyless. For a hosted-service smoke test, supply `LIVEBLOCKS_SECRET_KEY` in the server environment, run `npm run dev`, and invite a second browser. Never put this key in a `VITE_` variable. Hosted access and public deployment are not verified by local checks.
 

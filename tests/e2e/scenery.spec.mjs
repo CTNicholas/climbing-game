@@ -2,6 +2,85 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { browserRun } from '../../tools/views.mjs'
 
+test('choose a start, restart there and climb a different face without adding an on-wall HUD', async () => {
+  const path = process.env.EVIDENCE ?? '.work/e2e'
+  await browserRun(
+    1440,
+    900,
+    async ({ page, key, state, seconds, shot }) => {
+      const panel = page.getByRole('region', { name: 'Developer menu' })
+      const wall = panel.getByRole('combobox', { name: 'Rock face' })
+      const start = panel.getByRole('button', { name: 'Start here' })
+      const upper = panel.getByRole('radio', { name: 'Upper left' })
+      const middle = panel.getByRole('radio', { name: 'Middle right' })
+      const initial = await state()
+      await key('F2')
+      assert.ok(await panel.getByRole('radio', { name: 'Lower right' }).isChecked({ timeout: 2000 }))
+      assert.equal(await wall.inputValue(), 'sunward')
+      await panel.getByRole('slider').fill('840')
+      await upper.check()
+      await shot(`${path}/choose-start`)
+      assert.deepEqual((await state()).limbs[0].tip, initial.limbs[0].tip)
+      await start.click()
+      await seconds(0.7)
+      assert.ok(!(await panel.isVisible()))
+      const high = await state()
+      assert.ok(high.hip[0] < -0.75 && high.hip[1] > 2.9 && high.limbs.every((c) => c.on))
+      assert.equal(high.minutes, 840)
+      assert.equal(new URL(page.url()).searchParams.get('start'), 'upper-left')
+      await key('x')
+      await seconds(1.4)
+      assert.ok((await state()).falls > 0)
+      await key('r')
+      await seconds(0.6)
+      const back = await state()
+      assert.equal(back.falls + back.moves + back.gear.length, 0)
+      assert.deepEqual(
+        back.limbs.map((c) => c.tip),
+        high.limbs.map((c) => c.tip),
+      )
+      await key('F2')
+      assert.ok(await upper.isChecked())
+      await wall.selectOption('pillar')
+      await middle.check()
+      await start.click()
+      await page.waitForURL((url) => url.searchParams.get('wall') === 'pillar')
+      await page.waitForFunction(() => window.pitch?.read().time > 0.8)
+      const moved = await state()
+      assert.ok(moved.hip[0] > -0.2 && moved.hip[1] > 1.7 && moved.hip[1] < 2.35)
+      assert.ok(moved.limbs.every((c) => c.on))
+      assert.equal(moved.status, 'climbing')
+      assert.equal(moved.moves, 0)
+      assert.ok(!(await panel.isVisible()))
+      assert.ok(await page.getByLabel(/Above the Merced climbing game/).isVisible())
+      await shot(`${path}/pillar-middle`)
+      await key('h')
+      assert.ok(await page.getByRole('dialog', { name: 'Split Pillar' }).isVisible())
+      await page.getByRole('button', { name: 'Resume' }).click()
+      await key('`')
+      assert.equal(await wall.inputValue(), 'pillar')
+      assert.ok(await middle.isChecked())
+      await panel.getByRole('radio', { name: 'Lower right' }).check()
+      await start.click()
+      await seconds(0.8)
+      const base = await state()
+      assert.ok(base.limbs.every((c) => c.on))
+      assert.ok(base.hip[1] < 1 && base.hip[2] > initial.hip[2] + 0.13)
+      const [x, y] = base.limbs[2].pixel
+      const [u, v] = await page.evaluate(() => window.pitch.project(-0.4, 0.47))
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(u, v, { steps: 6 })
+      await page.mouse.up()
+      await seconds(0.75)
+      const step = await state()
+      assert.ok(step.limbs[2].on && Math.abs(step.limbs[2].tip[1] - 0.47) < 0.015)
+      assert.equal(step.moves, 1)
+    },
+    process.env.PITCH_URL,
+  )
+})
+
 test('the developer clock changes the light live without advancing a frozen climb or stealing arrow keys', async () => {
   const path = process.env.EVIDENCE ?? '.work/e2e'
   await browserRun(

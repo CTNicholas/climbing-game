@@ -56,6 +56,27 @@ test('solo never connects; sharing omits debug parameters and selects a copyable
   dom.window.close()
 })
 
+test('invites retain only the chosen face and starting zone; the wall stays fixed until leaving', async () => {
+  const { dom, inviteButton, leave, field } = boot('&dev&wall=pillar&start=upper-left&debug=true')
+  const launch = dom.window.document.querySelector<HTMLFieldSetElement>('#launch')!
+  inviteButton.click()
+  await Promise.resolve()
+  assert.equal(field.value, `http://localhost:5301/pitch/?wall=pillar&start=upper-left#team=${invite}`)
+  assert.equal(launch.disabled, true)
+  leave.click()
+  assert.equal(launch.disabled, false)
+  assert.equal(dom.window.location.search, '?inspect&dev&wall=pillar&start=upper-left&debug=true')
+  dom.window.close()
+})
+
+test('unknown walls and invalid start coordinates fall back to the normal pitch in an invitation', async () => {
+  const { dom, inviteButton, field } = boot('&wall=unknown&start=9,32')
+  inviteButton.click()
+  await Promise.resolve()
+  assert.equal(field.value, `http://localhost:5301/pitch/#team=${invite}`)
+  dom.window.close()
+})
+
 test('a guest joins once, sees their kit and can leave after a dropped connection', async () => {
   const { dom, notices, requests, inviteButton, leave, field, status } = boot(`#team=${invite}`)
   await Promise.resolve()

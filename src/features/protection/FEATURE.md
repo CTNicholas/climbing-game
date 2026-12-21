@@ -2,7 +2,9 @@
 
 Place removable cams, clip in, rest and recover the gear.
 
-G draws one of five cams from the harness. Use the selected or reaching hand, or let the climber choose an initial crack. The piece moves from belt to fingers, with its carabiner hanging beside the wrist. Steer to a vertical crack or a horizontal break and click or press G to place. A suggested crack never takes the piece automatically. If the hand hasn't arrived or the opposing lips don't fit, keep aiming or cancel to recover the piece. Keep a supporting hand and foot, stay within reach and avoid occupied sites, including a partner’s pieces.
+G draws one of five cams from the harness. Use the selected or reaching hand, or let the climber choose an initial crack. The piece moves from belt to fingers, with its carabiner hanging beside the wrist. Once raised, the hand carrying the cam catches up to a fast cursor at the same speed as an empty hand.
+
+Steer to a vertical crack or a horizontal break and click or press G to place. A suggested crack never takes the piece automatically. If the hand hasn't arrived or the opposing lips don't fit, keep aiming or cancel to recover the piece. Keep a supporting hand and foot, stay within reach and avoid occupied sites, including a partner’s pieces.
 
 G clips the rope through a nearby placed carabiner. T sits on the last suitable above-harness clip. The rope tightens and both hands unload. One palm stays against the wall while the other arm shakes out; they trade places during a longer rest. T again returns to the same holds. B retrieves a reachable, unloaded piece, reroutes the rope and returns the piece to its slot. These are game rules, not climbing instructions.
 

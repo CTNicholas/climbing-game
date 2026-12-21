@@ -1,7 +1,9 @@
 import type { RopeTeam } from '../partners'
+import { pitchChoice, pitchURL } from './launch'
 
 export function bindTeam(team: RopeTeam, notify: (message: string, duration?: number) => void) {
   const section = document.querySelector<HTMLElement>('#team')!
+  const launch = document.querySelector<HTMLFieldSetElement>('#launch')!
   const invite = document.querySelector<HTMLButtonElement>('#invite')!
   const leave = document.querySelector<HTMLButtonElement>('#leave')!
   const field = document.querySelector<HTMLInputElement>('#invite-link')!
@@ -20,8 +22,11 @@ export function bindTeam(team: RopeTeam, notify: (message: string, duration?: nu
     const hash = team.invite ? `#team=${team.invite}` : ''
     if ((hash || (inactive && location.hash.startsWith('#team='))) && hash !== location.hash)
       history.replaceState(history.state, '', location.pathname + location.search + hash)
+    launch.disabled = !inactive
     field.hidden = !sharing
-    field.value = sharing ? location.origin + location.pathname + hash : ''
+    field.value = sharing
+      ? pitchURL(new URL(location.pathname + hash, location.origin), pitchChoice()).href
+      : ''
     leave.hidden = inactive
     leave.textContent = pending ? 'Cancel' : 'Leave team'
     invite.hidden = seat === 1

@@ -64,7 +64,7 @@ const rockColour = /* glsl */ `
   mat2 tilt=mat2(projection.x,-projection.y,projection.y,projection.x);
   vec3 s=vec3(tilt*vPoint.xy+projection.zw,vPoint.z*length(projection.xy)+.38);
   vec3 v=vPoint*.174+vec3(.51,.26,.16);
-  vec3 fleck = slab(grain,vPoint*1.36,weights);
+  vec3 fleck = slab(grain,vPoint*.86,weights);
   vec3 bed = slab(shear,s,weights);
   vec3 cracks = slab(veins,v,weights);
   vec3 feldspar = slab(quartz,vPoint*.443+vec3(.41,.28,.06),weights);
@@ -87,12 +87,12 @@ const rockColour = /* glsl */ `
   float polish=clamp(.67*wear+.27*rind.b-.19*mica,0.,1.);
   vec3 granite=mix(vec3(.173,.183,.198),vec3(.091,.098,.108),mica);
   granite=mix(granite,vec3(.204,.149,.098),rust*(1.-.52*wear));
-  vec3 rock=granite*mix(vec3(1.),clamp(bed*3.17,.22,1.85),.25-.14*polish);
-  rock*=min(.904+.32*feldspar.g,1.2);
-  rock*=min(.795+.66*mix(vec3(cracks.g),cracks,.19),1.39);
-  rock*=clamp(1.+(rind.b-.51)*.34+(layers.b-.51)*(.21+1.18*mica),.43,1.49)*(.67+.33*seam);
+  vec3 rock=granite*mix(vec3(1.),clamp(bed*3.17,.22,1.85),.33-.13*polish);
+  rock*=min(.79+.69*feldspar.g,1.4);
+  rock*=min(.704+1.02*mix(vec3(cracks.g),cracks,.19),1.58);
+  rock*=clamp(1.+(rind.b-.51)*.86+(layers.b-.51)*(.32+1.24*mica),.36,1.74)*(.55+.45*seam);
   rock*=mix(vec3(1.),vec3(.56,.57,.54),skin);
-  rock *= clamp(1.+(.79+.26*mica)*(fleck.b-.49),.35,1.53);
+  rock *= clamp(1.+(1.29+.32*mica)*(fleck.b-.49),.27,1.76);
   vec3 streak = vPoint*vec3(.059,.013,.034);
   vec3 sx=dFdx(streak), sy=dFdy(streak);
   if(broad>0.) {
@@ -121,7 +121,9 @@ const rockNormal = /* glsl */ `
   vec3 spall=vec3(faceRock.rg-.502,0.)*weights.z
         +vec3(0.,cutRock.gr-.502)*weights.x+vec3(crownRock.r-.502,0.,crownRock.g-.502)*weights.y;
   vec2 strata=vec2(-.27,1.)*(layers.g-.502)*(.08+.89*mica);
-  n=(.32-.23*polish)*n+spall*.42+vec3(strata+hairline*.26+(fleck.rg-.502)*.91,0.)*weights.z;
+  vec2 facet=fleck.rg-.502;
+  vec3 grainSlope=vec3(facet,0.)*weights.z+vec3(0.,facet.yx)*weights.x+vec3(facet.x,0.,facet.y)*weights.y;
+  n=(.39-.21*polish)*n+spall*.78+vec3(strata+hairline*.37,0.)*weights.z+grainSlope*1.24;
   n -= stoneNormal*dot(n,stoneNormal);
   normal = normalize(mat3(viewMatrix)*(stoneNormal+n*mix(1.,.5,broad)))*faceDirection;
 
@@ -140,6 +142,7 @@ export class Stone {
     const map = async (id: string, colour = false) => {
       const tex = await loadTexture(`${import.meta.env.BASE_URL}stone/${id}.webp`, true)
       tex.wrapS = tex.wrapT = RepeatWrapping
+      if (id === 'grain' || id === 'weather') tex.anisotropy = 4
       if (colour) tex.colorSpace = SRGBColorSpace
       return { value: tex }
     }

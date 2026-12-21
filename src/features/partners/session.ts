@@ -9,6 +9,7 @@ export class RopeTeam {
   private generation = 0
   private target: Snapshot | null = null
   private partner: Snapshot | null = null
+  private loadUntil = 0
   private nextSend = 0
   state: 'solo' | LinkState = 'solo'
   error = ''
@@ -64,6 +65,7 @@ export class RopeTeam {
           if (id !== this.generation || this.state !== 'paired') return
           this.target = frame && decode(frame)
           if (!this.target) this.partner = null
+          else this.loadUntil = performance.now() + 1000
         },
       })
       if (id !== this.generation) return link.leave()
@@ -79,6 +81,7 @@ export class RopeTeam {
 
   advance(dt: number) {
     if (!this.target || !this.link) return null
+    if (this.target.load && performance.now() > this.loadUntil) this.target.load = 0
     if (this.partner && this.partner !== this.target) interpolate(this.partner, this.target, dt)
     else this.partner = this.target
     return this.partner

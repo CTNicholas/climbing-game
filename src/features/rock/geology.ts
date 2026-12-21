@@ -1,9 +1,11 @@
-import { type BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
+import { type BufferGeometry, DoubleSide, type Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import type { Grip } from '../../core/rig'
+import type { Grip, RockHeight } from '../../core/rig'
 import { clamp, mix, ramp } from '../../core/math'
+import { splitPillar } from './pillar'
+import { exfoliate } from './plates'
 import { shelves } from './shelves'
-import { surfaceGrid, type Strip } from './surface'
+import { frontSurface, surfaceGrid, type Strip } from './surface'
 
 const { abs, min, max, floor, exp } = Math
 
@@ -133,7 +135,7 @@ function buttresses(x: number, y: number, chip: number, grain: number) {
   return max(0, west, outside)
 }
 
-function relief(x: number, y: number, tile: Uint8Array) {
+function relief(x: number, y: number, tile: Uint8Array, lift?: RockHeight) {
   const away = max(abs(x) - 1.3, abs(y - 2) - 3, 0)
   const crest = max(0, -x - 2.03 + 0.111 * kink(y * 0.76, 4) + 0.036 * kink(y * 3.6, 31))
 
@@ -169,6 +171,10 @@ function relief(x: number, y: number, tile: Uint8Array) {
       0.0029 * grain)
   const chip = 0.019 * kink(5.6 * x - 1.21 * y, 19) + 0.008 * noise(x * 15, y * 14) + 0.004 * kink(43 * x, 41)
   z += shelves(x, y, chip, grain) + fractures(x, y, chip)
+  if (lift) {
+    const swell = 0.039 * noise(1.7 * x + 0.5 * y, 2.3 * v) - 0.018 * abs(noise(3.1 * u, 4.6 * v))
+    return z + lift(x, y) + swell * ramp(4, 0.7, away)
+  }
   z += buttresses(x, y, chip, grain) * ramp(4, 0.7, away)
   z +=
     (0.091 * ramp(2.05, 2.95, y) -
@@ -230,8 +236,9 @@ function interval(values: Float32Array, p: number) {
   return a
 }
 
-function graniteSheet(tile: Uint8Array) {
+function graniteSheet(tile: Uint8Array, lift?: RockHeight) {
   if (tile.length !== size * size) throw new Error('Invalid granite displacement tile')
+  const sample = (x: number, y: number) => relief(x, y, tile, lift)
   const p = new Float32Array(W * H * 3),
     geo = new Float32Array(p.length)
   for (let j = 0, n = 0; j < H; j++) {
@@ -240,7 +247,7 @@ function graniteSheet(tile: Uint8Array) {
         y = ys[j]
       p[n] = x
       p[n + 1] = y
-      p[n + 2] = relief(x, y, tile)
+      p[n + 2] = sample(x, y)
       const streak = x - 0.29 * y + 0.082 * kink(y * 1.37, 26) + 0.031 * noise(x * 4, y * 2)
       const coarse = noise(1.31 * streak, 0.63 * y)
       const vein = abs(streak + 0.32 + 0.18 * kink(y * 0.73, 13) + 0.048 * kink(9 * y, 53))
@@ -288,7 +295,7 @@ function graniteSheet(tile: Uint8Array) {
   for (let bottom = y0; bottom < y1; bottom += density / 2) {
     bands.push({ bottom, top: bottom + density / 2, columns })
   }
-  return surfaceGrid(W, p, geo, (x, y) => relief(x, y, tile), bands)
+  return surfaceGrid(W, p, geo, sample, bands)
 }
 
 function exfoliation(base: (x: number, y: number) => number, tile: Uint8Array) {
@@ -328,19 +335,34 @@ export type Contact = {
 }
 
 export class Granite {
+  readonly face: 'sunward' | 'pillar'
   readonly slab: BufferGeometry
   readonly tiles: readonly Strip[]
   readonly flake: BufferGeometry
   private readonly field: ReturnType<typeof graniteSheet>
   private readonly peel: MeshBVH
-  private readonly vertical = new Ray(new Vector3(), new Vector3(0, 0, -1))
+  private readonly front: ReturnType<typeof frontSurface>
 
-  constructor(tile: Uint8Array) {
-    this.field = graniteSheet(tile)
+  static async load(face: Granite['face']) {
+    const read = async (name: string) => {
+      const response = await fetch(`${import.meta.env.BASE_URL}stone/${name}.bin`)
+      if (!response.ok) throw new Error(`Granite ${name}: HTTP ${response.status}`)
+      return new Uint8Array(await response.arrayBuffer())
+    }
+    const [tile, pillar] = await Promise.all([read('shear'), face === 'pillar' ? read('pillar') : undefined])
+    return new Granite(tile, pillar)
+  }
+
+  constructor(tile: Uint8Array, alternate?: Uint8Array) {
+    const pillar = alternate && splitPillar(alternate)
+    this.face = pillar ? 'pillar' : 'sunward'
+    this.field = graniteSheet(tile, pillar?.lift)
     this.slab = this.field.geometry
     this.tiles = this.field.tiles
-    this.flake = exfoliation(this.base.bind(this), tile)
+    const base = this.base.bind(this)
+    this.flake = pillar ? exfoliate(pillar.blade, base) : exfoliation(base, tile)
     this.peel = new MeshBVH(this.flake)
+    this.front = frontSurface(this.flake)
   }
 
   private base(x: number, y: number) {
@@ -351,13 +373,7 @@ export class Granite {
     return this.field.height(j * W + i, u, v)
   }
 
-  height = (x: number, y: number) => {
-    const z = this.base(x, y)
-    if (x < -1.45 || x > -0.55 || y < 0.42 || y > 1.07) return z
-    this.vertical.origin.set(x, y, 2)
-    const hit = this.peel.raycastFirst(this.vertical, DoubleSide, 0, 2 - z)
-    return hit ? max(z, hit.point.z) : z
-  }
+  height = (x: number, y: number) => this.front(x, y, this.base(x, y))
 
   ray(ray: Ray, far = 16) {
     const a = this.field.raycast(ray, far, interval(xs, ray.origin.x), interval(ys, ray.origin.y))

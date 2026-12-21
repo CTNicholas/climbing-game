@@ -2,13 +2,15 @@
 
 Invite one friend to climb the same pitch on a shared rope.
 
-The host wears green. Opening the invitation starts a second climber in rust to the left. Each plays with independent holds, camera, stamina and rack. The harnesses share an upper station. The other end shows the actual pose, cam placements and strand, including weight on the rope. Joining never restarts the host. A guest can leave and free the second seat. Host departure retires the team.
+The host wears green. Opening the invitation starts a second climber in rust on the same wall, on the opposite side of the chosen starting level. Each plays with independent holds, camera, stamina and rack. The harnesses share an upper station. The other end shows the actual pose, cam placements and strand, including weight on the rope. Joining never restarts the host. A guest can leave and free the second seat. Host departure retires the team.
 
 Both climbers see the other draw a cam, steer it before committing, clip and swap bracing hands on a rope rest. Pose packets include strain and the carried rack slot. Reject a cam held by two hands, a weight-bearing hand or a climber who has already placed that piece. The lighting clock is local to each view.
 
 No invite means no networking. `RopeTeam` accepts a `Connector` returning a `RopeLink`. The default dynamically imports the Liveblocks adapter. To change providers implement that contract, including admission, reconnection and stale-frame detection, and replace the server configuration. Keep simulation, room UI and drawing independent of the SDK.
 
-Send transient presence at most once per 33 ms and slower heartbeats while paused. Only the climber’s own load crosses the network. Validate finite, bounded packets before drawing, ease the joints and rope toward the latest sample, preserve knots and never extrapolate. A departure, reconnect, invalid snapshot or a second without new presence clears the partner and pull.
+Send transient presence at most once per 33 ms and slower heartbeats while paused. Only the climber’s own load crosses the network. Accept the other seat's current presence on entry as well as updates. Validate finite, bounded packets before drawing, ease the joints and rope toward the latest sample, preserve knots and never extrapolate.
+
+Switching tabs can stop animation frames without leaving the room. Keep the connected partner, gear and rope visible at their last valid pose. After one second without a new sample, remove the pull until fresh presence arrives. A departure, reconnect or invalid snapshot clears both pose and pull.
 
 The invite in `#team=` is separate from both the private room ID and a renewable seat ticket. The server keeps two short-lived seats in one process. An explicit leave releases a seat; leases expire after 90 seconds without renewal. Reload rotates a ticket. The server secret never belongs in browser code. A missing endpoint or HTML fallback directs the player to `npm run dev:local`; a full room or expired link keeps its specific error. See the [local and hosted setup](../../../README.md#climb-with-a-friend).
 
@@ -22,5 +24,5 @@ The invite in `#team=` is separate from both the private room ID and a renewable
 - `src/features/partners/tests/ascent.test.ts`: Climb both lines at once while exchanging real pose and rope samples.
 - `src/features/partners/tests/frames.test.ts`: Check real clipped stances, interpolation and invalid packets.
 - `src/features/partners/tests/rooms.test.ts`: Exercise two-seat admission, expiry, reload, closure and local socket binding.
-- `src/features/partners/tests/session.test.ts`: Verify substitution, throttling, cancellation and stale state removal.
+- `src/features/partners/tests/session.test.ts`: Check transport substitution, cadence, cancellation and idle pose retention without stale tension.
 - `src/features/partners/transport.ts`: Define the narrow connection, state and packet interface.

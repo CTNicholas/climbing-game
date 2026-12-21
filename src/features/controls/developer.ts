@@ -1,3 +1,5 @@
+import { bindLaunch } from './launch'
+
 export type Clock = {
   readonly minutes: number
   setTime(minutes: number): void
@@ -10,11 +12,17 @@ export class DeveloperMenu {
   private slider = document.querySelector<HTMLInputElement>('#daytime')!
   private rate = document.getElementById('breathing')!
   private lastRate = 0
+  private syncLaunch: () => void
 
   constructor(
     clock: Clock,
     private canvas: HTMLCanvasElement,
+    restart: () => void,
   ) {
+    this.syncLaunch = bindLaunch(() => {
+      restart()
+      this.toggle()
+    })
     const initial = clock.minutes
     const display = document.getElementById('clock')!
     const reset = document.querySelector<HTMLButtonElement>('#golden')!
@@ -43,7 +51,10 @@ export class DeveloperMenu {
   private toggle() {
     this.panel.hidden = !this.panel.hidden
     if (this.panel.hidden) this.canvas.focus()
-    else this.slider.focus()
+    else {
+      this.syncLaunch()
+      this.slider.focus()
+    }
   }
 
   key(e: KeyboardEvent) {
@@ -55,12 +66,15 @@ export class DeveloperMenu {
     return (
       !this.panel.hidden &&
       this.panel.contains(document.activeElement) &&
-      (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab')
+      (document.activeElement?.tagName === 'SELECT' ||
+        e.code.startsWith('Arrow') ||
+        e.code === 'Space' ||
+        e.code === 'Tab')
     )
   }
 
   update(rate: number) {
-    if (this.panel.hidden || this.lastRate === Math.round(rate)) return
+    if (this.lastRate === Math.round(rate)) return
     this.lastRate = Math.round(rate)
     this.rate.textContent = `${this.lastRate} breaths/min`
   }

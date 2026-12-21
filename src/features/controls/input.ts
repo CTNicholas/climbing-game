@@ -63,7 +63,7 @@ export class Input {
     private restart: () => void,
     clock?: Clock,
   ) {
-    if (clock) this.developer = new DeveloperMenu(clock, canvas)
+    if (clock) this.developer = new DeveloperMenu(clock, canvas, () => this.reset())
     this.steering = new Steering(game)
     this.help.hidden = this.hint.hidden = false
     canvas.oncontextmenu = (e) => e.preventDefault()
@@ -199,7 +199,7 @@ export class Input {
   }
   private finish() {
     if (this.game.drawing) return this.gear('place')
-    if (!this.steering.grip()) return
+    if (!this.steering.grip(this.active === 'limb')) return
     this.rig.locked = this.pointing = this.armed = false
     this.waitForNeutral = true
   }

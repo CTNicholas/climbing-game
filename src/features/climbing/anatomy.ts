@@ -4,6 +4,7 @@ import { clamp, mix, ramp } from '../../core/math'
 import { limbs, Pose, side } from '../../core/rig'
 import type { Chain, Limb, RockHeight } from '../../core/rig'
 import type { Draw } from './draw'
+import type { Support } from './support'
 import { Gaze } from './gaze'
 
 const { max, min, sin, sqrt } = Math
@@ -31,6 +32,16 @@ function elbowPole(side: number) {
   pole.addScaledVector(axis, -pole.dot(axis))
   if (pole.lengthSq() < 0.0016) pole.set(side, 0, 0).addScaledVector(axis, -side * axis.x)
   pole.normalize()
+}
+
+function elbowRoom(arm: Chain, hip: Vector3, side: number) {
+  const rise = arm.tip.y - hip.y
+  return (
+    ramp(0.45, 0.15, side * (arm.tip.x - hip.x)) *
+    ramp(0.44, 0.7, rise) *
+    ramp(1.15, 0.91, rise) *
+    (1 - arm.hang)
+  )
 }
 
 function orient(out: Quaternion, x: number, y: number, z: number, k: number) {
@@ -165,7 +176,8 @@ export class Anatomy {
     const close = clamp((1.02 + p.pelvis.y - (left + right) * 0.5) * 3.6)
     const pitch =
       clamp((this.h(p.pelvis.x, p.pelvis.y + 0.44) - p.pelvis.z + 0.244) * 0.39, -0.098, 0.07) +
-      0.15 * close * move
+      0.15 * close * move +
+      0.17 * max(elbowRoom(l, p.pelvis, -1), elbowRoom(r, p.pelvis, 1))
     const twist = clamp(0.08 + highFoot * 0.42 + highHand * 0.9 - centre * 0.71 * move, -0.54, 0.54)
     const shift = move * (0.68 * sin(time * 0.75 + 0.31 * sin(time * 1.33)) + 0.32 * sin(time * 1.51))
     orient(
@@ -211,14 +223,15 @@ export class Anatomy {
     return centre.y + rise - footDrop + slope * extension
   }
 
-  project(position: Vector3) {
+  project(position: Vector3, supports?: readonly Support[]) {
     const p = this.pose
     this.previous.copy(position)
     for (let n = 0; n < 4; n++) {
       for (const i of limbs) {
         const c = p.limbs[i]
-        if (!c.contact) continue
-        this.joint(i, c.tip, towards)
+        const tip = c.contact ? c.tip : i < 2 ? supports?.[i].touch?.point : null
+        if (!tip) continue
+        this.joint(i, tip, towards)
         correction.subVectors(c.root, p.pelvis).add(position).sub(towards)
         const d = correction.length()
         if (d > reach[i] || d < folded[i])

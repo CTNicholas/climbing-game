@@ -4,24 +4,14 @@ import { clamp, mix, ramp } from '../../core/math'
 import { Granite, type Contact } from '../rock'
 import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
 import { Balance, takesWeight } from './support'
+import { followAim } from './steering'
 import { Breathing } from './breath'
 import { Draw } from './draw'
 import { Seat } from './rest'
+import { startingStance, type Start } from './starts'
 
 export const step = 1 / 120
 export const finishHeight = 4.33
-const start = [
-  [0.225, 1.594],
-  [0.56, 1.461],
-  [-0.556, -0.105],
-  [0.311, 0.278],
-]
-const west = [
-  [-1.138, 1.784],
-  [-0.901, 1.746],
-  [-1.406, 0.266],
-  [-0.72, 0.404],
-]
 const { abs, max, min, exp, sin } = Math
 
 export interface Strand {
@@ -97,11 +87,9 @@ export class Climb {
     return i === null ? undefined : this.movements[i]?.draw
   }
 
-  reset(guest = false) {
+  reset(guest = false, start: Start = 'lower-right') {
     const p = this.pose
-    const holds = guest ? west : start
-    const x = guest ? -1.08 : -0.065,
-      y = guest ? 0.91 : 0.715
+    const { x, y, holds } = startingStance(start, guest)
     this.time = this.moves = this.falls = this.flight = this.noHands = this.dynoTime = this.charge = 0
     this.topped = this.rattle = 0
     this.status = 'climbing'
@@ -209,7 +197,7 @@ export class Climb {
     }
     move.commit = true
     move.released = 0
-    this.swing[i].setScalar(0)
+    if (move.action !== 'reach' || !move.target) this.swing[i].setScalar(0)
   }
 
   undo() {
@@ -434,15 +422,11 @@ export class Climb {
         }
       }
       const d = point.distanceTo(wish)
-      if (!m.commit) {
-        wish.z += 0.026 + 0.045 * ramp(0.04, 0.19, d)
-        vel
-          .subVectors(wish, point)
-          .multiplyScalar((1 - exp(-dt * 60)) / dt)
-          .clampLength(0, a.hang ? 3.5 : hand ? 5 : 4.5)
+      wish.z += m.commit ? 0.072 * ramp(0.018, 0.23, d) : 0.026 + 0.045 * ramp(0.04, 0.19, d)
+      if (m.action === 'reach' || !m.commit) {
+        followAim(i, vel, delta.subVectors(wish, point), dt)
         a.normal.lerp(to.normal, 1 - exp(-dt * 20)).normalize()
       } else {
-        wish.z += 0.072 * ramp(0.018, 0.23, d)
         delta
           .subVectors(wish, point)
           .multiplyScalar(19)
@@ -591,7 +575,7 @@ export class Climb {
     }
     const stanceDepth = depth / (feet + hands) + 0.341 + 0.032 * abs(this.lean.x) - 0.061 * this.lean.y
     goal.z = max(this.body.clearance(goal.x, goal.y) + 0.038, stanceDepth)
-    this.body.project(goal)
+    this.body.project(goal, this.supports)
     return goal
   }
 
@@ -635,7 +619,7 @@ export class Climb {
     if (!supported) v.multiplyScalar(exp(-dt * (0.024 + 0.23 * clamp(this.rope.tension / 750))))
     next.copy(p.pelvis).addScaledVector(v, dt)
     if (supported) {
-      const removed = body.project(next)
+      const removed = body.project(next, this.supports)
       if (removed.lengthSq() > 1e-12) {
         removed.normalize()
         v.addScaledVector(removed, -max(0, v.dot(removed)))
@@ -690,7 +674,13 @@ export class Climb {
     }
     this.dynamics(dt, feet, hands)
 
-    this.noHands = hands ? 0 : this.noHands + (dt * max(0, -this.balance.moment.x)) / 81
+    if (hands) this.noHands = 0
+    else {
+      const arm = this.movements[0] ?? this.movements[1]
+      const braced = feet === 2 && (this.supports[0].touch || this.supports[1].touch)
+      if (!braced || arm?.action !== 'reach' || !arm.target || arm.age > 2.5)
+        this.noHands += (dt * max(0, -this.balance.moment.x)) / 81
+    }
     this.look()
     this.body.torso(dt, headLook, this.velocity, this.time)
     let danger = hands + feet > 0 ? 1 : 0

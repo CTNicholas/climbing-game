@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { Granite, Stone } from '../features/rock'
 import { Climb, step } from '../features/climbing'
 import { CameraRig } from '../features/camera'
-import { Input, bindTeam } from '../features/controls'
+import { Input, bindTeam, pitchChoice } from '../features/controls'
 import { Daylight, Valley } from '../features/scenery'
 import { Belay, ReturnStrand } from '../features/rope'
 import { loadHand } from '../features/climber'
@@ -26,16 +26,12 @@ function failure(error: unknown) {
 }
 
 async function openPitch() {
-  const tile = fetch(`${import.meta.env.BASE_URL}stone/shear.bin`).then(async (response) => {
-    if (!response.ok) throw new Error(`Granite displacement: HTTP ${response.status}`)
-    return new Uint8Array(await response.arrayBuffer())
-  })
+  const granite = Granite.load(pitchChoice().wall)
   const day = new Daylight(canvas)
-  const data = await tile
   const scans = Stone.loadScans()
   const hand = loadHand()
   const valley = new Valley(day.clock)
-  const wall = new Granite(data)
+  const wall = await granite
   const master = new Vector3(0.94, 4.81, wall.height(0.94, 4.81) + 0.248)
   const sound = new Foley()
   const stone = new Stone(wall, scans)
@@ -72,7 +68,7 @@ async function openPitch() {
   function reset() {
     gear.reset()
     guest = team.seat === 1
-    game.reset(guest)
+    game.reset(guest, pitchChoice().start)
     rig.reset(p)
     stone.reset(p)
     accumulator = previous = last = 0

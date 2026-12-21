@@ -12,7 +12,7 @@
     <main>
       <canvas
         id="view"
-        aria-label="Sunward Flake climbing game. Steer a limb with WASD and click to grip, or drag a hand or foot. Press H for controls."
+        aria-label="Above the Merced climbing game. Steer a limb with WASD and click to grip, or drag a hand or foot. Press H for controls."
         tabindex="0"
       ></canvas>
       <div id="selection" role="status" hidden></div>
@@ -33,6 +33,19 @@
             </svg>
           </button>
         </div>
+        <fieldset id="launch" aria-label="Climb setup">
+          <div>
+            <label for="wall">Rock face</label>
+            <select id="wall">
+              <option value="sunward">Sunward Flake</option>
+              <option value="pillar">Split Pillar</option>
+            </select>
+          </div>
+          <span id="where">Starting position</span>
+          <div id="starts" role="radiogroup" aria-labelledby="where"></div>
+          <button id="start-here" type="button">Start here</button>
+        </fieldset>
+        <p id="team-lock">Leave the rope team to change the wall or starting position.</p>
         <div>
           <label for="daytime">Time of day</label>
           <output for="daytime" id="clock"></output>

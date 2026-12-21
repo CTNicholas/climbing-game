@@ -49,6 +49,79 @@ async function stepAndReset(climber, partner, x, y) {
   assert.ok(distance(reset.limbs[2].tip, before.limbs[2].tip) < 0.001)
 }
 
+async function background(page) {
+  const resume = await page.evaluateHandle(() => {
+    const schedule = window.requestAnimationFrame
+    const waiting = []
+    window.requestAnimationFrame = (frame) => waiting.push(frame)
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    return () => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.requestAnimationFrame = schedule
+      for (const frame of waiting) schedule(frame)
+    }
+  })
+  return () => resume.evaluate((show) => show())
+}
+
+test('switching tabs keeps both ends visible, even when joining a hidden host, until a tab closes', async () => {
+  const pitch = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5175/')
+  pitch.searchParams.set('wall', 'pillar')
+  pitch.searchParams.set('start', 'middle-left')
+  await browserRun(
+    1040,
+    680,
+    async ({ page: host, key, seconds, state, shot }) => {
+      await key('h')
+      await host.getByRole('button', { name: 'Invite a friend' }).click()
+      await wait(host, () => window.pitch.read().team.state === 'waiting')
+      const link = new URL(await host.locator('#invite-link').inputValue())
+      assert.equal(link.search, pitch.search)
+      link.searchParams.set('inspect', '')
+      const showHost = await background(host)
+      const guest = await host
+        .context()
+        .browser()
+        .newPage({ viewport: { width: 980, height: 660 } })
+      await guest.goto(link.href)
+      await wait(guest, () => window.pitch?.read().time > 2)
+      const joined = await read(guest)
+      assert.equal(joined.team.state, 'paired')
+      assert.ok(joined.hip[0] > -0.2 && joined.hip[1] > 1.7 && joined.hip[1] < 2.35)
+      assert.ok(joined.remote.hip[0] < -0.75 && joined.remote.hip[1] > 2.1)
+      checkLine(joined, await state())
+      await showHost()
+      await host.getByRole('button', { name: 'Resume' }).click()
+      await wait(host, () => window.pitch.read().remote)
+      await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/pillar-team`)
+      await guest.keyboard.press('x')
+      await wait(guest, () => window.pitch.read().status === 'caught')
+      await wait(host, () => window.pitch.read().partnerLoad > 300)
+      const showGuest = await background(guest)
+      const stopped = await read(guest)
+      await seconds(1.8)
+      const idle = await state()
+      assert.equal((await read(guest)).time, stopped.time)
+      assert.equal(idle.team.state, 'paired')
+      checkLine(idle, stopped)
+      assert.equal(idle.partnerLoad, 0)
+      await showGuest()
+      await wait(host, () => window.pitch.read().partnerLoad > 300)
+      await guest.close()
+      await wait(host, () => window.pitch.read().team.state === 'waiting')
+      await seconds(0.2)
+      const alone = await state()
+      assert.equal(alone.remote, null)
+      assert.equal(alone.partnerLoad, 0)
+      await key('h')
+      await host.getByRole('button', { name: 'Leave team' }).click()
+    },
+    pitch.href,
+  )
+})
+
 test('a real invitation connects two independent climbers, routes both ends, shares weight and releases safely', async () => {
   const path = process.env.EVIDENCE ?? '.work/e2e'
   await browserRun(

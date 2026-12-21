@@ -80,7 +80,7 @@ function enter(admission: Admission, { onState, onFrame }: LinkOptions): RopeLin
   })
   let state: LinkState = 'connecting'
   let closed = false
-  let last = performance.now()
+  let connectingSince = performance.now()
   let renewed = Date.now()
 
   function change(next: LinkState) {
@@ -118,7 +118,7 @@ function enter(admission: Admission, { onState, onFrame }: LinkOptions): RopeLin
     if (status === 'connected') change('waiting')
     if (status === 'disconnected') close(true)
     if (status === 'reconnecting') {
-      last = performance.now()
+      connectingSince = performance.now()
       room.updatePresence({ frame: null })
       change('reconnecting')
     }
@@ -126,21 +126,18 @@ function enter(admission: Admission, { onState, onFrame }: LinkOptions): RopeLin
   const offError = client.events.error.subscribe(({ context }) => {
     if (context.type === 'ROOM_CONNECTION_ERROR') close(true)
   })
-  const offOthers = room.events.others.subscribe((event) => {
+  const offOthers = room.events.others.subscribe(({ others }) => {
     if (room.getStatus() !== 'connected') return
-    if (event.type !== 'update' || event.others.length !== 1 || event.user.id !== `${id}:${1 - seat}`)
-      return change('waiting')
-    const frame = event.updates.frame
+    if (others.length !== 1 || others[0].id !== `${id}:${1 - seat}`) return change('waiting')
+    const frame = others[0].presence.frame
     if (!validFrame(frame)) return change('waiting')
-    last = performance.now()
     change('paired')
     onFrame(frame)
   })
   const watch = window.setInterval(() => {
-    const idle = performance.now() - last
-    if (state === 'paired' && idle > 1000) change('waiting')
-    if ((state === 'connecting' || state === 'reconnecting') && idle > 45_000) close(true)
-  }, 200)
+    if ((state === 'connecting' || state === 'reconnecting') && performance.now() - connectingSince > 45_000)
+      close(true)
+  }, 1000)
   const heartbeat = window.setInterval(async () => {
     try {
       if (!(await request('PATCH', ticket)).ok) return close(true)

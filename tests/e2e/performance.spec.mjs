@@ -26,7 +26,7 @@ async function measure() {
   }
 }
 
-test('high-density desktop frame budget while following, steering, surveying and checking a hand', async () => {
+async function budget(url, name) {
   await browserRun(
     1728,
     1080,
@@ -57,10 +57,10 @@ test('high-density desktop frame budget while following, steering, surveying and
       await seconds(0.3)
       const eye = await page.evaluate(measure)
       const report = { readyMs, firstDragMs, follow, reach, survey, eye }
-      console.log('Frame budget:', report)
+      console.log(`Frame budget for ${name}:`, report)
       const out = process.env.EVIDENCE ?? '.work/e2e'
       await mkdir(out, { recursive: true })
-      await writeFile(`${out}/performance.json`, JSON.stringify(report, null, 2) + '\n')
+      await writeFile(`${out}/${name}.json`, JSON.stringify(report, null, 2) + '\n')
       const target = Number(process.env.PERF_MIN_FPS ?? 0)
       assert.ok(Number.isFinite(target) && target >= 0)
       const budgets = { follow: 3_400_000, reach: 3_400_000, survey: 3_950_000, eye: 3_000_000 }
@@ -77,7 +77,16 @@ test('high-density desktop frame budget while following, steering, surveying and
         assert.ok(view.fps >= target, `${name}: ${view.fps} fps, target ${target}`)
       }
     },
-    process.env.PITCH_URL,
+    url,
     2,
   )
+}
+
+test('high-density desktop frame budget while following, steering, surveying and checking a hand', () =>
+  budget(process.env.PITCH_URL, 'performance'))
+
+test('Split Pillar stays within the same desktop frame and scene budgets', () => {
+  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
+  url.searchParams.set('wall', 'pillar')
+  return budget(url.href, 'performance-pillar')
 })
