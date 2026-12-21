@@ -11,7 +11,7 @@ import { Wardrobe } from './wardrobe'
 import { Alpinist } from './alpinist'
 import { loadHand } from './alpinist/hands'
 import { Rack } from './rack'
-import { Foley } from './foley'
+import { Foley } from './features/sound'
 
 const canvas = document.querySelector('canvas')!
 const loading = document.querySelector<HTMLElement>('#loading')!

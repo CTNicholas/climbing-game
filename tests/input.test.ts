@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom'
 import { Belay } from '../src/features/rope'
 import { CameraRig } from '../src/camera'
 import { Climb } from '../src/climb'
-import { Foley } from '../src/foley'
+import { Foley } from '../src/features/sound'
 import { Input } from '../src/input'
 import { rock, station } from './granite'
 

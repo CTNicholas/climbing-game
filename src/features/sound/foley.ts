@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three'
-import type { Pose, SoundCue } from './core/rig'
+import type { Pose, SoundCue } from '../../core/rig'
 
 const tau = 2 * Math.PI
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -49,7 +49,6 @@ export class Foley {
         this.nextBirdAt = ctx.currentTime + this.randRange(7, 15)
         this.setVolume()
       } catch {
-        // A missing audio device or unsupported API must not stop the climb.
         this.mix = undefined
         void ctx?.close().catch(() => {})
         return
@@ -90,8 +89,7 @@ export class Foley {
     const now = ctx.currentTime
     const step = Math.min(0.1, Math.max(0, dt))
     this.elapsed += step
-    // Climb already cues the rack when the hips move. A high arrest load
-    // briefly raises breathing effort; static body weight makes no rattle.
+
     this.effort = Math.max(
       clamp01(p.effort),
       0.65 * clamp01((tension - 950) / 1400),
@@ -103,7 +101,7 @@ export class Foley {
     camera.updateWorldMatrix(true, false)
     const m = camera.matrixWorld.elements
     const listener = ctx.listener
-    // Matrix columns are the camera's world right, up and *back* axes.
+
     if (listener.positionX) {
       listener.positionX.value = m[12]
       listener.positionY.value = m[13]
@@ -124,10 +122,8 @@ export class Foley {
     this.mix.wind.gain.setTargetAtTime(0.032 + 0.067 * gust, now, 0.24)
     this.mix.wind.frequency.setTargetAtTime(580 + 1260 * gust, now, 0.28)
     valley.gain.setTargetAtTime(0.046 + 0.009 * Math.sin(this.elapsed * 0.25), now, 0.45)
-    valley.pan.setTargetAtTime(0.46 * m[2], now, 0.12) // open valley, +Z
+    valley.pan.setTargetAtTime(0.46 * m[2], now, 0.12)
 
-    // Pan the climber's breath from the head in orbit. Inside the head,
-    // soften the azimuth so tiny offsets can't whip it from ear to ear.
     const dx = p.head.x - m[12],
       dy = p.head.y - m[13],
       dz = p.head.z - m[14]
@@ -140,8 +136,6 @@ export class Foley {
     breath.frequency.setTargetAtTime((p.breath > 0 ? 1340 : 820) + 370 * this.effort, now, 0.085)
 
     if (now >= this.nextBirdAt) {
-      // One phrase from a single point outside the wall. Never replay a
-      // backlog after a slow frame or a long period in the background.
       const az = this.randRange(-1.32, 1.32),
         r = this.randRange(22, 52)
       this.bird.set(m[12] + r * Math.sin(az), m[13] + this.randRange(-12, 8), m[14] + r * Math.cos(az))
@@ -167,8 +161,7 @@ export class Foley {
     const { gain, panner, buffer } = voice
     const ctx = gain.context
     const now = ctx.currentTime
-    // One voice per material coalesces simultaneous slips. Don't move its
-    // panner until the previous sound has ended, even across a suspension.
+
     voice.freeAt = now + (buffer.duration - offset) / rate + 0.012
     if (panner.positionX) {
       panner.positionX.value = at.x
@@ -193,7 +186,7 @@ export class Foley {
     compressor.release.value = 0.18
     const master = ctx.createGain()
     master.gain.value = 0
-    // Trim *after* the compressor (which applies automatic makeup gain).
+
     compressor.connect(master).connect(ctx.destination)
 
     const layer = (
@@ -251,7 +244,6 @@ export class Foley {
   }
 
   private makeNoiseBuffer(ctx: BaseAudioContext, seconds: number, color: 'white' | 'pink'): AudioBuffer {
-    // Bound first-gesture synthesis and memory on high-rate audio devices.
     const sr = Math.min(48000, ctx.sampleRate)
     const frames = Math.round(sr * seconds)
     const buffer = ctx.createBuffer(color === 'white' ? 2 : 1, frames, sr)
@@ -259,7 +251,6 @@ export class Foley {
       const data = buffer.getChannelData(c)
       for (let i = 0; i < frames; i++) data[i] = (this.rand() * 2 - 1) * 0.8
       if (color === 'pink') {
-        // Warm up the poles with the loop's tail to avoid a click on wrap.
         let b0 = 0,
           b1 = 0,
           b2 = 0
@@ -279,8 +270,6 @@ export class Foley {
     return buffer
   }
 
-  // Bake each transient once. Pitch/strength vary per contact, but only a
-  // one-shot buffer source is allocated while playing, even for a full rattle.
   private makeClip(ctx: BaseAudioContext, name: Clip, duration: number): AudioBuffer {
     const sr = Math.min(48000, ctx.sampleRate)
     const buffer = ctx.createBuffer(1, Math.ceil(duration * sr), sr)
@@ -375,7 +364,6 @@ export class Foley {
         break
     }
 
-    // Reject sub-bass/DC and fade out before normalising to a known peak.
     const a = 1 - Math.exp((-tau * 40) / sr)
     let bass = 0,
       peak = 1e-6
@@ -393,7 +381,7 @@ export class Foley {
     x ^= x << 13
     x ^= x >>> 17
     x ^= x << 5
-    // The unsigned conversion must be the last bitwise operation.
+
     this.rngState = x >>> 0
     return this.rngState / 0x100000000
   }

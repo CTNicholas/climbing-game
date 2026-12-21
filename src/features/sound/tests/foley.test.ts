@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera } from 'three'
-import { Foley } from '../src/foley'
-import { Pose } from '../src/core/rig'
+import { Foley } from '../foley'
+import { Pose } from '../../../core/rig'
 
 test('procedural audio draws unsigned fractions on both sides of 0.5', () => {
   const foley = new Foley()
@@ -15,8 +15,6 @@ test('procedural audio draws unsigned fractions on both sides of 0.5', () => {
   assert.ok(Math.abs(sum / 100_000 - 0.5) < 0.01)
 })
 
-// Record raw sample data and source starts without needing a sound device.
-// This clock doesn't emulate DSP or advance while the test is idle.
 const connect = (to: unknown) => to
 const param = () => ({
   value: 0,

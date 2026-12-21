@@ -7,7 +7,6 @@
   "src/anatomy.ts": "src/features/climbing",
   "src/camera.ts": "src/features/camera",
   "src/climb.ts": "src/features/climbing",
-  "src/foley.ts": "src/features/sound",
   "src/gamepad.ts": "src/features/controls",
   "src/input.ts": "src/features/controls",
   "src/main.ts": "src/pitch",

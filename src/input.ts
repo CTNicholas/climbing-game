@@ -6,7 +6,7 @@ import { ClimbingPad } from './gamepad'
 import { Steering } from './steering'
 import type { Climb } from './climb'
 import type { CameraRig } from './camera'
-import type { Foley } from './foley'
+import type { Foley } from './features/sound'
 
 const bindings = ['KeyW', 'KeyD', 'KeyA', 'KeyS']
 const names = ['Left hand', 'Right hand', 'Left foot', 'Right foot']

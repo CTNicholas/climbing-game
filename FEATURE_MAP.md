@@ -9,6 +9,7 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | [rock](src/features/rock/FEATURE.md)       | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams             |
 | [rope](src/features/rope/FEATURE.md)       | Climb on slack and feel the rope progressively catch a fall.                    | belay, brake, tension, anchor |
 | [scenery](src/features/scenery/FEATURE.md) | See the valley below and the effects of wind, sunlight and shadow on the pitch. | forest, lighting, exposure    |
+| [sound](src/features/sound/FEATURE.md)     | Hear grips, scrapes, rope catches and the changing sounds of the valley.        | Foley, mute, wind             |
 
 ## Composition
 
@@ -34,7 +35,6 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | `src/anatomy.ts`          | `src/features/climbing`   |
 | `src/camera.ts`           | `src/features/camera`     |
 | `src/climb.ts`            | `src/features/climbing`   |
-| `src/foley.ts`            | `src/features/sound`      |
 | `src/gamepad.ts`          | `src/features/controls`   |
 | `src/input.ts`            | `src/features/controls`   |
 | `src/main.ts`             | `src/pitch`               |
