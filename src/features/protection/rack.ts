@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Pose } from './core/rig'
+import type { Pose } from '../../core/rig'
 
 const V = T.Vector3
 const { sin, cos, PI } = Math
@@ -16,7 +16,6 @@ const flax = 0xe3c998,
   steel = 0x838e99,
   oxide = 0x424855
 
-// A neutral, mipmapped ripstop weave; dyes and wear are in the vertex colours.
 function nylon() {
   const n = 128,
     data = new Uint8Array(n * n * 4)
@@ -55,7 +54,6 @@ function nylon() {
 
 type Row = [height: number, radius: number, dye: number]
 
-/** Sweep a cut section in the XZ plane. Angles start at the centre back. */
 function sweep(
   rows: Row[],
   sides: number,
@@ -90,7 +88,6 @@ function sweep(
   return g
 }
 
-// Merge the small fittings by material once, keeping each moving piece independent.
 class Parts {
   private pieces: T.BufferGeometry[] = []
 
@@ -157,7 +154,7 @@ function band(cloth: Parts, metal: Parts, side = 0) {
     z = waist ? 0.135 : 0.098
   const h = waist ? 0.075 : 0.046
   const web = waist ? 0x505a54 : 0x494f52
-  // Rounded foam core, bound edges, narrow piping and a raised flat load tape.
+
   cloth.add(
     sweep(
       [
@@ -217,7 +214,6 @@ function band(cloth: Parts, metal: Parts, side = 0) {
   }
 }
 
-// The pivot coordinates are also interpolation points of the rubber gear rail.
 const hooks = [
   new V(0.058, 0.055, 0.169),
   new V(0.092, 0.05, 0.166),
@@ -306,8 +302,6 @@ function tieIn(textile: T.Material) {
   return anchor
 }
 
-/** The rear elastics bow over the seat. Front tapes meet at the belay loop.
- * Each strip keeps its vertex and normal buffers for the entire climb. */
 class Riser extends T.Mesh<T.PlaneGeometry> {
   private start = new V()
   private finish = new V()
@@ -372,7 +366,6 @@ class Riser extends T.Mesh<T.PlaneGeometry> {
   }
 }
 
-// A forged offset D, open between nose and hinge; the gate actually spans the gap.
 function carabiner(metal: Parts, y: number, angle: number, flip: number, gate: number, lower: boolean) {
   const p = (x: number, h: number, z = 0) =>
     new V(x * flip, y + (lower ? -h : h), z).applyAxisAngle(UP, angle)
@@ -396,7 +389,7 @@ function carabiner(metal: Parts, y: number, angle: number, flip: number, gate: n
     0.005,
     lower ? silver : 0xaab5c2,
   )
-  // Dark recess on each cheek of the forged spine, leaving bright outer ribs.
+
   const { position, normal, uv, color } = spine.attributes
   for (let j = 0; j < normal.count; j++) {
     const face = normal.getX(j) * sin(angle) + normal.getZ(j) * cos(angle)
@@ -429,7 +422,7 @@ function quickdraw(root: T.Group, i: number, textile: T.Material, alloy: T.Mater
     cloth = new Parts()
   carabiner(metal, 0, upper, -1, gate, false)
   carabiner(metal, bottom - 0.08, lower, -flip, gate, true)
-  // Padded eyes taper into a flat, twisted dogbone with paired bar tacks.
+
   cloth.add(
     sweep(
       [
@@ -476,8 +469,7 @@ function chalkBag(root: T.Group, textile: T.Material, alloy: T.Material) {
   const pouch = new T.Group()
   pouch.position.z = 0.074
   root.add(pouch)
-  // The back of the rim sits higher against the waist. Return down the inside
-  // to a recessed lining, shading the cavity even when the sun is overhead.
+
   function cut(a: number, y: number, radius: number, c?: T.Color) {
     const fold = sin(8 * a + y * 25) + 0.6 * cos(13 * a - y * 31)
     const rim = T.MathUtils.smoothstep(y, -0.115, -0.01)
@@ -668,8 +660,7 @@ export class Rack {
       this.straps[i * 2].fit(cuff, knot.position)
       this.straps[i * 2 + 1].fit(cuff, knot.position)
     }
-    // Gravity and hip acceleration in the moving belt frame. Reset on a restart,
-    // and keep the draw spines outside the right leg when that knee rises.
+
     const step = this.started && dt > 0.001 && dt < 0.25 && last.distanceToSquared(p.pelvis) < 0.25 ? dt : 0
     drive.copy(DOWN)
     if (step) {

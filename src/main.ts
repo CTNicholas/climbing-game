@@ -10,7 +10,7 @@ import { Valley } from './features/scenery'
 import { Wardrobe } from './features/climber'
 import { Alpinist } from './features/climber'
 import { loadHand } from './features/climber'
-import { Rack } from './rack'
+import { Rack } from './features/protection'
 import { Foley } from './features/sound'
 
 const canvas = document.querySelector('canvas')!

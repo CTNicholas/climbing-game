@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { Belay } from '../src/features/rope'
-import { Climb, step } from '../src/climb'
-import { Rack } from '../src/rack'
-import { rock, station } from './granite'
+import { Belay } from '../../rope'
+import { Climb, step } from '../../../climb'
+import { Rack } from '../rack'
+import { rock, station } from '../../../../tests/granite'
 
 function setup() {
   const game = new Climb(rock, new Belay(rock.height, station))
