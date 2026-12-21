@@ -6,6 +6,7 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 | Feature                                    | What a user can do                                                              | Also called                   |
 | ------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------- |
+| [climber](src/features/climber/FEATURE.md) | See an articulated climber with fitted clothing and fingers that wrap the rock. | hands, sleeves, shoes, helmet |
 | [rock](src/features/rock/FEATURE.md)       | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams             |
 | [rope](src/features/rope/FEATURE.md)       | Climb on slack and feel the rope progressively catch a fall.                    | belay, brake, tension, anchor |
 | [scenery](src/features/scenery/FEATURE.md) | See the valley below and the effects of wind, sunlight and shadow on the pitch. | forest, lighting, exposure    |
@@ -25,28 +26,18 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Not yet migrated
 
-| Legacy path               | Moving to                 |
-| ------------------------- | ------------------------- |
-| `src/alpinist.ts`         | `src/features/climber`    |
-| `src/alpinist/hands.ts`   | `src/features/climber`    |
-| `src/alpinist/head.ts`    | `src/features/climber`    |
-| `src/alpinist/helmet.ts`  | `src/features/climber`    |
-| `src/alpinist/surface.ts` | `src/features/climber`    |
-| `src/anatomy.ts`          | `src/features/climbing`   |
-| `src/camera.ts`           | `src/features/camera`     |
-| `src/climb.ts`            | `src/features/climbing`   |
-| `src/gamepad.ts`          | `src/features/controls`   |
-| `src/input.ts`            | `src/features/controls`   |
-| `src/main.ts`             | `src/pitch`               |
-| `src/rack.ts`             | `src/features/protection` |
-| `src/steering.ts`         | `src/features/climbing`   |
-| `src/style.css`           | `src/features/controls`   |
-| `src/support.ts`          | `src/features/climbing`   |
-| `src/wardrobe.ts`         | `src/features/climber`    |
-| `src/wardrobe/cuffs.ts`   | `src/features/climber`    |
-| `src/wardrobe/loft.ts`    | `src/features/climber`    |
-| `src/wardrobe/shoes.ts`   | `src/features/climber`    |
-| `src/wardrobe/weave.ts`   | `src/features/climber`    |
+| Legacy path       | Moving to                 |
+| ----------------- | ------------------------- |
+| `src/anatomy.ts`  | `src/features/climbing`   |
+| `src/camera.ts`   | `src/features/camera`     |
+| `src/climb.ts`    | `src/features/climbing`   |
+| `src/gamepad.ts`  | `src/features/controls`   |
+| `src/input.ts`    | `src/features/controls`   |
+| `src/main.ts`     | `src/pitch`               |
+| `src/rack.ts`     | `src/features/protection` |
+| `src/steering.ts` | `src/features/climbing`   |
+| `src/style.css`   | `src/features/controls`   |
+| `src/support.ts`  | `src/features/climbing`   |
 
 ## Across features
 

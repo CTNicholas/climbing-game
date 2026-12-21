@@ -4,15 +4,15 @@ import { readFile } from 'node:fs/promises'
 import { Group, Line3, SkinnedMesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshBVH } from 'three-mesh-bvh'
-import { Hand } from '../src/alpinist/hands'
-import { Cuffs } from '../src/wardrobe/cuffs'
-import { Climb } from '../src/climb'
-import { Belay } from '../src/features/rope'
-import { Steering } from '../src/steering'
-import { moves } from '../tools/take.mjs'
-import { rock, station } from './granite'
+import { Hand } from '../alpinist/hands'
+import { Cuffs } from '../wardrobe/cuffs'
+import { Climb } from '../../../climb'
+import { Belay } from '../../rope'
+import { Steering } from '../../../steering'
+import { moves } from '../../../../tools/take.mjs'
+import { rock, station } from '../../../../tests/granite'
 
-const bytes = await readFile(new URL('../public/hand/climber.glb', import.meta.url))
+const bytes = await readFile(new URL('../../../../public/hand/climber.glb', import.meta.url))
 const model = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
 const source = model.scene.getObjectByName('Hand')
 assert.ok(source instanceof SkinnedMesh)
@@ -26,7 +26,7 @@ test('the shipped sculpt has adult finger proportions and real width through the
     let length = 0
     for (let j = k; j < k + 3; j++) length += joints[j].position.distanceTo(joints[j + 1].position)
     assert.ok(length >= 0.065 && length <= 0.095, `digit ${i} has implausible length: ${length}`)
-    if (i === 4) continue // the thumb crosses the palm obliquely
+    if (i === 4) continue
     const mid = (joints[k].position.y + joints[k + 1].position.y) / 2
     const section = []
     for (let j = 0; j < positions.count; j++) {
@@ -186,15 +186,13 @@ test('skinned hands reach real rock without lengthening, including through the r
             rotations[i][k].copy(bones[k].quaternion)
           }
         if (!c.contact || frame !== frames - 1) continue
-        // Test the deformed skin, not just the solver's planted target.
+
         mesh.updateMatrixWorld(true)
         let closest = Infinity
         for (let j = 0; j < mesh.geometry.getAttribute('position').count; j++) {
           mesh.getVertexPosition(j, point).applyMatrix4(mesh.matrixWorld)
           closest = Math.min(closest, point.distanceTo(c.tip))
           if (rock.height(point.x, point.y) - point.z > penetration) {
-            // Measure normally to the cut: a millimetre in from the face
-            // of a steep crack can be several centimetres in Z.
             const hit = wall.closestPointToPoint(point)!
             penetration = Math.max(penetration, hit.distance)
           }

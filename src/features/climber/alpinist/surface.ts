@@ -1,6 +1,5 @@
 import * as T from 'three'
 
-// Local sculpt coordinates are millimetres. Bake the small details together by finish.
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 export const mix = T.MathUtils.lerp
 export const clamp = (x: number) => T.MathUtils.clamp(x, 0, 1)
@@ -40,7 +39,6 @@ export class Surface {
     }
   }
 
-  // Sweep a tapering section with a transported frame. Flatten for webbing or hair.
   sweep(path: Point[], radii: number[], color: number, flat = 1, normal = V(1), n = 8) {
     let prev: number[] = []
     path.forEach((p, i) => {
@@ -82,7 +80,6 @@ export class Surface {
   }
 }
 
-// Tileable fine grain; no canvas, image requests, or changes to the sim's random state.
 export function finish(roughness: number, grain: number, metalness = 0) {
   const pixels = new Uint8Array(128 * 128)
   let seed = 37457

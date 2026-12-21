@@ -12,14 +12,13 @@ import {
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { Chain, RockHeight } from '../core/rig'
-import { clamp, ramp } from '../core/math'
+import type { Chain, RockHeight } from '../../../core/rig'
+import { clamp, ramp } from '../../../core/math'
 
 const { cos, sin, min, max, exp } = Math
 const up = new Vector3(0, 1, 0)
 const outward = new Vector3(0, 0, 1)
 
-// Both hands share one continuous sculpt and atlas, but not a skeleton.
 export async function loadHand() {
   const url = `${import.meta.env.BASE_URL}hand/`
   const manager = new LoadingManager()
@@ -51,8 +50,7 @@ export async function loadHand() {
         '#include <lights_fragment_end>',
         /* glsl */ `
         #include <lights_fragment_end>
-        // Soft warm return at the terminator of a backlit finger. Chalk
-        // scatters at the surface; the nail plate keeps its own highlight.
+
         float wrap = 1. - smoothstep(-.46,.34,dot(normal,directionalLights[0].direction));
         reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.15,.073,.051)
           *(.56+.64*wrap)*(1.-.64*max(nail,chalk));
@@ -63,8 +61,6 @@ export async function loadHand() {
   return hand
 }
 
-// In metres, relative to the supporting middle pad, on a right hand.
-// MCP joint, lateral offset, offset down the hold, relaxed curl, pad radius.
 const digits = [
   [4, -0.022, -0.009, 0.32, 0.0073],
   [11, 0, 0, 0.39, 0.0076],
@@ -73,8 +69,6 @@ const digits = [
   [31, -0.055, -0.067, 0.38, 0.0084],
 ]
 
-// Clearance probes along the palm, over the metacarpals, and at the two
-// outer knuckles. Wrist and chosen contact remain fixed in world space.
 const palmProbes = [
   [-0.012, 0.036, 0.026],
   [0.018, 0.043, 0.023],
@@ -123,9 +117,6 @@ class Digit {
     return a * a + b * b + c * c + 2 * (a * b * cos(f) + b * c * cos(g) + a * c * cos(f + g))
   }
 
-  // Solve three fixed phalanges in one plane. Couple the two interphalangeal
-  // angles, then invert the chord length. A deep fissure can leave one pad
-  // bridging the gap, but cannot make the phalanges any longer.
   pose(bones: Bone[], coupling: number, thumb: boolean, dt: number) {
     const { start, along, arch, axis, lengths, radius } = this
     const a = lengths[0],
@@ -157,7 +148,7 @@ class Digit {
       angle -= j === 0 ? f : g
     }
     bones[start + 3].quaternion.copy(bones[start + 2].quaternion)
-    // The original volume weights straddle the outside of each knuckle.
+
     for (let j = 1; j <= 2; j++) {
       const joint = bones[start + j],
         volume = bones[start + 6 - j]
@@ -214,8 +205,6 @@ export class Hand {
     return v
   }
 
-  // A crack can be much narrower than a palm. Lift the knuckles or roll
-  // onto one side when the neutral grip would put the palm inside the lip.
   private clearPalm(rest: number) {
     const { mesh, desired, y, palmX, palmY, palmZ, point, height } = this
     let best = Infinity,
@@ -254,11 +243,10 @@ export class Hand {
     y.subVectors(chain.tip, chain.end).normalize()
     if (y.lengthSq() < 0.01) y.copy(up)
     z.copy(outward).lerp(chain.normal, chain.contact ? 0.41 : 0.09)
-    // Roll the palm toward the thigh as the elbow opens, thumb forward.
+
     z.lerp(desired.set(this.side, 0, 0.48), chain.hang)
     desired.crossVectors(y, z)
-    // Parallel transport the lateral axis through a reach directly toward
-    // the rock. Never roll the hand 180 degrees in a single frame.
+
     x.addScaledVector(y, -x.dot(y))
     if (x.lengthSq() < 0.001) x.crossVectors(y, Math.abs(y.z) < 0.8 ? outward : up)
     x.normalize()
@@ -281,12 +269,11 @@ export class Hand {
     } else mesh.quaternion.copy(this.orientation)
     this.inverse.copy(mesh.quaternion).invert()
     this.local(this.anchor.subVectors(chain.tip, chain.end))
-    // Bend inside the cuff, about the carpus, not about the truncated end
-    // of the forearm mesh.
+
     this.local(direction.subVectors(chain.end, chain.bend)).normalize()
     bones[1].quaternion.setFromUnitVectors(up, direction)
     bones[1].position.copy(this.forearm).applyQuaternion(bones[1].quaternion)
-    // Carry the oval forearm's actual roll out to the knitted opening.
+
     this.forearmX.set(1, 0, 0).applyQuaternion(bones[1].quaternion)
     this.forearmX.x *= this.side
     this.forearmX.applyQuaternion(mesh.quaternion)
@@ -317,14 +304,10 @@ export class Hand {
     return padBase.z + y.z * forward + z.z * depth - surface
   }
 
-  // Close each finger in its own plane. Try a slightly longer or shorter
-  // chord on a step, without pulling a digit sideways across its neighbour.
   private pad(f: Digit, base: Vector3, thumb: boolean, coupling: number, tip: Vector3) {
     const { point, anchor, padBase, x, y, z, mesh } = this
     let across = thumb ? f.lateral + 0.012 * this.hook : f.lateral * (1.046 - 0.081 * this.hook)
     if (f.lateral === 0) {
-      // The centre of the supporting pad sits beside a crack wall, not
-      // directly above it. Offset at most one pad radius along its slope.
       const r = f.radius
       const slope =
         this.height(tip.x - r * x.x, tip.y - r * x.y) -
@@ -379,8 +362,7 @@ export class Hand {
       }
       if (best < 0.000016) break
     }
-    // If the thumb can't oppose this edge, let it rest beside the index.
-    // Do not extend it straight down in search of a distant bit of rock.
+
     if (thumb && (point.y < 0.059 || best > 0.00082)) {
       const tuck = this.direction.set(-0.052, 0.08, -0.034)
       const clear = this.gap(tuck.y - base.y, tuck.z - base.z, f.radius)
@@ -403,8 +385,6 @@ export class Hand {
       const goal = this.point
       if (free < 1) this.pad(f, base, thumb, coupling, chain.tip)
       if (free > 0) {
-        // An extended index leads the reach; unloaded ring and little
-        // fingers relax further into the palm.
         const v = this.direction,
           rest = chain.hang
         if (thumb) v.set(-0.054 + 0.01 * rest, 0.077 + 0.004 * rest, -0.038 - 0.011 * rest)
@@ -412,8 +392,6 @@ export class Hand {
           const length = f.lengths[0] + f.lengths[1] + f.lengths[2] - f.radius
           v.set(f.lateral * 0.19 - 0.003, length * (0.99 - 0.74 * f.curl * f.curl), -length * f.curl)
           if (rest) {
-            // The resting fingers gather into a loose cascade, with the
-            // pinky more flexed than the index. Preserve every bone length.
             const arc = 0.29 + 1.1 * f.curl
             const span = Math.sqrt(f.chord(0.36 + 0.86 * f.curl, coupling))
             v.lerp(this.padBase.set(-base.x * 0.075, span * cos(arc), -span * sin(arc)), rest)

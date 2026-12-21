@@ -1,9 +1,4 @@
 {
-  "src/alpinist.ts": "src/features/climber",
-  "src/alpinist/hands.ts": "src/features/climber",
-  "src/alpinist/head.ts": "src/features/climber",
-  "src/alpinist/helmet.ts": "src/features/climber",
-  "src/alpinist/surface.ts": "src/features/climber",
   "src/anatomy.ts": "src/features/climbing",
   "src/camera.ts": "src/features/camera",
   "src/climb.ts": "src/features/climbing",
@@ -13,10 +8,5 @@
   "src/rack.ts": "src/features/protection",
   "src/steering.ts": "src/features/climbing",
   "src/style.css": "src/features/controls",
-  "src/support.ts": "src/features/climbing",
-  "src/wardrobe.ts": "src/features/climber",
-  "src/wardrobe/cuffs.ts": "src/features/climber",
-  "src/wardrobe/loft.ts": "src/features/climber",
-  "src/wardrobe/shoes.ts": "src/features/climber",
-  "src/wardrobe/weave.ts": "src/features/climber"
+  "src/support.ts": "src/features/climbing"
 }

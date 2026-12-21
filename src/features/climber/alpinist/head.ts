@@ -2,8 +2,6 @@ import * as T from 'three'
 import { helmet } from './helmet'
 import { bell, clamp, finish, mix, paint, Surface, tau, V, type Point } from './surface'
 
-// Horizontal sections through the mental eminence, jaw, lips, nose, orbits and vault.
-// Height, half width, anterior and posterior Z, nasal projection and breadth.
 const sections = [
   [-116, 1, -68, -66],
   [-114, 18, -82, -50],
@@ -74,7 +72,6 @@ function face(out: Surface) {
     true,
   )
 
-  // Lip rolls under the moustache and a fine recessed mouth line.
   for (const side of [-1, 1]) {
     out.grid(
       24,
@@ -104,7 +101,7 @@ function features(out: Surface, s: number) {
     0.9,
     V(0, 1),
   )
-  // Tapered lids roll back into the orbit on both sides of the eye.
+
   const eye = (u: number, v: number): Point => {
     const x = 17 + 29 * u,
       w = Math.sin(Math.PI * u)
@@ -153,7 +150,6 @@ function features(out: Surface, s: number) {
     V(0, 0, 1),
   )
 
-  // Ear with a rolled helix, shadowed concha, inner cartilage and lobule.
   const rim = (a: number, r: number) => {
     const h = Math.cos(a)
     return V(
@@ -203,7 +199,6 @@ function features(out: Surface, s: number) {
 }
 
 function hair(out: Surface) {
-  // Fitted cap and broken, shingled locks. Root direction follows the occiput.
   const scalp = (a: number, v: number, lift = 0) => {
     const c = Math.cos(a)
     const border = -57 - 27 * c + 32 * bell((Math.abs(a) - 1.53) / 0.34)
@@ -217,7 +212,7 @@ function hair(out: Surface) {
   }
   const extent = 2.04
   out.grid(52, 12, (u, v) => out.point(scalp((u * 2 - 1) * extent, v), paint(0x241c19)), false)
-  // Keep the local random stream independent of the terrain generator.
+
   let seed = 294454
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (let i = 0; i < 230; i++) {

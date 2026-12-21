@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Chain, Pose } from './core/rig'
+import type { Chain, Pose } from '../../core/rig'
 import { Loft } from './wardrobe/loft'
 import { weave } from './wardrobe/weave'
 import { Shoes } from './wardrobe/shoes'
@@ -22,11 +22,7 @@ const seamX = new V(),
   seamY = new V(),
   cap = new V()
 
-/** The front and back are cut together; interpolate in the rig's two local frames
- * so neither the harness nor the collar swims when the thorax twists. */
 function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
-  // Carry the motion of the shoulder blades into the back panel, fading
-  // out at the spine and collar so raising one arm doesn't lift both sides.
   if (!seat)
     for (let i = 0; i < 2; i++) {
       target
@@ -64,7 +60,6 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
         z = cloth.sin[j]
       let r = cloth.drape[id]
       if (seat) {
-        // A slightly squared seat with paired gluteal lobes and a centre back seam.
         const glute = (1 - ramp(y, -0.048, 0.06)) * Math.max(0, -z)
         r += glute * (0.025 * Math.min(1, Math.abs(x) * 4.4) - 0.011)
         r *= ramp(y, -0.109, -0.09)
@@ -89,10 +84,6 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
   cloth.finish(p.pelvis)
 }
 
-/** Bend a single tube, preserving the length of the *outside* arc and trimming the
- * compressed side at the intersection of its two offset rays. The signed shift
- * r·down/(1 + up·down) also parallel-transports each radial vector through the
- * joint. No unstable cross-product axis or twist flip on a completely straight arm. */
 function limb(
   cloth: Loft,
   chain: Chain,
@@ -123,8 +114,6 @@ function limb(
     .applyQuaternion(frame)
   cross.crossVectors(up, axis)
   if (chest) {
-    // Transport the upper arm's cross section back to the armhole on the
-    // ribs. The sleeve head can now roll over the deltoid as the arm turns.
     frame.setFromUnitVectors(up, outward)
     seamX.copy(axis).applyQuaternion(frame)
     seamY.copy(cross).applyQuaternion(frame)
@@ -140,8 +129,6 @@ function limb(
   for (let i = 0; i < cloth.rows.length; i++) {
     const [v, width, depth] = cloth.rows[i]
     if (arm && v < 0.22) {
-      // A cubic from the yoke through the shoulder socket to the upper arm.
-      // Blend both the centreline and the fabric circles, not just the radius.
       const t = (v + 0.11) / 0.33,
         a = 1 - t
       const w0 = a * a * a,
@@ -212,7 +199,6 @@ function limb(
   }
 }
 
-// Lower shin, ankle bones and Achilles disappear inside the shoe opening.
 function ankle(skin: Loft, chain: Chain, side: number) {
   down.subVectors(chain.end, chain.bend).normalize()
   target.subVectors(chain.end, chain.tip)
@@ -301,8 +287,6 @@ export class Wardrobe {
     ],
   )
 
-  // A separate arm runs through the sleeve. Its distal end tapers *inside*
-  // the skinned forearm, 24 mm past the edge of the hand sculpt.
   private readonly arms = new Loft(
     this.group,
     'Arms',

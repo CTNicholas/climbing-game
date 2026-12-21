@@ -6,8 +6,6 @@ const graphite = 0x252529
 const apron = (a: number) =>
   5 + 2 * Math.cos(a * rad * 2) - 4 * bell((a - 65) / 21) - 30 / (1 + Math.exp((113 - a) / 5))
 
-// Unwrapped mould: azimuth from brow to nape and latitude above the hard hat's belt.
-// A slightly pinched crown, flared brow, eyebrow ridge and two pressed channels.
 function shell(a: number, lat: number, depth: number, side: number) {
   const s = Math.sin(a * rad),
     c = Math.cos(a * rad),
@@ -22,7 +20,6 @@ function shell(a: number, lat: number, depth: number, side: number) {
   return V(side * s * 104 * r, 22 + Math.sin(lat * rad) * (110 - depth), 4 - 126 * c * r)
 }
 
-// Four control points per aperture (in its own panel), in mould order.
 type Window = [number, number, number, number, number, number, number, number]
 const vents: Record<string, Window> = {
   '1:1': [0.13, 0.38, 0.82, 0.12, 0.95, 0.78, 0.44, 0.73],
@@ -43,7 +40,7 @@ function mould(out: Surface, liner: Surface, side: number) {
   const reverse = side < 0
   for (let col = 0; col < edges.length - 1; col++) {
     const angle = (u: number) => mix(edges[col], edges[col + 1], u)
-    // Rolled orange lip over the exposed foam bumper.
+
     const profile = [
       [1.2, 0],
       [0.4, 0.12],
@@ -101,8 +98,7 @@ function mould(out: Surface, liner: Surface, side: number) {
         out.grid(10, 6, skin, reverse)
         continue
       }
-      // Flow quads from the panel perimeter down the rolled inlet and into a
-      // black throat. The foam sits well behind the mouth, not on the paint.
+
       const border: [number, number][] = []
       for (let i = 0; i < 10; i++) border.push([i / 10, 0])
       for (let i = 0; i < 6; i++) border.push([1, i / 6])
@@ -148,7 +144,6 @@ function mould(out: Surface, liner: Surface, side: number) {
 }
 
 function fittings(web: Surface, parts: Surface, s: number) {
-  // Temple washer and helmet light keepers, with countersunk fasteners.
   for (const [a, t, size] of [
     [105, 6, 10],
     [151, -12, 5],

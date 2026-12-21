@@ -1,5 +1,5 @@
 import { MathUtils, Vector3, type Group } from 'three'
-import type { Chain } from '../core/rig'
+import type { Chain } from '../../../core/rig'
 import { Loft } from './loft'
 import { ribs, weave } from './weave'
 
@@ -8,8 +8,6 @@ const along = new Vector3(),
   bend = new Vector3()
 const { smoothstep } = MathUtils
 
-/** A single piece of ribbing runs out from under the gathered sleeve, over
- * the folded hem and back up inside it. The opening stays hollow. */
 export class Cuffs {
   readonly cloth: Loft
   constructor(parent: Group) {
@@ -19,7 +17,6 @@ export class Cuffs {
       weave('cuff'),
       ribs * 4,
       [
-        // Distance along the fabric from the fold, radii, contact shadow.
         [-0.07, 0.041, 0.039, 0.35],
         [-0.058, 0.042, 0.038, 0.46],
         [-0.053, 0.042, 0.037, 0.62],
@@ -69,8 +66,7 @@ export class Cuffs {
         const [v, w, h] = rows[k],
           index = i * size + k * stride + j
         const r = drape[index] + ridge * (1 - 0.74 * smoothstep(v, -0.004, 0.004))
-        // The angular order stays the same while the inner wall travels
-        // back toward the elbow. This also reverses its surface normals.
+
         const d = -exposed - Math.abs(v) + slant * smoothstep(v, -0.063, -0.005)
         const u = x * (w + r),
           a = z * (h + r)

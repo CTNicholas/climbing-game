@@ -1,8 +1,7 @@
 import * as T from 'three'
 
-// Station, transverse & sagittal radii and baked contact occlusion.
 export type Station = [number, number, number, number?]
-// Station, half-width, depth, azimuth, diagonal cut, angular spread.
+
 export type Dart = [number, number, number, number, number, number]
 const tau = Math.PI * 2
 const scratch = new T.Vector3(),
@@ -23,7 +22,6 @@ function subdivide(control: Station[], step: number) {
   return rows
 }
 
-/** Fixed topology, one draw for a matched pair. Duplicate the UV cut but not the lighting seam. */
 export class Loft {
   readonly points: T.BufferAttribute
   readonly rows: Station[]

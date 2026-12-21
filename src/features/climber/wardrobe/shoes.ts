@@ -1,8 +1,6 @@
 import * as T from 'three'
-import type { Chain } from '../core/rig'
+import type { Chain } from '../../../core/rig'
 
-// Asymmetric right last, in mm relative to the tip of the big toe.
-// Length, lateral offset, half-width, outsole, rand, vamp.
 const last = [
   [0, 0, 0, 0, 0, 0],
   [2, 1, 12, -8, 3, 11],
@@ -35,8 +33,6 @@ const thread = 0xa59878,
 const pi = Math.PI
 type Vertex = [number, number, number, number]
 
-/** u in [0,1] over the upper, [1,2] under the sole. Derive the instep straps,
- * reinforcement panels and sidewall from the same last so they sit on the shoe. */
 function sample(u: number, z: number, lift: number, color: number): Vertex {
   let k = 1
   while (k < last.length - 1 && last[k][0] < z) k++
@@ -59,7 +55,7 @@ function build() {
     colors: number[] = [],
     indices: number[] = []
   const dye = new T.Color()
-  // Bake every panel into the same indexed mesh. No separate draw per strap, stitch or pull tab.
+
   function panel(n: number, rows: number, place: (u: number, v: number) => Vertex) {
     const offset = positions.length / 3
     for (let j = 0; j <= rows; j++) {
@@ -81,7 +77,7 @@ function build() {
     const outsole = u > 1.22 && u < 1.78 && z > 82 && z < 150 ? 0x343438 : rubber
     return sample(u * 2, z, 0, u < 1 ? upper : outsole)
   })
-  // Black sticky toe patch curves down toward the ball, with scuffed edge.
+
   panel(24, 10, (u, v) => {
     const z = (49 + 27 * Math.abs(2 * u - 1) ** 2 + 7 * u) * v
     const edge = v > 0.98 ? 0x48494a : v > 0.88 ? 0x212225 : graphite
@@ -99,7 +95,7 @@ function build() {
       return sample(side(line), 70 + 134 * v, 1.26, u === 1 ? thread : 0x818076)
     })
   }
-  // Two broad hook-and-loop slings, folded binding, bar tacks and metal loops.
+
   for (const k of [0, 1]) {
     const strap = (u: number, v: number, lift: number, dye: number) => {
       const z = 69 + k * 34 + 24 * v + (k ? -1 : 1) * (u - 0.5) * 14
@@ -120,7 +116,7 @@ function build() {
       ),
     )
   }
-  // Padded opening with dark lining.
+
   panel(40, 6, (u, v) => {
     const c = Math.cos(2 * pi * u),
       s = Math.sin(2 * pi * u)

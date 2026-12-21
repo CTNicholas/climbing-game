@@ -4,7 +4,6 @@ const tau = Math.PI * 2
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const bell = (x: number) => 1 / (1 + x * x)
 
-// Jacquard chart. Each cell is one stitch, including the floats between repeats.
 const yarn = [0x335445, 0x233e39, 0xb9a482, 0xe1d4b5, 0xa35937, 0xc8844e, 0x677969]
 const chart = [
   '1111111111111111',
@@ -66,7 +65,6 @@ const dimensions = {
   leg: [512, 896],
 }
 
-/** Bake colour and matching micro-relief in garment coordinates, once. */
 export function weave(part: keyof typeof dimensions) {
   const [w, h] = dimensions[part]
   const wool = part === 'body' || part === 'sleeve' || part === 'cuff'
@@ -108,8 +106,6 @@ export function weave(part: keyof typeof dimensions) {
         gain = 1 + fuzz * 0.14 + cloud * 0.12,
         dust = fine * 15
       if (wool) {
-        // Heather follows the yarn; chalk collects on raised loops around
-        // the cuffs, forearms and the back of the waistband.
         const nap = mottling(u * 64, y / 11 + cloud)
         const wear =
           part === 'cuff'
@@ -122,8 +118,6 @@ export function weave(part: keyof typeof dimensions) {
         dust += 12 * fuzz + 7 * fine + wear * Math.max(0, 4 + 27 * nap + 26 * cloud + 13 * fine)
       }
       if (part === 'cuff') {
-        // Pairs of knit stitches separated by recessed purl channels. Their
-        // pitch matches the physical flutes around the rolled edge.
         const wale = u * ribs + 0.019 * Math.sin(9 * v + u * tau * 3) + 0.012 * fuzz
         const rib = Math.cos(wale * tau)
         const loop = Math.cos((v * 43 + 0.36 * Math.abs(((2 * wale + 1.5) % 1) - 0.5) + 0.037 * fuzz) * tau)
@@ -145,7 +139,6 @@ export function weave(part: keyof typeof dimensions) {
           gain += cable * 0.119 - 0.065
           relief += cable * 0.47
         } else if (body) {
-          // The yoke climbs up over the deltoids on the sides of the chest.
           const row = Math.floor(
             (course - 0.333 - 0.046 * lateral ** 2) * 316 + 0.39 * Math.abs(stitch - 0.5) + 0.36 * cloud,
           )
@@ -157,7 +150,6 @@ export function weave(part: keyof typeof dimensions) {
           }
         }
       } else {
-        // Diagonal twill. Reinforced knee panels, chalk and abrasion on high points.
         const twill = Math.sin((x + y * 1.33) * 1.57)
         relief += twill * 0.097
         gain += twill * 0.045
@@ -172,7 +164,7 @@ export function weave(part: keyof typeof dimensions) {
           gain += 0.14 * bell((v - 0.38) * 6)
         }
       }
-      // Depressed join between two slightly raised rows of topstitching.
+
       const centreSeam = part === 'seat'
       let seam = (Math.asin(centreSeam ? Math.abs(lateral) : edge) * w) / tau
       if ((part === 'sleeve' || part === 'cuff') && lateral > 0) seam = w
