@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Climb, step } from '../src/climb'
-import { Belay } from '../src/belay'
+import { Belay } from '../src/features/rope'
 import { Steering } from '../src/steering'
 import { rock, station } from './granite'
 

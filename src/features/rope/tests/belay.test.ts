@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Mesh, Vector3 } from 'three'
-import { Belay } from '../src/belay'
-import { Attachment, RADIUS, Strand } from '../src/belay/strand'
+import { Belay } from '../belay'
+import { Attachment, RADIUS, Strand } from '../belay/strand'
 
 const dt = 1 / 120
 const weight = 74 * 9.81
@@ -10,8 +10,6 @@ const flat = () => 0
 const master = new Vector3(0.6, 5.2, 0.24)
 const start = new Vector3(0, 0.9, 0.17)
 
-// Same contract as the player: one gravity impulse and one rope impulse,
-// followed by motion. The belay never gets to overwrite player coordinates.
 function advance(p: Vector3, v: Vector3, force: Vector3, mass = 74) {
   v.y -= 9.81 * dt
   v.addScaledVector(force, dt / mass)

@@ -1,5 +1,5 @@
 import { Group, Vector3 } from 'three'
-import type { RockHeight } from './core/rig'
+import type { RockHeight } from '../../core/rig'
 import { Attachment, Strand } from './belay/strand'
 import { RopeSkin } from './belay/rope'
 import { station } from './belay/station'
@@ -7,7 +7,6 @@ import { station } from './belay/station'
 const SLACK = 0.6
 const CLIMBER_MASS = 74
 
-/** Second on a single pitch. The master stays fixed while rope runs through it. */
 export class Belay {
   readonly group = new Group()
   tension = 0
@@ -37,15 +36,13 @@ export class Belay {
     this.climber.at(tie, velocity)
     if (takeIn && dt > 0) {
       const target = tie.distanceTo(this.brake.position) + SLACK
-      // Feed in both directions during controlled movement. A first tentative
-      // re-grip should not dump another armful of slack into a loaded system.
+
       const payout = this.tension > 150 ? 0.18 : 2
       this.brake.s += Math.max(-2 * dt, Math.min(payout * dt, target - this.brake.s))
     }
     this.strand.step(dt)
     this.tension = this.climber.force.length()
-    // The caller integrates gravity and this reaction, once each. Never return
-    // a mutable solver scratch vector or alter the caller's pose.
+
     return this.climber.force.clone()
   }
 

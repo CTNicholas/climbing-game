@@ -11,14 +11,13 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three'
-import type { RockHeight } from '../core/rig'
+import type { RockHeight } from '../../../core/rig'
 import { RADIUS, type Strand } from './strand'
 
 const RINGS = 168,
   SIDES = 10
 const TAU = Math.PI * 2
 
-/** Interlaced bias yarns with short bone and burnt-umber tracer picks. */
 function sheath() {
   const w = 96,
     h = 256,
@@ -65,7 +64,6 @@ function attribute(components: number) {
   )
 }
 
-/** A single reusable swept tube. UVs follow material, not distance in the shot. */
 export class RopeSkin extends Mesh<BufferGeometry, MeshStandardMaterial> {
   private readonly centers = Array.from({ length: RINGS + 1 }, () => new Vector3())
   private readonly vertices = attribute(3)
@@ -113,14 +111,12 @@ export class RopeSkin extends Mesh<BufferGeometry, MeshStandardMaterial> {
         .addScaledVector(b.position, 0.5 * r + 2 * r2 - 1.5 * r3)
         .addScaledVector(p[Math.max(0, j - 1)].position, -0.5 * r + r2 - 0.5 * r3)
         .addScaledVector(p[Math.min(last, j + 2)].position, 0.5 * (r3 - r2))
-      // A spline between clear beads can otherwise cut through a thin lip.
+
       if (i > 0 && i < RINGS) c.z = Math.max(c.z, this.height(c.x, c.y) + RADIUS)
       const s = a.s + (b.s - a.s) * r
       for (let k = 0; k <= SIDES; k++) this.uvs.setXY(i * (SIDES + 1) + k, k / SIDES, s / 0.084)
     }
 
-    // Transport an orthogonal frame along the strand without a Frenet flip
-    // where a bight straightens. Ring seams repeat the same vertex normal.
     const { tangent, u, v, radial } = this
     u.set(0, 0, 1)
     for (let i = 0; i <= RINGS; i++) {

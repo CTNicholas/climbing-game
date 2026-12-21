@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { Belay } from '../src/belay'
+import { Belay } from '../src/features/rope'
 import { CameraRig } from '../src/camera'
 import { Climb, step } from '../src/climb'
 import { rock, station } from './granite'

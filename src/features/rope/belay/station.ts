@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { RockHeight } from '../core/rig'
+import type { RockHeight } from '../../../core/rig'
 
 const silver = 0xcbd0cd,
   bright = 0xe4e3db,
@@ -10,7 +10,6 @@ const tape = 0xd79a39,
   selvedge = 0xf2cc84
 const up = new T.Vector3(0, 1, 0)
 
-/** Fixed station, built in world space and batched into metal and webbing. */
 export function station(height: RockHeight, master: T.Vector3) {
   const hardware: T.BufferGeometry[] = [],
     textile: T.BufferGeometry[] = []
@@ -33,8 +32,6 @@ export function station(height: RockHeight, master: T.Vector3) {
     part(g.translate(mid.x, mid.y, mid.z), tint)
   }
 
-  // The wide basket passes through the upper eye. Leave a real gap in the
-  // forged spine for the gate, locking sleeve and witness band.
   function locker(a: T.Vector3, b: T.Vector3, across: T.Vector3) {
     const along = b.clone().sub(a)
     const side = across.clone().projectOnPlane(along).normalize()
@@ -59,8 +56,6 @@ export function station(height: RockHeight, master: T.Vector3) {
     pin(gate(0.61), gate(0.645), 0.0053, gunmetal)
   }
 
-  // One folded run of flat sewn webbing. Front and back plies pass around
-  // the two loaded rails, rather than terminating above the carabiners.
   function sling(a: T.Vector3, b: T.Vector3) {
     const y = b.clone().sub(a).normalize(),
       length = a.distanceTo(b)
@@ -127,7 +122,7 @@ export function station(height: RockHeight, master: T.Vector3) {
     const clip = local(0, -0.026, 0.026)
     const lower = basket.clone().add(new T.Vector3(sign * 0.008, 0.002, sign * 0.003))
     const rail = clip.clone().addScaledVector(lower.clone().sub(clip).normalize(), 0.095)
-    // Oppose the gates so both baskets remain legible from below.
+
     locker(
       clip,
       rail,
@@ -139,7 +134,6 @@ export function station(height: RockHeight, master: T.Vector3) {
     sling(rail, lower)
   }
 
-  // Fixed belay at the V's master point, with a captive axle and rope slot.
   const at = (x: number, y: number, z: number) => master.clone().add(new T.Vector3(x, y, z))
   locker(basket, at(0, 0.022, 0), new T.Vector3(1, 0, -0.25))
   pin(at(0, 0.007, -0.012), at(0, 0.007, 0.012), 0.02, gunmetal, 18)

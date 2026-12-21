@@ -1,7 +1,6 @@
 import { Matrix3, Vector3 } from 'three'
-import type { RockHeight } from '../core/rig'
+import type { RockHeight } from '../../../core/rig'
 
-// SI units. Material coordinates run from the first knot towards the brake.
 export const RADIUS = 0.0055
 const SPACING = 0.105
 const LINE_DENSITY = 0.055
@@ -9,7 +8,6 @@ const GRAVITY = 9.81
 const CONTACT_STIFFNESS = 240_000
 const ROCK_FRICTION = 0.44
 
-/** A material knot. A fixed point has infinite mass; only the last point feeds. */
 export class Attachment {
   readonly position = new Vector3()
   readonly velocity = new Vector3()
@@ -39,7 +37,6 @@ class Bead {
   friction = 0
   mass = 0
 
-  // The outgoing edge stores the slowly recovering part of nylon strain.
   memory = 0
   elasticLength = 0
   relaxed = 0
@@ -60,7 +57,6 @@ function add(a: Matrix3, b: Matrix3, scale = 1) {
   for (let i = 0; i < 9; i++) a.elements[i] += scale * b.elements[i]
 }
 
-// Matrix with one stiffness along n and another in the transverse plane.
 function axial(out: Matrix3, n: Vector3, along: number, across: number) {
   const { x, y, z } = n,
     k = along - across
@@ -77,7 +73,6 @@ function axial(out: Matrix3, n: Vector3, along: number, across: number) {
   )
 }
 
-/** Catenary sampled by arc length, used only to start without a coiled-up transient. */
 function seed(a: Attachment, b: Attachment, s: number) {
   const length = b.s - a.s,
     t = (s - a.s) / length
@@ -104,11 +99,6 @@ function seed(a: Attachment, b: Attachment, s: number) {
   return p
 }
 
-/**
- * One continuous massive strand. All knots and free beads participate in the
- * same implicit solve. External bodies receive reactions, not position edits.
- * This avoids a second, invisible "catch spring" fighting the drawn rope.
- */
 export class Strand {
   readonly points: Bead[] = []
   private readonly v = new Vector3()
@@ -141,8 +131,6 @@ export class Strand {
     }
   }
 
-  // Exchange material only at the brake. Other knots, sheath markings and
-  // internal strain stay on their original material coordinates.
   private feed() {
     const p = this.points
     const end = p[p.length - 1]
@@ -174,7 +162,7 @@ export class Strand {
     const surface = this.height(x, y)
     b.plane = -Infinity
     if (surface + 0.025 < z || !Number.isFinite(surface)) return
-    // A local supporting plane lets load travel *around* a flake, not through it.
+
     const h = 0.009
     const dx = this.height(x + h, y) - surface
     const dy = this.height(x, y + h) - surface
@@ -187,8 +175,7 @@ export class Strand {
     this.feed()
     const p = this.points,
       h2 = dt * dt
-    // Standard linear solid: EA at rest ~10.5 kN; stiffens on rapid loading.
-    // The device adds compliance, not visible slack, especially at the finish.
+
     const decay = 0.2 / (0.2 + dt)
     const fast = 23_000 * decay,
       ea = 10_464 + fast
@@ -220,7 +207,7 @@ export class Strand {
     for (let iteration = 0; iteration < 10; iteration++) {
       const error = this.solve(wall)
       if (error < 1e-12) break
-      // Backtrack if a slack link goes taut or a new contact activates.
+
       let scale = 1
       const initial = this.energy(0, wall)
       while (scale >= 1 / 128 && this.energy(scale, wall) > initial) scale *= 0.5
@@ -233,7 +220,7 @@ export class Strand {
         b.knot.force.setScalar(0)
       } else {
         b.velocity.subVectors(b.x, b.position).multiplyScalar(1 / dt)
-        // Do not turn depenetration at a discontinuous flake edge into a kick.
+
         const z = b.x.z
         this.clearRock(b.x)
         if (b.x.z > z) b.velocity.z = Math.max(0, b.velocity.z)
@@ -254,9 +241,6 @@ export class Strand {
     }
   }
 
-  // Damped Newton solve for the backward-Euler positions. A chain gives a
-  // block-tridiagonal Hessian, so tension can propagate end-to-end in O(n)
-  // despite the ~13,000:1 climber/bead mass ratio. No dense matrix needed.
   private solve(wall: number) {
     const p = this.points,
       v = this.v,
@@ -270,7 +254,7 @@ export class Strand {
       if (depth <= 0) continue
       v.subVectors(b.x, b.position)
       v.addScaledVector(b.normal, -v.dot(b.normal))
-      // Regularized Coulomb slip: oppose the tangential step up to mu*N.
+
       b.friction = (ROCK_FRICTION * wall * depth) / Math.max(0.00025, v.length())
       b.rhs.addScaledVector(b.normal, wall * depth).addScaledVector(v, -b.friction)
       add(b.diagonal, axial(m, b.normal, wall, b.friction))

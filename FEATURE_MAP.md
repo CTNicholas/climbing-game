@@ -4,10 +4,11 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Features
 
-| Feature                                    | What a user can do                                                              | Also called                |
-| ------------------------------------------ | ------------------------------------------------------------------------------- | -------------------------- |
-| [rock](src/features/rock/FEATURE.md)       | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams          |
-| [scenery](src/features/scenery/FEATURE.md) | See the valley below and the effects of wind, sunlight and shadow on the pitch. | forest, lighting, exposure |
+| Feature                                    | What a user can do                                                              | Also called                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------- |
+| [rock](src/features/rock/FEATURE.md)       | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams             |
+| [rope](src/features/rope/FEATURE.md)       | Climb on slack and feel the rope progressively catch a fall.                    | belay, brake, tension, anchor |
+| [scenery](src/features/scenery/FEATURE.md) | See the valley below and the effects of wind, sunlight and shadow on the pitch. | forest, lighting, exposure    |
 
 ## Composition
 
@@ -31,10 +32,6 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | `src/alpinist/helmet.ts`  | `src/features/climber`    |
 | `src/alpinist/surface.ts` | `src/features/climber`    |
 | `src/anatomy.ts`          | `src/features/climbing`   |
-| `src/belay.ts`            | `src/features/rope`       |
-| `src/belay/rope.ts`       | `src/features/rope`       |
-| `src/belay/station.ts`    | `src/features/rope`       |
-| `src/belay/strand.ts`     | `src/features/rope`       |
 | `src/camera.ts`           | `src/features/camera`     |
 | `src/climb.ts`            | `src/features/climbing`   |
 | `src/foley.ts`            | `src/features/sound`      |
