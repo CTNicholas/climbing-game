@@ -18,8 +18,9 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Composition
 
-| Composition | Purpose |
-| ----------- | ------- |
+| Composition                   | Purpose                                                   |
+| ----------------------------- | --------------------------------------------------------- |
+| [pitch](src/pitch/FEATURE.md) | Launch the route, wire the simulation and present frames. |
 
 ## Shared code
 
@@ -27,12 +28,6 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | ------------------------ | ------------------------------------------------------------------- |
 | [math](src/core/math.ts) | Clamp, interpolate and smoothly ramp quantities across simulations. |
 | [rig](src/core/rig.ts)   | Exchange poses, limb order, grip and sound cues in world units.     |
-
-## Not yet migrated
-
-| Legacy path   | Moving to   |
-| ------------- | ----------- |
-| `src/main.ts` | `src/pitch` |
 
 ## Across features
 
