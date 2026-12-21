@@ -6,7 +6,7 @@ import { mock } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import * as THREE from 'three'
-import { Valley } from '../../src/valley.ts'
+import { Valley } from '../../src/features/scenery/index.ts'
 
 const assets = fileURLToPath(new URL('../../public/valley/', import.meta.url))
 const data = await readFile(assets + 'sierra.bin')

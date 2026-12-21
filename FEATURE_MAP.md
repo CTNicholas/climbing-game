@@ -4,9 +4,10 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Features
 
-| Feature                              | What a user can do                                                    | Also called       |
-| ------------------------------------ | --------------------------------------------------------------------- | ----------------- |
-| [rock](src/features/rock/FEATURE.md) | Read holds on a continuous granite face and leave chalk as you climb. | stone, slab, jams |
+| Feature                                    | What a user can do                                                              | Also called                |
+| ------------------------------------------ | ------------------------------------------------------------------------------- | -------------------------- |
+| [rock](src/features/rock/FEATURE.md)       | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams          |
+| [scenery](src/features/scenery/FEATURE.md) | See the valley below and the effects of wind, sunlight and shadow on the pitch. | forest, lighting, exposure |
 
 ## Composition
 
@@ -39,13 +40,11 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | `src/foley.ts`            | `src/features/sound`      |
 | `src/gamepad.ts`          | `src/features/controls`   |
 | `src/input.ts`            | `src/features/controls`   |
-| `src/light.ts`            | `src/features/scenery`    |
 | `src/main.ts`             | `src/pitch`               |
 | `src/rack.ts`             | `src/features/protection` |
 | `src/steering.ts`         | `src/features/climbing`   |
 | `src/style.css`           | `src/features/controls`   |
 | `src/support.ts`          | `src/features/climbing`   |
-| `src/valley.ts`           | `src/features/scenery`    |
 | `src/wardrobe.ts`         | `src/features/climber`    |
 | `src/wardrobe/cuffs.ts`   | `src/features/climber`    |
 | `src/wardrobe/loft.ts`    | `src/features/climber`    |

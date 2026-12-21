@@ -20,10 +20,8 @@ import {
   type PerspectiveCamera,
 } from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
-import { clamp, ramp } from './core/math'
+import { clamp, ramp } from '../../core/math'
 
-// A small-radius obscurance pass for contact under the fingers, gear and cloth.
-// Samples use view-space metres so the effect doesn't swell as the lens zooms.
 const finish = /* glsl */ `
   uniform sampler2D picture, depths;
   uniform vec2 size, proj, range;
@@ -132,8 +130,7 @@ export class Daylight {
     u.cloudSpeed.value = 0.000003
     u.cloudDensity.value = 0.36
     u.sunSize.value = 0.59
-    // Don't bounce an equally bright second sky up out of the valley. The
-    // lower hemisphere seen by the climber is rock, talus and dark forest.
+
     sky.material.fragmentShader = sky.material.fragmentShader.replace(
       'gl_FragColor = vec4( texColor, 1.0 );',
       `
@@ -144,14 +141,13 @@ export class Daylight {
     u.showSunDisc.value = 0
     this.update(0, new Vector3(0, 0.8, 0))
 
-    // Filter the actual dome for indirect illumination and metal reflections.
     const radiance = new Scene(),
       capture = new PMREMGenerator(gl)
     radiance.add(sky)
     scene.environment = capture.fromScene(radiance, 0.035, 0.1, 20000).texture
     capture.dispose()
     u.showSunDisc.value = 1
-    // Diffuse return from the pale wall onto the otherwise backlit climber.
+
     const bounce = new DirectionalLight(0xffe1c8, 0.53)
     bounce.position.set(0.72, -0.12, -0.62)
     scene.add(sky, sun, sun.target, this.air, bounce)
@@ -171,9 +167,7 @@ export class Daylight {
     const w = window.innerWidth,
       h = window.innerHeight
     const ratio = Math.min(devicePixelRatio, 1.75, Math.sqrt(2680000 / (w * h))) * this.scale
-    // Three floors the drawing buffer but rounds the viewport. A one-pixel
-    // difference duplicates the centre depth sample and breaks the AO normal
-    // down a whole column. Size both passes with the same integer pixels.
+
     this.size.set(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)))
     this.renderer.setDrawingBufferSize(this.size.x, this.size.y, 1)
     this.target.setSize(this.size.x, this.size.y)
@@ -191,8 +185,7 @@ export class Daylight {
     )
     const bank = ramp(0.22, 0.96, 0.67 * Math.sin(t * 0.031 - 0.4) + 0.4 * Math.sin(t * 0.096 + 0.16))
     const hour = 0.21 * Math.sin(0.007 * t)
-    // Light across the face so flakes, fingers and folds cast readable
-    // shadows. A cloud softens that contrast by trading sun for skylight.
+
     direction.set(-0.69 + hour, 0.63 - 0.33 * hour, 0.49 + 0.63 * hour).normalize()
     const u = sky.material.uniforms
     u.time.value = t
@@ -203,7 +196,7 @@ export class Daylight {
     air.intensity = 0.78 + 0.53 * bank
     this.scene.environmentIntensity = 0.067 + 0.031 * bank
     this.haze.density = 0.000219 + 0.000097 * bank
-    // Snap the local shadow volume to texels, avoiding swimming at rest.
+
     sun.target.position.set(
       Math.round(at.x * 330) / 330,
       Math.round(at.y * 330) / 330,

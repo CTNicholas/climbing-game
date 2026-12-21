@@ -1,7 +1,5 @@
 import * as THREE from 'three'
 
-// Both passes use the host renderer's depth mode, exposure and atmospheric fog.
-// Direct light, ambient occlusion and cast shadows are already in the bake.
 const vertexHeader = /* glsl */ `
   #include <common>
   #include <fog_pars_vertex>
@@ -58,7 +56,7 @@ function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
       varying vec3 vRock;
       void main() {
         vec3 rgb = texture2D(terrain, vUv).rgb;
-        // Project extra mineral detail vertically, across steep DEM faces.
+
         vec3 n = normalize(cross(dFdx(vRock), dFdy(vRock)));
         float cliff = 1.0 - smoothstep(0.58, 0.92, abs(n.y));
         vec2 a = vec2(vRock.x - 0.49 * vRock.z, vRock.y + 0.12 * vRock.x);
@@ -118,8 +116,6 @@ function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2) {
   })
 }
 
-// Shared boundary samples, independent frustum culling. The bit mask omits
-// terrain hidden by intervening ridges from every viewpoint on the pitch.
 function addLand(
   group: THREE.Group,
   material: THREE.Material,
@@ -207,7 +203,7 @@ export class Valley {
 
   constructor() {
     this.group.name = 'Merced Valley'
-    this.group.renderOrder = 1 // let the foreground wall reject covered fragments first
+    this.group.renderOrder = 1
     const base = `${import.meta.env?.BASE_URL ?? '/'}valley/`
     const texture = new THREE.TextureLoader().setPath(base)
     const file = new THREE.FileLoader().setPath(base).setResponseType('arraybuffer')
