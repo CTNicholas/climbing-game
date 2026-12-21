@@ -6,6 +6,7 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 | Feature                                          | What a user can do                                                              | Also called                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------- |
+| [camera](src/features/camera/FEATURE.md)         | Frame a reach, see through the climber’s eyes or survey the route.              | lens, view, projection        |
 | [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock. | hands, sleeves, shoes, helmet |
 | [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.          | IK, fatigue, high step, dyno  |
 | [protection](src/features/protection/FEATURE.md) | Carry a rack and chalk bag that follow the harness on each move.                | draws, harness, knot          |
@@ -30,7 +31,6 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 | Legacy path      | Moving to               |
 | ---------------- | ----------------------- |
-| `src/camera.ts`  | `src/features/camera`   |
 | `src/gamepad.ts` | `src/features/controls` |
 | `src/input.ts`   | `src/features/controls` |
 | `src/main.ts`    | `src/pitch`             |

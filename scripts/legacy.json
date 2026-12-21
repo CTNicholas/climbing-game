@@ -1,5 +1,4 @@
 {
-  "src/camera.ts": "src/features/camera",
   "src/gamepad.ts": "src/features/controls",
   "src/input.ts": "src/features/controls",
   "src/main.ts": "src/pitch",

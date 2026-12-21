@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { Belay } from '../src/features/rope'
-import { CameraRig } from '../src/camera'
-import { Climb, step } from '../src/features/climbing'
-import { rock, station } from './granite'
+import { Belay } from '../../rope'
+import { CameraRig } from '../camera'
+import { Climb, step } from '../../climbing'
+import { rock, station } from '../../../../tests/granite'
 
 function setViewport(width: number, height: number) {
   Object.defineProperty(globalThis, 'innerWidth', { value: width, configurable: true, writable: true })

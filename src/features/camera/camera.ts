@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Ray, Raycaster, Vector2, Vector3 } from 'three'
-import { clamp, ramp } from './core/math'
-import { type Granite } from './features/rock'
-import type { Pose } from './core/rig'
+import { clamp, ramp } from '../../core/math'
+import { type Granite } from '../rock'
+import type { Pose } from '../../core/rig'
 
 const offset = new Vector3(),
   at = new Vector3(),
@@ -65,8 +65,7 @@ export class CameraRig {
   }
   pov(p: Pose) {
     this.eye = !this.eye
-    // Frame the hands once on entry. Leave the view under the player's
-    // control as soon as they start moving or looking around.
+
     const [left, right] = p.limbs
     at.lerpVectors(left.tip, right.tip, 0.5).sub(p.head)
     const depth = max(0.14, -at.z)
@@ -89,9 +88,7 @@ export class CameraRig {
     if (this.firstPerson) this.lens = clamp(this.lens * exp(scroll * 0.00071), 40, 103)
     else this.radius = clamp(this.radius * exp(scroll * 0.00089), 0.83, 8.5)
   }
-  // A shoe can be well below the eye camera. Look towards an off-screen
-  // limb as it is steered, with a dead band so small reaches don't shake
-  // the view. Mouse aiming and manual camera turns never call this.
+
   follow(point: Vector3, dt: number) {
     if (!this.firstPerson) return
     at.subVectors(point, this.camera.position)
@@ -117,12 +114,8 @@ export class CameraRig {
       camera.updateProjectionMatrix()
     }
     if (this.firstPerson) {
-      // The head is hidden for this lens, the rest of the body is unchanged.
-      // Turning to inspect the drop also moves the eye around the neck;
-      // looking over a shoulder shouldn't aim back down through the collar.
       const turn = clamp(-cos(this.azimuth))
-      // Tuck the chin between the arms when looking down at a shoe. Simply
-      // yawing from a fixed eye puts the near shoulder across the sightline.
+
       const dip = ramp(-0.24, -0.78, this.elevation) * (1 - turn)
       offset.set(
         -sin(this.azimuth) * (0.091 + 0.074 * turn) * (1 - dip),
@@ -146,7 +139,7 @@ export class CameraRig {
       offset.set(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
       let radius =
         (this.radius + max(0, 7.6 - this.radius) * this.wide) * (1 + 0.48 * narrow) * (p.falling ? 1.12 : 1)
-      // Orbit as close to the wall as possible without ever crossing a flake.
+
       for (let i = 0; i < 8; i++) {
         sight.set(look, offset)
         const hit = this.wall.ray(sight, radius + 0.1)

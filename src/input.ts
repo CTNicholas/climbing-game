@@ -5,7 +5,7 @@ import { limbs, type Limb } from './core/rig'
 import { ClimbingPad } from './gamepad'
 import { Steering } from './features/climbing'
 import type { Climb } from './features/climbing'
-import type { CameraRig } from './camera'
+import type { CameraRig } from './features/camera'
 import type { Foley } from './features/sound'
 
 const bindings = ['KeyW', 'KeyD', 'KeyA', 'KeyS']
