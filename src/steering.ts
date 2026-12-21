@@ -1,7 +1,7 @@
 import { Vector2 } from 'three'
 import type { Climb } from './climb'
 import { clamp, ramp } from './core/math'
-import { type Contact } from './geology'
+import { type Contact } from './features/rock'
 import { limbs, side, type Limb } from './core/rig'
 
 // A trailing foot, a low or crossed hand, and a lightly loaded support are

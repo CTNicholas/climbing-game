@@ -16,9 +16,9 @@ import {
   Vector3,
   Vector4,
 } from 'three'
-import { clamp } from './core/math'
+import { clamp } from '../../core/math'
 import { Granite, shearUV } from './geology'
-import type { Pose } from './core/rig'
+import type { Pose } from '../../core/rig'
 
 const surfaceVertex = /* glsl */ `
   attribute vec3 stone;
@@ -31,7 +31,6 @@ const surfaceFragment = /* glsl */ `
   uniform vec4 contactAO[7];
   uniform vec3 fingerPads[10];
 
-  // Keep the scale of inclusions on a cut edge as well as on the face.
   vec3 slab(sampler2D tex, vec3 p, vec3 w) {
     return texture2D(tex,p.xy,-.36).rgb*w.z + texture2D(tex,p.zy,-.36).rgb*w.x
          + texture2D(tex,p.xz,-.36).rgb*w.y;
@@ -39,8 +38,7 @@ const surfaceFragment = /* glsl */ `
 `
 
 const rockColour = /* glsl */ `
-  // A vertex normal averaged across a lip would make a vertical cut look
-  // round. Recover its actual plane where the incident faces diverge.
+
   vec3 average = normalize(vFace);
   vec3 facet = normalize(cross(dFdx(vPoint),dFdy(vPoint)))*(gl_FrontFacing ? 1. : -1.);
   float corner = 1.-smoothstep(.65,.988,dot(average,facet));
@@ -57,8 +55,6 @@ const rockColour = /* glsl */ `
   vec3 cracks = slab(veins,v,weights);
   vec3 feldspar = slab(quartz,vPoint*.443+vec3(.41,.28,.06),weights);
 
-  // Dark seams cut through both the pale intrusions and the older patina.
-  // Use the contrast of each band, rather than averaging the photographs.
   float dark = smoothstep(.49,.82,vGeology.y+(.30-feldspar.g)*.85);
   float rust = smoothstep(.42,1.1,vGeology.z+1.35*(feldspar.r-feldspar.b));
   vec3 rock = bed * clamp(.74+.79*feldspar,.63,1.45);
@@ -76,8 +72,6 @@ const rockColour = /* glsl */ `
     vec3 d=(vPoint-contactAO[i].xyz)*contactAO[i].w;
     occlusion*=1.-.42*max(0.,1.-dot(d,d));
     if(i<2 && dot(d,d)<3.6) {
-      // Local occlusion at the actual flesh, including a thumb below the
-      // ledge. An unweighted finger above a groove casts no dark decal.
       for(int j=0;j<5;j++){
         vec3 delta=vPoint-fingerPads[i*5+j];
         occlusion*=.42+.58*smoothstep(.000018,.00061,dot(delta,delta));
@@ -87,8 +81,7 @@ const rockColour = /* glsl */ `
   diffuseColor.rgb *= rock*clamp(occlusion,.048,1.18);
 `
 const rockNormal = /* glsl */ `
-  // Tangent slopes from the displacement source, rotated back into the same
-  // metre frame. Reproject on the steep underside instead of stretching XY.
+
   vec3 top=texture2D(shearN,s.xy,-.3).rgb;
   vec2 left=texture2D(shearN,s.zy,-.3).rg*2.-1.;
   vec2 under=texture2D(shearN,s.xz,-.3).rg*2.-1.;
@@ -98,7 +91,7 @@ const rockNormal = /* glsl */ `
   n = .58*n + vec3(hairline*.48 + (fleck.rg-.502)*1.14,0.)*weights.z;
   n -= stoneNormal*dot(n,stoneNormal);
   normal = normalize(mat3(viewMatrix)*(stoneNormal+n*mix(1.,.5,broad)))*faceDirection;
-  // Small exposed crystals catch the sun. Oxide and chalk stay matte.
+
   float crystal=smoothstep(.52,.78,fleck.b)*smoothstep(.18,.56,feldspar.g);
   roughnessFactor = clamp(.215+.76*top.b-.21*crystal+.045*rust+chalk*.15,.34,1.);
 `
@@ -164,8 +157,7 @@ export class Stone {
             '#include <lights_fragment_end>',
             `
           #include <lights_fragment_end>
-          // Indirect return from adjacent sunlit granite, especially on the
-          // small facets which turn away from the sun. Deep cuts stay dark.
+
           reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.165,.153,.145)*occlusion;
         `,
           )
@@ -216,7 +208,7 @@ export class Stone {
   deposit(at: Vector3) {
     const x = ((at.x + 2) * N) / 4,
       y = ((at.y + 2.25) * N) / 4
-    // Deposit separated pads and a few rubbed-down streaks; not a hold marker.
+
     for (let k = 0; k < 4; k++) {
       const dx = x + (k - 1.5) * 5,
         dy = y + this.random() * 5

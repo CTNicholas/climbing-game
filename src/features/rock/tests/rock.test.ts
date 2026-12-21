@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Ray, Vector3 } from 'three'
-import { rock } from './granite'
+import { rock } from '../../../../tests/granite'
 
 type Sample = { x: number; y: number; purchase: number; grip: string; point: Vector3 }
 

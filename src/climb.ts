@@ -1,7 +1,7 @@
 import { Vector2, Vector3 } from 'three'
 import { Anatomy, footDrop, reach } from './anatomy'
 import { clamp, mix, ramp } from './core/math'
-import { Granite, type Contact } from './geology'
+import { Granite, type Contact } from './features/rock'
 import { limbs, side, type Limb, type SoundCue } from './core/rig'
 import { Balance } from './support'
 

@@ -1,16 +1,15 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import type { Grip } from './core/rig'
+import type { Grip } from '../../core/rig'
 
 const { abs, min, max, floor, exp } = Math
-import { clamp, mix, ramp } from './core/math'
+import { clamp, mix, ramp } from '../../core/math'
 function hash(x: number, y: number) {
   let k = Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801)
   k = Math.imul(k ^ (k >>> 15), 2246822507)
   return ((k ^ (k >>> 13)) >>> 0) / 2147483648 - 1
 }
 
-// Non-periodic, even at the scale of the whole wall. All coordinates in metres.
 function noise(x: number, y: number) {
   const ix = floor(x),
     iy = floor(y)
@@ -21,18 +20,15 @@ function noise(x: number, y: number) {
   return mix(mix(hash(ix, iy), hash(ix + 1, iy), a), mix(hash(ix, iy + 1), hash(ix + 1, iy + 1), a), b)
 }
 
-// A brittle fracture changes direction at a joint, not in a sinusoid.
 function kink(t: number, seed: number) {
   const i = floor(t)
   return mix(hash(i, seed), hash(i + 1, seed), t - i)
 }
-// A broken edge and the long, sloping plane running back into the slab.
+
 function plate(d: number, bevel: number, run: number) {
   return clamp(0.5 + d / bevel) * clamp(1 - d / run)
 }
 
-// The same metre-to-texture transform drives the displacement samples and
-// the tangent frame in Stone. The bytes are centred on 128, not absolute Z.
 export const shearUV = [0.199, 0.096, 0.186, 0.507] as const
 const size = 384
 function displacement(tile: Uint8Array, x: number, y: number) {
@@ -49,8 +45,6 @@ function displacement(tile: Uint8Array, x: number, y: number) {
   return (value - 128) * 0.00031
 }
 
-// Map of connected breaks: X and Y through their centres, dip, half-length,
-// vertical step, depth of the fracture. These sculpt stone, not a list of holds.
 const faults = [
   [-0.38, -0.04, 0.14, 1.35, 0.075, 0.027],
   [0.66, 0.28, -0.25, 1.0, 0.054, 0.017],
@@ -69,8 +63,6 @@ const faults = [
   [0.75, 5.8, -0.12, 2.15, 0.04, 0.014],
 ]
 
-// The two main joints follow the strike of the slab. One curves back and
-// pinches out against the other above the headwall.
 function split(y: number) {
   return -0.44 + 0.153 * y + 0.065 * noise(y * 1.26, 8.2) + 0.022 * kink(y * 3.6, -2)
 }
@@ -83,7 +75,7 @@ function fork(y: number) {
 function relief(x: number, y: number, tile: Uint8Array) {
   const away = max(abs(x) - 1.3, abs(y - 2) - 3, 0)
   const crest = max(0, -x - 2.32 + 0.16 * noise(y * 0.76, 4))
-  // Receding prow, long dihedrals, a steep headwall then talus.
+
   const rib = x - y * 0.041
   let z =
     -crest * (0.105 + 0.57 * ramp(4.5, 24, crest)) -
@@ -95,7 +87,7 @@ function relief(x: number, y: number, tile: Uint8Array) {
   z += ramp(1, 12, away) * (0.72 * noise(rib * 0.56, y * 0.115) - 0.49 * abs(noise(0.94 * rib, 0.25 * y)))
   z += ramp(3, 90, away) * (11 * noise(rib * 0.062, y * 0.012) + 5 * noise(rib * 0.12, 0.038 * y))
   z += ramp(55, 280, away) * (16 * noise(rib * 0.014, y * 0.008) + 5 * noise(rib * 0.21, y * 0.045))
-  // Fins and dihedrals receding from the western silhouette.
+
   const tilt = clamp(y - 1, -3, 5)
   const buttress = x - 0.35 * tilt - 0.07 * kink(y * 0.77, 43) - 0.022 * kink(y * 3.2, 27)
   if (x < -1.25) {
@@ -111,7 +103,6 @@ function relief(x: number, y: number, tile: Uint8Array) {
   }
   if (away > 5) return z
 
-  // Quiet planes with an intermediate scale of distinct, angular chips.
   const u = x - 0.195 * y,
     v = y + 0.19 * x
   z +=
@@ -127,8 +118,7 @@ function relief(x: number, y: number, tile: Uint8Array) {
   const b = x - fork(y) + rough - 0.008 * kink(9 * y, 0)
   const aperture = 0.021 + 0.011 * kink(y * 2.35, -31)
   const pinch = 0.016 + 0.009 * kink(y * 1.75, 23)
-  // One side of each crack has sheared past the other. The lips and the
-  // steep faces inside the openings are all climbable triangles.
+
   const fissure =
     -0.101 * clamp(0.5 + (aperture - abs(a)) / 0.019) +
     0.073 * plate(-a - 0.006, 0.024, 0.58) +
@@ -152,7 +142,6 @@ function relief(x: number, y: number, tile: Uint8Array) {
       0.064 * plate(u + 1.36 + rough, 0.023, 0.62)) *
     ramp(4, 0.7, away)
 
-  // Short cross-joints pinch out and occasionally step across a splitter.
   for (let k = 0; k < faults.length; k++) {
     const f = faults[k],
       dx = x - f[0]
@@ -252,8 +241,6 @@ function graniteSheet(tile: Uint8Array) {
     }
   }
 
-  // Local horizon occlusion, evaluated once in world space. Use the chord
-  // between unequal grid intervals so planar slopes don't darken.
   for (let j = 1; j < H - 1; j++)
     for (let i = 1; i < W - 1; i++) {
       const n = (j * W + i) * 3
@@ -271,8 +258,6 @@ function graniteSheet(tile: Uint8Array) {
   return surfaceGrid(W, H, p, geo)
 }
 
-// Double-backed flake. The curve returns *behind* the free edge and re-enters
-// the parent slab. A camera underneath can see into the gap.
 function exfoliation(base: (x: number, y: number) => number, tile: Uint8Array) {
   const width = 58,
     height = 214,
@@ -313,7 +298,6 @@ export type Contact = {
   friction: number
 }
 
-/** The triangles used for drawing, picking, grip assessment and collision. */
 export class Granite {
   readonly slab: BufferGeometry
   readonly flake: BufferGeometry
@@ -354,8 +338,6 @@ export class Granite {
     return this.peel.raycastFirst(ray, DoubleSide, 0.001, a?.distance ?? far) ?? a
   }
 
-  // A finger pad and a rubber edge each sample a *patch*. Measure both a
-  // bearing ledge under it and the opposing sidewalls of a possible jam.
   contact(x: number, y: number, foot: boolean): Contact {
     const h = this.height,
       z = h(x, y)

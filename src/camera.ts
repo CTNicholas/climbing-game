@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Ray, Raycaster, Vector2, Vector3 } from 'three'
 import { clamp, ramp } from './core/math'
-import { type Granite } from './geology'
+import { type Granite } from './features/rock'
 import type { Pose } from './core/rig'
 
 const offset = new Vector3(),
