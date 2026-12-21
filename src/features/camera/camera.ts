@@ -12,7 +12,8 @@ const sight = new Ray()
 const { sin, cos, max, min, exp, hypot } = Math
 const homeYaw = 0.56,
   homePitch = 0.154,
-  homeRadius = 3.01
+  homeRadius = 3.6,
+  followLift = 0.38
 
 const damp = (value: number, speed: number, target: number, dt: number, omega: number) => {
   if (!dt) return [target, 0] as const
@@ -100,7 +101,7 @@ export class CameraRig {
     this.turned = this.eye = false
     this.yawGoal = this.frontal ? 0 : homeYaw
     this.pitchGoal = this.frontal ? 0.102 : homePitch
-    this.baseRadius = this.frontal ? 3.32 : homeRadius
+    this.baseRadius = this.frontal ? homeRadius * 1.1 : homeRadius
   }
   pov(p: Pose) {
     this.eye = !this.eye
@@ -206,7 +207,7 @@ export class CameraRig {
         bottom = min(bottom, limb.tip.y, limb.end.y)
       }
       const fall = Number(p.falling)
-      const targetY = p.pelvis.y + (p.falling ? 0.005 : 0.319)
+      const targetY = p.pelvis.y + (p.falling ? 0.005 : followLift)
       const follow = (v: number, target: number, band: number) =>
         dt ? clamp(v, target - band, target + band) : target
       this.track.x = follow(this.track.x, p.pelvis.x, p.falling ? 0.105 : 0.24 - 0.11 * narrow)
@@ -221,7 +222,7 @@ export class CameraRig {
         other.y = follow(other.y, this.partner.y, 0.115)
         other.z = follow(other.z, this.partner.z, 0.079)
         const dx = other.x - this.track.x
-        const dy = other.y - (this.track.y - 0.319)
+        const dy = other.y - (this.track.y - followLift)
         const dz = other.z - this.track.z
         const mix = 1 - ramp(1.32, 2.95, hypot(dx, dy * 0.93, dz * 0.4))
         this.partnerWeight +=

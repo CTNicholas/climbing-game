@@ -65,6 +65,21 @@ test('automatic framing keeps climber visible on wide and narrow viewports', () 
   }
 })
 
+test('follow and straight-on views leave room above the hands and below the feet for the next move', () => {
+  const { game, rig } = setup()
+  const checkFraming = () => {
+    const heights = game.pose.limbs.map(({ tip }) => rig.project(tip).y / innerHeight)
+    const top = Math.min(...heights)
+    const bottom = Math.max(...heights)
+    assert.ok(top > 0.27 && bottom < 0.85, `contacts span ${top} to ${bottom}`)
+    assert.ok(bottom - top > 0.49 && bottom - top < 0.55)
+  }
+  checkFraming()
+  rig.front()
+  stepRig(game, rig, 150)
+  checkFraming()
+})
+
 test('survey, lock and reset behavior stay stable', () => {
   const { game, rig } = setup()
   const normalPosition = rig.camera.position.clone()
@@ -228,12 +243,12 @@ test('detaching from eye view clears the helmet and returns to the same look dir
   assert.ok(before.angleTo(rig.camera.quaternion) < 0.001)
 })
 
-test('the slightly wider follow angle can be turned, held and recentered; free camera can face the valley', () => {
+test('the wider follow view can be turned, held and recentered; free camera can face the valley', () => {
   const { game, rig } = setup()
   const p = game.pose,
     camera = rig.camera
   const home = camera.position.clone()
-  assert.ok(home.distanceTo(p.pelvis) > 3.04 && home.distanceTo(p.pelvis) < 3.32)
+  assert.ok(home.distanceTo(p.pelvis) > 3.6 && home.distanceTo(p.pelvis) < 3.78)
   rig.turn(1, 0.15)
   stepRig(game, rig, 100)
   assert.ok(camera.position.x < p.pelvis.x - 0.5)

@@ -2,7 +2,7 @@
 
 Follow the climb, turn the view, survey the route or fly freely.
 
-Start slightly right and behind, leaving the next reach in view. Follow the pelvis outside a quiet zone, not the active wrist or shoe. Critically damp the framing point and distance independently. Widen on a fall without changing pitch. A pointer reach locks the shot. Eye view filters breathing and can follow a steered hand.
+Start slightly right and behind. In both the follow and straight-on views, the starting holds span about half the screen height on desktop, leaving room to read the rock above the hands and below the feet. Follow the pelvis outside a quiet zone, not the active wrist or shoe. Critically damp the framing point and distance independently. Widen on a fall without changing pitch. A pointer reach locks the shot. Eye view filters breathing and can follow a steered hand.
 
 Right-drag, IJKL or the right stick turns the shot and keeps the new angle. C recenters a turn, otherwise it switches between straight on and the default view. Hold Tab to survey; V toggles eye view. No wheel zoom or middle-button gestures. P detaches the view without releasing any planted limb. Fly with WASD and Q/E, Shift for speed, and drag to look in any direction. Return with P or Escape.
 
