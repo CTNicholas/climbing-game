@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#171a19">
+    <title>Above the Merced</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body>
+    <main>
+      <canvas id="view" aria-label="Sunward Flake climbing game. Steer a limb with WASD and click to grip, or drag a hand or foot. Press H for controls." tabindex="0"></canvas>
+      <div id="mark" hidden aria-hidden="true"><i></i><span></span></div>
+      <div id="readout" role="status" hidden><strong></strong><span></span></div>
+      <div id="hint" hidden>WASD to reach <span>·</span> Click to grip <span>·</span> H for controls</div>
+      <button id="help" type="button" aria-label="Pause and show controls" title="Controls (H)" hidden>?</button>
+      <dialog aria-labelledby="route">
+        <p class="eyebrow">Above the Merced</p>
+        <h1 id="route">Sunward Flake</h1>
+        <p class="objective">Follow the split in the granite. Plant both hands on the shelf by the anchor, three metres above your starting grips.</p>
+        <dl id="keys">
+          <div><dt>Reach · grip</dt><dd><kbd>WASD</kbd> · left click</dd></div>
+          <div><dt>Choose a limb</dt><dd><kbd>Space</kbd> + scroll or WASD</dd></div>
+          <div><dt>Move by mouse</dt><dd>Drag a hand or foot</dd></div>
+          <div><dt>Cancel or undo · let go</dt><dd>Right click · hold</dd></div>
+          <div><dt>Shake out · survey</dt><dd><kbd>Q</kbd> · hold <kbd>Tab</kbd></dd></div>
+          <div><dt>Shift weight · push</dt><dd>Arrows · hold &amp; release <kbd>F</kbd></dd></div>
+          <div><dt>Look around · zoom</dt><dd>Drag the wall · scroll</dd></div>
+          <div><dt>Face the wall · eye view</dt><dd><kbd>C</kbd> <kbd>V</kbd></dd></div>
+          <div><dt>Restart</dt><dd><kbd>R</kbd></dd></div>
+        </dl>
+        <dl id="buttons" hidden>
+          <div><dt>Reach · grip</dt><dd>Left stick · X / □</dd></div>
+          <div><dt>Choose a limb</dt><dd>RB / R1 + left stick</dd></div>
+          <div><dt>Cancel or undo · let go</dt><dd>B / ○ · hold</dd></div>
+          <div><dt>Shake out</dt><dd>Y / △</dd></div>
+          <div><dt>Push</dt><dd>Hold &amp; release A / ×</dd></div>
+          <div><dt>Look around · survey</dt><dd>Right stick · LB / L1</dd></div>
+          <div><dt>Restart · pause</dt><dd>Back · Start</dd></div>
+        </dl>
+        <p class="tip">The next limb is picked for you. A dot means good purchase, a ring means marginal support, and a cross means a miss.</p>
+        <footer>
+          <button type="button" id="back">Resume</button>
+          <button type="button" id="audio">Sound on</button>
+        </footer>
+      </dialog>
+      <div id="loading" role="status">
+        <span>Above the Merced</span>
+        <small>Preparing the pitch…</small>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

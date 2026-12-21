@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Mesh, Vector3 } from 'three'
+import { Belay } from '../src/belay'
+import { Attachment, RADIUS, Strand } from '../src/belay/strand'
+
+const dt = 1 / 120
+const weight = 74 * 9.81
+const flat = () => 0
+const master = new Vector3(.6, 5.2, .24)
+const start = new Vector3(0, .9, .17)
+
+// Same contract as the player: one gravity impulse and one rope impulse,
+// followed by motion. The belay never gets to overwrite player coordinates.
+function advance(p: Vector3, v: Vector3, force: Vector3, mass = 74) {
+  v.y -= 9.81 * dt
+  v.addScaledVector(force, dt / mass)
+  p.addScaledVector(v, dt)
+}
+
+function fall(belay: Belay, from: Vector3, drawEvery = 0) {
+  const p = from.clone(), v = new Vector3()
+  let firstLoad = Infinity, peak = 0, drop = 0, lateSpeed = 0
+  for (let i = 0; i < 720; i++) {
+    const force = belay.step(dt, p, v, false)
+    assert.equal(belay.tension, force.length())
+    if (belay.tension > 100) firstLoad = Math.min(firstLoad, from.y - p.y)
+    if (drawEvery && i % drawEvery === 0) belay.draw()
+    advance(p, v, force)
+    peak = Math.max(peak, belay.tension)
+    drop = Math.max(drop, from.y - p.y)
+    if (i > 600) lateSpeed = Math.max(lateSpeed, v.length())
+  }
+  return { firstLoad, peak, drop, lateSpeed, p, v, tension: belay.tension }
+}
+
+test('release consumes real slack, arrests progressively and resets independently of rendering', () => {
+  const belay = new Belay(flat, master)
+  belay.reset(start)
+  const trial = fall(belay, start, 4)
+  assert.ok(trial.firstLoad > .50 && trial.firstLoad < .70)
+  assert.ok(trial.peak > 1800 && trial.peak < 3000)
+  assert.ok(trial.drop > .95 && trial.drop < 1.35)
+  assert.ok(Math.abs(trial.tension - weight) < 25)
+  assert.ok(trial.p.x > start.x + .25, 'off-axis fall swings towards the master')
+  belay.reset(start)
+  assert.equal(belay.tension, 0)
+  assert.deepEqual(fall(belay, start), trial)
+})
+
+test('an unobstructed vertical hang settles at the relaxed strain, including near the brake', () => {
+  for (const distance of [4.3, .08]) {
+    const p = master.clone()
+    p.y -= distance
+    const belay = new Belay(flat, master)
+    belay.reset(p)
+    const trial = fall(belay, p)
+    const relaxed = distance + .60 + (distance + .60 + .45) * weight / 10_464
+    assert.ok(Math.abs(master.y - trial.p.y - relaxed) < .012)
+    assert.ok(Math.abs(trial.tension - weight) < 2)
+    assert.ok(trial.lateSpeed < .025, `late speed ${trial.lateSpeed}`)
+    assert.ok(trial.peak < 5500)
+  }
+})
+
+test('controlled ascent, traverse and downclimb maintain slack without hauling the player', () => {
+  const belay = new Belay(flat, master)
+  const p = start.clone(), v = new Vector3()
+  belay.reset(p)
+  for (const goal of [new Vector3(0, 2.6, .17), new Vector3(-1.1, 2.6, .17), new Vector3(-.4, 1.6, .17)]) {
+    v.subVectors(goal, p).multiplyScalar(.5)
+    for (let i = 0; i < 240; i++) {
+      belay.step(dt, p, v, true)
+      assert.ok(belay.tension < 60)
+      p.addScaledVector(v, dt)
+    }
+  }
+  for (let i = 0; i < 120; i++) belay.step(dt, p, v.setScalar(0), true)
+  const trial = fall(belay, p)
+  assert.ok(trial.firstLoad > .50 && trial.firstLoad < .72)
+})
+
+test('two knots transfer their combined loads and the distributed rope weight to one station', () => {
+  const lower = new Attachment(0, 74).at(new Vector3(0, 1, .15))
+  const upper = new Attachment(1.8, 62).at(new Vector3(0, 2.8, .15))
+  const anchor = new Attachment(4).at(new Vector3(0, 5, .15))
+  const strand = new Strand(flat, [lower, upper, anchor])
+  strand.reset()
+  for (let i = 0; i < 720; i++) {
+    strand.step(dt)
+    for (const k of [lower, upper]) advance(k.position, k.velocity, k.force, k.mass)
+  }
+  assert.ok(Math.abs(lower.force.y - weight) < 1)
+  assert.ok(Math.abs(upper.force.y - 62 * 9.81) < 1)
+  assert.ok(Math.abs(-anchor.force.y - (74 + 62 + 4 * .055) * 9.81) < .15)
+  assert.equal(upper.s, 1.8)
+})
+
+test('a loaded strand clears a lip and rock friction opposes sliding', () => {
+  const ledge = (_x: number, y: number) => .32 * Math.exp(-(((y - 1.45) / .37) ** 2))
+  const bottom = new Attachment(0).at(new Vector3(0, 0, .16))
+  const top = new Attachment(2.85).at(new Vector3(0, 3, .16))
+  const strand = new Strand(ledge, [bottom, top])
+  strand.reset()
+  for (let i = 0; i < 140; i++) {
+    if (i >= 80) bottom.position.y -= .002
+    strand.step(dt)
+    for (const { position: p } of strand.points) assert.ok(p.z >= ledge(p.x, p.y) + RADIUS - 1e-8)
+  }
+  assert.ok(top.force.z > 40 && bottom.force.z > 40, 'both sides pull out around the rock')
+  assert.ok(bottom.force.length() > top.force.length() + 20, 'the loaded side feels drag')
+})
+
+test('inputs remain untouched, and drawing reuses a shadow-casting tube and connected station', () => {
+  const anchor = Object.freeze(master.clone()), tie = Object.freeze(start.clone()), v = Object.freeze(new Vector3())
+  const belay = new Belay(flat, anchor)
+  belay.reset(tie)
+  const mesh = belay.group.getObjectByName('Dynamic strand')
+  if (!(mesh instanceof Mesh)) throw new Error('Missing rope mesh')
+  assert.ok(mesh.castShadow && mesh.receiveShadow)
+  const vertices = mesh.geometry.getAttribute('position')
+  const center = new Vector3()
+  for (const [index, end] of [[0, tie], [vertices.count - 1, anchor]] as const) {
+    const distance = center.fromBufferAttribute(vertices, index).distanceTo(end)
+    assert.ok(Math.abs(distance - RADIUS) < 1e-6)
+  }
+  const steel = belay.group.getObjectByName('Stainless hangers and locking carabiners')
+  if (!(steel instanceof Mesh)) throw new Error('Missing station hardware')
+  const bolts = new Set<number>()
+  const metal = steel.geometry.getAttribute('position')
+  for (let i = 0; i < metal.count; i++) {
+    if (metal.getZ(i) < 0 && metal.getY(i) > anchor.y) bolts.add(Math.sign(metal.getX(i) - anchor.x))
+  }
+  assert.equal(bolts.size, 2, 'both bolts enter the rock above the master point')
+  assert.ok(belay.group.getObjectByName('Equalizing sling'))
+  belay.step(dt, tie, v, true)
+  belay.draw()
+  assert.equal(mesh.geometry.getAttribute('position'), vertices)
+})

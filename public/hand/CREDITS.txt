@@ -1,0 +1,22 @@
+Above the Merced — hand assets
+
+skin.webp and relief.webp are adapted texture maps, distributed under
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Back: “Hand male 1.jpg” by Sciencia58, CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Hand_male_1.jpg
+Palm: “A hand.jpg” by Khunou S, CC0 1.0.
+https://commons.wikimedia.org/wiki/File:A_hand.jpg
+
+Changes: cropped, rotated, registered to joint landmarks, de-lit, recoloured,
+combined with generated grain, chalk and nail surfaces, and reprojected to
+unwrapped skin colour and relief maps. The two maps retain CC BY-SA 4.0.
+
+climber.glb is adapted from “3D Human Hand Model”, made with WillItBlender.
+https://willitblender.dev/assets/1fda09d0-bcdd-4696-a555-aff3022443ea
+Source and adapted geometry: CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: retargeted the rest frame, continued the wrist up the forearm,
+shaped extensor tendons, reduced mesh density, repacked UVs and weights,
+combined skin and nails, removed materials.

@@ -1,0 +1,366 @@
+import { Vector3, type Camera } from 'three'
+import type { Pose, SoundCue } from './rig'
+
+const tau = 2 * Math.PI
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
+type Clip = SoundCue | 'bird'
+type Layer = { gain: AudioParam; frequency: AudioParam; pan: AudioParam }
+type Voice = {
+  buffer: AudioBuffer
+  gain: GainNode
+  panner: PannerNode
+  level: number
+  freeAt: number
+}
+type Mix = {
+  ctx: AudioContext
+  master: AudioParam
+  wind: Layer
+  valley: Layer
+  breath: Layer
+  voices: Record<Clip, Voice>
+}
+
+function ended(this: AudioScheduledSourceNode) {
+  this.disconnect()
+}
+
+export class Foley {
+  private mix?: Mix
+  private pausedState = false
+  private mutedState = false
+  private rngState = 0x6a09e667
+  private elapsed = 0
+  private effort = 0
+  private nextMixAt = 0
+  private nextBirdAt = 0
+  private bird = new Vector3()
+
+  unlock(): void {
+    if (!this.mix) {
+      let ctx: AudioContext | undefined
+      try {
+        const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (!Ctx) return
+        ctx = new Ctx()
+        this.mix = this.buildMix(ctx)
+        this.nextBirdAt = ctx.currentTime + this.randRange(7, 15)
+        this.setVolume()
+      } catch {
+        // A missing audio device or unsupported API must not stop the climb.
+        this.mix = undefined
+        void ctx?.close().catch(() => {})
+        return
+      }
+    }
+    const { ctx } = this.mix
+    if (!this.pausedState && ctx.state !== 'running') void ctx.resume().catch(() => {})
+  }
+
+  pause(value: boolean): void {
+    if (value === this.pausedState) return
+    this.pausedState = value
+    if (!this.mix) return
+    this.setVolume()
+    const { ctx } = this.mix
+    void (value ? ctx.suspend() : ctx.resume()).catch(() => {})
+  }
+
+  mute(value: boolean): void {
+    this.mutedState = value
+    this.setVolume()
+    if (!value && this.mix) this.nextBirdAt = Math.max(this.nextBirdAt, this.mix.ctx.currentTime + 3)
+  }
+
+  private setVolume() {
+    if (!this.mix) return
+    const { ctx, master } = this.mix
+    const now = ctx.currentTime
+    const volume = master.value
+    master.cancelScheduledValues(now)
+    master.setValueAtTime(volume, now)
+    master.linearRampToValueAtTime(this.mutedState || this.pausedState ? 0 : .48, now + .03)
+  }
+
+  update(camera: Camera, p: Pose, dt: number, wind: number, tension: number): void {
+    if (!this.mix || this.pausedState || this.mutedState) return
+    const { ctx, valley, breath, voices } = this.mix
+    const now = ctx.currentTime
+    const step = Math.min(.1, Math.max(0, dt))
+    this.elapsed += step
+    // Climb already cues the rack when the hips move. A high arrest load
+    // briefly raises breathing effort; static body weight makes no rattle.
+    this.effort = Math.max(clamp01(p.effort), .65 * clamp01((tension - 950) / 1400), this.effort * Math.exp(-step * .7))
+    if (now < this.nextMixAt) return
+    this.nextMixAt = now + .014
+
+    camera.updateWorldMatrix(true, false)
+    const m = camera.matrixWorld.elements
+    const listener = ctx.listener
+    // Matrix columns are the camera's world right, up and *back* axes.
+    if (listener.positionX) {
+      listener.positionX.value = m[12]
+      listener.positionY.value = m[13]
+      listener.positionZ.value = m[14]
+      listener.forwardX.value = -m[8]
+      listener.forwardY.value = -m[9]
+      listener.forwardZ.value = -m[10]
+      listener.upX.value = m[4]
+      listener.upY.value = m[5]
+      listener.upZ.value = m[6]
+    } else {
+      listener.setPosition(m[12], m[13], m[14])
+      listener.setOrientation(-m[8], -m[9], -m[10], m[4], m[5], m[6])
+    }
+
+    const w = clamp01(wind)
+    const gust = w * (.85 + .15 * Math.sin(this.elapsed * 1.93))
+    this.mix.wind.gain.setTargetAtTime(.032 + .067 * gust, now, .24)
+    this.mix.wind.frequency.setTargetAtTime(580 + 1260 * gust, now, .28)
+    valley.gain.setTargetAtTime(.046 + .009 * Math.sin(this.elapsed * .25), now, .45)
+    valley.pan.setTargetAtTime(.46 * m[2], now, .12) // open valley, +Z
+
+    // Pan the climber's breath from the head in orbit. Inside the head,
+    // soften the azimuth so tiny offsets can't whip it from ear to ear.
+    const dx = p.head.x - m[12], dy = p.head.y - m[13], dz = p.head.z - m[14]
+    const distance = Math.hypot(dx, dy, dz)
+    const right = (dx * m[0] + dy * m[1] + dz * m[2]) / Math.max(.85, distance)
+    const pulse = Math.pow(clamp01(Math.abs(p.breath)), 1.45)
+    const level = pulse * (.17 + .41 * this.effort) / (1 + .63 * Math.max(0, distance - .25))
+    breath.gain.setTargetAtTime(level, now, .065)
+    breath.pan.setTargetAtTime(.82 * right, now, .04)
+    breath.frequency.setTargetAtTime((p.breath > 0 ? 1340 : 820) + 370 * this.effort, now, .085)
+
+    if (now >= this.nextBirdAt) {
+      // One phrase from a single point outside the wall. Never replay a
+      // backlog after a slow frame or a long period in the background.
+      const az = this.randRange(-1.32, 1.32), r = this.randRange(22, 52)
+      this.bird.set(m[12] + r * Math.sin(az), m[13] + this.randRange(-12, 8), m[14] + r * Math.cos(az))
+      this.trigger(voices.bird, this.bird, 1 - .5 * w, this.randRange(.84, 1.14), this.rand() < .45 ? .17 : 0)
+      this.nextBirdAt = now + this.randRange(14, 30)
+    }
+  }
+
+  play(cue: SoundCue, at: Vector3, amount = 1): void {
+    if (!this.mix || this.pausedState || this.mutedState || !(amount > .001)) return
+    const voice = this.mix.voices[cue]
+    if (this.mix.ctx.currentTime < voice.freeAt) return
+    this.trigger(voice, at, Math.sqrt(clamp01(amount)), this.randRange(.92, 1.08))
+  }
+
+  private trigger(voice: Voice, at: Vector3, amount: number, rate: number, offset = 0) {
+    const { gain, panner, buffer } = voice
+    const ctx = gain.context
+    const now = ctx.currentTime
+    // One voice per material coalesces simultaneous slips. Don't move its
+    // panner until the previous sound has ended, even across a suspension.
+    voice.freeAt = now + (buffer.duration - offset) / rate + .012
+    if (panner.positionX) {
+      panner.positionX.value = at.x
+      panner.positionY.value = at.y
+      panner.positionZ.value = at.z
+    } else panner.setPosition(at.x, at.y, at.z)
+    gain.gain.value = voice.level * amount
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.playbackRate.value = rate
+    src.connect(gain)
+    src.onended = ended
+    src.start(now, offset)
+  }
+
+  private buildMix(ctx: AudioContext): Mix {
+    const compressor = ctx.createDynamicsCompressor()
+    compressor.threshold.value = -16
+    compressor.knee.value = 10
+    compressor.ratio.value = 7
+    compressor.attack.value = .002
+    compressor.release.value = .18
+    const master = ctx.createGain()
+    master.gain.value = 0
+    // Trim *after* the compressor (which applies automatic makeup gain).
+    compressor.connect(master).connect(ctx.destination)
+
+    const layer = (buffer: AudioBuffer, rate: number, highpass: number, frequency: number, band = false): Layer => {
+      const src = ctx.createBufferSource()
+      src.buffer = buffer
+      src.loop = true
+      src.playbackRate.value = rate
+      const hp = ctx.createBiquadFilter()
+      hp.type = 'highpass'
+      hp.frequency.value = highpass
+      const filter = ctx.createBiquadFilter()
+      filter.type = band ? 'bandpass' : 'lowpass'
+      filter.frequency.value = frequency
+      filter.Q.value = band ? 1.1 : 0
+      const pan = ctx.createStereoPanner()
+      const gain = ctx.createGain()
+      gain.gain.value = 0
+      src.connect(hp).connect(filter).connect(pan).connect(gain).connect(compressor)
+      src.start()
+      return { gain: gain.gain, frequency: filter.frequency, pan: pan.pan }
+    }
+    const white = this.makeNoiseBuffer(ctx, 3.63, 'white')
+    const pink = this.makeNoiseBuffer(ctx, 5.17, 'pink')
+    const wind = layer(white, 1, 65, 900)
+    const valley = layer(pink, .81, 72, 660)
+    const breath = layer(pink, 1.14, 340, 1100, true)
+
+    const voice = (name: Clip, duration: number, level: number): Voice => {
+      const panner = ctx.createPanner()
+      panner.panningModel = 'HRTF'
+      panner.distanceModel = 'inverse'
+      panner.refDistance = name === 'bird' ? 10 : 1.05
+      panner.rolloffFactor = name === 'bird' ? 1 : .7
+      const gain = ctx.createGain()
+      gain.connect(panner).connect(compressor)
+      return { buffer: this.makeClip(ctx, name, duration), gain, panner, level, freeAt: 0 }
+    }
+    const voices = {
+      hand: voice('hand', .14, .41),
+      foot: voice('foot', .18, .46),
+      push: voice('push', .19, .48),
+      slip: voice('slip', .26, .4),
+      gear: voice('gear', .21, .2),
+      catch: voice('catch', .32, .64),
+      finish: voice('finish', .43, .39),
+      bird: voice('bird', .29, .049),
+    }
+    return { ctx, master: master.gain, wind, valley, breath, voices }
+  }
+
+  private makeNoiseBuffer(ctx: BaseAudioContext, seconds: number, color: 'white' | 'pink'): AudioBuffer {
+    // Bound first-gesture synthesis and memory on high-rate audio devices.
+    const sr = Math.min(48000, ctx.sampleRate)
+    const frames = Math.round(sr * seconds)
+    const buffer = ctx.createBuffer(color === 'white' ? 2 : 1, frames, sr)
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const data = buffer.getChannelData(c)
+      for (let i = 0; i < frames; i++) data[i] = (this.rand() * 2 - 1) * .8
+      if (color === 'pink') {
+        // Warm up the poles with the loop's tail to avoid a click on wrap.
+        let b0 = 0, b1 = 0, b2 = 0
+        for (let i = -Math.min(2400, frames); i < frames; i++) {
+          const w = data[i < 0 ? frames + i : i]
+          b0 = .997 * b0 + .029591 * w
+          b1 = .985 * b1 + .032534 * w
+          b2 = .95 * b2 + .048056 * w
+          if (i >= 0) data[i] = (b0 + b1 + b2 + .25 * w) * .42
+        }
+      }
+      let sum = 0
+      for (let i = 0; i < frames; i++) sum += data[i]
+      const mean = sum / frames
+      for (let i = 0; i < frames; i++) data[i] -= mean
+    }
+    return buffer
+  }
+
+  // Bake each transient once. Pitch/strength vary per contact, but only a
+  // one-shot buffer source is allocated while playing, even for a full rattle.
+  private makeClip(ctx: BaseAudioContext, name: Clip, duration: number): AudioBuffer {
+    const sr = Math.min(48000, ctx.sampleRate)
+    const buffer = ctx.createBuffer(1, Math.ceil(duration * sr), sr)
+    const data = buffer.getChannelData(0)
+    const burst = (start: number, level: number, low: number, high: number, decay: number, attack = .002) => {
+      const a = 1 - Math.exp(-tau * high / sr), b = 1 - Math.exp(-tau * low / sr)
+      const fade = Math.exp(-1 / (sr * decay))
+      let lp = 0, bass = 0
+      const first = Math.round(start * sr)
+      for (let i = first; i < data.length; i++) {
+        lp += a * (this.rand() * 2 - 1 - lp)
+        bass += b * (lp - bass)
+        data[i] += level * (lp - bass) * Math.min(1, (i - first) / (sr * attack))
+        level *= fade
+      }
+    }
+    const ring = (start: number, level: number, hz: number, decay: number, drop = 0) => {
+      const first = Math.round(start * sr)
+      const fade = Math.exp(-1 / (sr * decay)), glide = Math.exp(-1 / (sr * .02))
+      let phase = 0
+      for (let i = first; i < data.length; i++) {
+        phase += tau * (hz + drop) / sr
+        data[i] += level * Math.sin(phase) * Math.min(1, (i - first) / (sr * .0015))
+        level *= fade
+        drop *= glide
+      }
+    }
+
+    switch (name) {
+      case 'hand':
+        burst(0, 1.7, 150, 1450, .024)
+        burst(.003, .8, 1200, 6500, .035, .006)
+        burst(.035, .5, 800, 4200, .018)
+        break
+      case 'foot':
+        burst(0, 2.5, 125, 1250, .029)
+        ring(0, .25, 90, .03, 85)
+        burst(.014, .63, 380, 2600, .044, .009)
+        break
+      case 'slip':
+        burst(0, 1, 350, 5800, .053, .009)
+        burst(.045, 1.1, 600, 4300, .065, .03)
+        burst(.108, .9, 180, 2900, .049, .005)
+        break
+      case 'push':
+        burst(0, 2.2, 130, 1450, .031)
+        burst(.011, 1, 300, 2900, .047, .006)
+        ring(0, .18, 83, .034, 45)
+        break
+      case 'catch':
+        burst(0, 1.7, 225, 6800, .019)
+        ring(.003, .48, 72, .067, 91)
+        burst(.018, 1.4, 95, 950, .067, .007)
+        burst(.048, .4, 700, 4300, .049, .012)
+        break
+      case 'gear':
+        for (const start of [0, .031, .086]) {
+          const hz = this.randRange(1650, 2600)
+          burst(start, .85, 1100, 7100, .005, .001)
+          ring(start, .23, hz, .021)
+          ring(start, .12, hz * 1.73, .013)
+        }
+        break
+      case 'finish':
+        burst(0, 1.3, 170, 1900, .044)
+        ring(0, .18, 244, .092, 8)
+        ring(.024, .14, 365, .094, 11)
+        break
+      case 'bird':
+        for (const [start, length, hz] of [[0, .13, 1910], [.18, .09, 1670]]) {
+          let phase = 0
+          for (let i = 0; i < length * sr; i++) {
+            const x = i / (length * sr), env = Math.sin(Math.PI * x)
+            phase += tau * hz * (1 + .45 * env + .035 * Math.sin(x * 27)) / sr
+            data[Math.round(start * sr) + i] = Math.sin(phase) * env * env
+          }
+        }
+        break
+    }
+
+    // Reject sub-bass/DC and fade out before normalising to a known peak.
+    const a = 1 - Math.exp(-tau * 40 / sr)
+    let bass = 0, peak = 1e-6
+    for (let i = 0; i < data.length; i++) {
+      bass += a * (data[i] - bass)
+      data[i] = (data[i] - bass) * Math.min(1, (data.length - i - 1) / (.012 * sr))
+      peak = Math.max(peak, Math.abs(data[i]))
+    }
+    for (let i = 0; i < data.length; i++) data[i] /= peak
+    return buffer
+  }
+
+  private rand(): number {
+    let x = this.rngState
+    x ^= x << 13
+    x ^= x >>> 17
+    x ^= x << 5
+    // The unsigned conversion must be the last bitwise operation.
+    this.rngState = x >>> 0
+    return this.rngState / 0x100000000
+  }
+
+  private randRange(min: number, max: number): number {
+    return min + (max - min) * this.rand()
+  }
+}

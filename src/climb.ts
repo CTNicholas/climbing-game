@@ -1,0 +1,497 @@
+import { Vector2, Vector3 } from 'three'
+import { Anatomy, footDrop, reach } from './anatomy'
+import { Granite, clamp, mix, ramp, type Contact } from './geology'
+import { limbs, side, type Limb, type SoundCue } from './rig'
+import { Balance } from './support'
+
+export const step = 1/120
+export const finishHeight = 4.33
+const start = [[.225,1.594],[.56,1.461],[-.556,-.105],[.311,.278]]
+const { abs, max, min, exp, sin } = Math
+
+export interface Strand {
+  reset(tie: Vector3):void
+  step(dt:number,tie:Vector3,velocity:Vector3,takeIn:boolean):Vector3
+  tension:number
+}
+export type Feedback=(name:SoundCue,position:Vector3,strength:number,i?:Limb)=>void
+export type Status = 'climbing' | 'falling' | 'caught' | 'sent'
+export type Preview = 'out' | 'poor' | 'thin' | 'good'
+type Reach = {
+  old:Contact|null
+  target:Contact|null
+  age:number
+  released:number
+  commit:boolean
+  action:'reach'|'return'|'undo'|'shake'
+}
+
+const goal = new Vector3(), delta = new Vector3()
+const targetJoint = new Vector3(), headLook = new Vector3(), acceleration = new Vector3()
+const next = new Vector3(), wish = new Vector3(), rot = new Vector3()
+
+export class Climb {
+  readonly body:Anatomy
+  readonly balance=new Balance()
+  readonly velocity=new Vector3()
+  readonly lean=new Vector2()
+  readonly movements:(Reach|null)[]=[null,null,null,null]
+  readonly swing=limbs.map(()=>new Vector3())
+  readonly angular=new Vector3()
+  status:Status='climbing'
+  time=0
+  moves=0
+  falls=0
+  charge=0
+  charging=false
+  private flight=0
+  private noHands=0
+  private dynoTime=0
+  private topped=0
+  private breathPhase=0
+  private rattle=0
+  private hasCaught=false
+  private previous:{limb:Limb,from:Contact,to:Contact}|null=null
+
+  constructor(readonly wall:Granite,readonly rope:Strand,readonly cue:Feedback=()=>{}) {
+    this.body=new Anatomy(wall.height)
+    this.reset()
+  }
+  get pose() { return this.body.pose }
+  get supports() { return this.balance.supports }
+  get moving() { return limbs.find(i=>this.movements[i]) ?? null }
+
+  reset() {
+    const p=this.pose
+    this.time=this.moves=this.falls=this.flight=this.noHands=this.dynoTime=this.charge=0
+    this.topped=this.breathPhase=this.rattle=0
+    this.status='climbing'
+    this.previous=null
+    this.hasCaught=this.charging=p.falling=false
+    p.effort=p.breath=0
+    this.body.sway.setScalar(0)
+    this.lean.setScalar(0)
+    this.angular.setScalar(0)
+    this.velocity.setScalar(0)
+    for (const i of limbs) {
+      const patch=this.wall.contact(start[i][0],start[i][1],i>=2)
+      this.swing[i].setScalar(0)
+      this.movements[i]=null
+      this.anchor(i,patch)
+      p.limbs[i].fatigue=p.limbs[i].load=0
+    }
+    p.pelvis.set(-.065,.715,this.body.clearance(-.065,.715)+.079)
+    this.look()
+    this.body.torso(0,headLook,this.velocity,0)
+    this.body.solve(0,0)
+    this.rope.reset(p.tie)
+  }
+
+  private anchor(i:Limb,patch:Contact|null) {
+    this.supports[i].set(patch)
+    const c=this.pose.limbs[i]
+    c.contact=!!patch
+    c.hang=0
+    c.grip=patch?.grip??'none'
+    if(patch) {
+      this.swing[i].setScalar(0)
+      c.tip.copy(patch.point)
+      c.normal.copy(patch.normal)
+    } else this.swing[i].copy(this.velocity)
+  }
+
+  private lose(i:Limb) {
+    const l=this.pose.limbs[i]
+    if(l.contact) this.cue('slip',l.tip,.41+.5*l.fatigue,i)
+    this.anchor(i,null)
+    this.movements[i]=null
+  }
+
+  letGo() {
+    if(this.status==='sent') return
+    this.previous=null
+    for(const i of limbs) {
+      this.anchor(i,null)
+      this.movements[i]=null
+    }
+    this.charging=false
+    this.charge=0
+  }
+
+  // Aim does not magnetize to a nearby break. What matters is the patch
+  // underneath this particular hand or shoe and the range of this joint.
+  preview(i:Limb,contact:Contact|null):Preview {
+    if(!contact) return 'out'
+    const a=this.pose.limbs[i]
+    const point=contact.point
+    if(abs(point.x)>1.78 || point.y>5.6 || point.y< -2.25) return 'out'
+    if(i>=2 && point.y>a.root.y-footDrop+.004) return 'out'
+    this.body.joint(i,point,targetJoint)
+    const range=a.root.distanceTo(targetJoint)
+    const lower=i<2?.158:.279
+    const extra=Math.max(.096, Math.min(.18, this.velocity.y*.18))
+    if(range>reach[i]+extra || range<lower-.168) return 'out'
+    if(contact.grip==='none' || contact.purchase<.16) return 'poor'
+    // Use a marginal ring while the body is still moving into reach.
+    return contact.purchase<(i<2?.44:.54) || range>reach[i]-.008 || range<lower+.01 ? 'thin' : 'good'
+  }
+
+  lift(i:Limb) {
+    if(this.status==='sent' || this.moving!==null) return
+    const old=this.supports[i].patch
+    this.movements[i]={old,target:old,age:0,commit:false,released:0,action:'reach'}
+  }
+  aim(i:Limb,target:Contact|null) {
+    const move=this.movements[i]
+    if(move?.action==='reach' && !move.commit) move.target=target
+  }
+  place(i:Limb,cancel=false) {
+    const move=this.movements[i]
+    if(!move || move.commit && !cancel) return
+    if(cancel) {
+      if(this.pose.limbs[i].contact || !move.old) {
+        this.supports[i].share=1
+        this.movements[i]=null
+        return
+      }
+      move.action='return'
+      move.target=move.old
+    }
+    move.commit=true
+    move.released=0
+    this.swing[i].setScalar(0)
+  }
+
+  // Reverse a single placement through the same reach and contact checks.
+  // No restoring a snapshot of the body, stamina or rope.
+  undo() {
+    if(this.status!=='climbing') return
+    const active=this.moving
+    if(active!==null) {
+      if(this.movements[active]!.action==='reach') this.place(active,true)
+      return
+    }
+    if(!this.previous) return
+    const {limb,from,to}=this.previous
+    this.previous=null
+    if(this.supports[limb].patch!==to) return
+    this.lift(limb)
+    const move=this.movements[limb]!
+    move.action='undo'
+    move.target=from
+    this.place(limb)
+  }
+
+  shakeOut() {
+    if(this.status!=='climbing' || this.moving!==null || this.velocity.lengthSq()>.065 ||
+        this.supports.some(s=>!s.patch || s.fraction>.86 || s.overload>0)) return
+    const [l,r]=this.pose.limbs
+    const i=l.fatigue-l.load/2400>=r.fatigue-r.load/2400 ? 0 : 1
+    this.lift(i)
+    const move=this.movements[i]!
+    move.action='shake'
+    move.target=null
+  }
+
+  cancelInput() {
+    const i=this.moving
+    if(i!==null && !this.movements[i]!.commit) this.place(i,true)
+    this.lean.setScalar(0)
+    this.charge=0
+    this.charging=false
+  }
+
+  push() {
+    if(!this.charging) return
+    this.charging=false
+    let strength=0
+    for(const i of [2,3]) {
+      const a=this.pose.limbs[i], support=this.supports[i].patch
+      if(support) strength+=support.purchase*clamp((.962-a.end.distanceTo(a.root))*2.84)
+    }
+    const speed=(.47+1.82*this.charge)*min(1,strength)
+    if(speed>.18) {
+      this.velocity.y+=speed
+      this.velocity.x+=this.lean.x*speed*.39
+      this.dynoTime=.27
+      this.cue('push',this.pose.pelvis,clamp(speed/2))
+    }
+    this.charge=0
+  }
+
+  private look() {
+    const p=this.pose
+    headLook.set(p.pelvis.x+.16,p.pelvis.y+1.19,-.04)
+    for(const i of limbs) {
+      const move=this.movements[i]
+      if(move?.target) headLook.copy(move.target.point)
+    }
+  }
+
+  private stride(dt:number) {
+    for(const i of limbs) {
+      const move=this.movements[i]
+      if(!move) continue
+      move.age+=dt
+      if(move.action==='shake' && move.age>.86) this.place(i,true)
+      if(move.commit) move.released+=dt
+      const support=this.supports[i]
+      if(support.patch) {
+        // A deliberate input unloads the hold in the first couple of frames.
+        support.share=1-ramp(0,.032,move.age)
+        if(!support.share) this.anchor(i,null)
+      }
+    }
+  }
+
+  private reachFor(i:Limb,dt:number) {
+    const p=this.pose, a=p.limbs[i], m=this.movements[i], hand=i<2
+    const s=side(i), vel=this.swing[i], to=m?.target
+    // With no hold to aim for, let the wrist swing under the shoulder.
+    // Pulling on the fingertips here would keep the elbow in a climbing pose.
+    if(hand && !to && !a.hang && !p.falling) vel.z=max(vel.z,.86)
+    a.hang=hand && !to ? min(1,a.hang+dt*3.8) : max(0,a.hang-dt*4.5)
+    const point=a.hang ? a.end : a.tip
+    if(to) {
+      wish.copy(to.point)
+      if(a.hang) {
+        // Lift the wrist back around the bent leg and ribs. Transfer control
+        // to the fingertips as the palm turns to meet the rock.
+        this.body.joint(i,to.point,wish)
+        const around=ramp(.24,.86,a.hang)
+        wish.x+=s*max(0,.25-s*(wish.x-a.root.x))*around
+        wish.z=mix(wish.z,a.root.z+.14,around)
+      }
+      if(!hand && wish.y>a.root.y-footDrop) {
+        wish.y=a.root.y-footDrop
+        wish.z=this.wall.height(wish.x,wish.y)
+      }
+      const d=point.distanceTo(wish)
+      if(!m.commit) {
+        // While steering, keep pads clear and follow direction changes.
+        wish.z+=.026+.045*ramp(.04,.19,d)
+        vel.subVectors(wish,point).multiplyScalar((1-exp(-dt*60))/dt).clampLength(0,a.hang?3.5:hand?5:4.5)
+        a.normal.lerp(to.normal,1-exp(-dt*20)).normalize()
+      } else {
+        // Roll onto the rock, or lift over protrusions when returning.
+        wish.z+=.072*ramp(.018,.23,d)
+        delta.subVectors(wish,point).multiplyScalar(19).clampLength(0,hand?2.95:2.55)
+        vel.lerp(delta,1-exp(-dt*32))
+      }
+    } else {
+      // Damped free limbs retain inertia when the body drops or swings.
+      if(hand) {
+        // Clear the ribs and a raised thigh on the way past the harness.
+        // Gravity adds another 9 cm of sag to the spring's neutral position.
+        const sweep=ramp(-.49,-.13,a.end.y-a.root.y)
+        wish.copy(a.root).add(delta.set(s*(p.falling?.26:.105+.155*sweep),
+          clamp(-.46-this.velocity.y*.18,-.55,.58),p.falling?.07:.005+.15*sweep))
+        if(!p.falling) {
+          // When the knee is high, withdraw over the thigh before dropping
+          // past it. Brake the descent, never teleport the hand out of a leg.
+          const {root,bend}=p.limbs[i+2]
+          const t=clamp(s*(point.x-root.x)/max(.1,s*(bend.x-root.x)))
+          const dy=point.y-mix(root.y,bend.y,t), back=mix(root.z,bend.z,t)
+          const pass=ramp(.45,.21,dy)
+          const swinging=ramp(-.53,-.31,point.y-a.root.y)
+          const high=ramp(-.5,-.26,bend.y-a.root.y)
+          const room=.155+.084*high+.205*swinging
+          wish.z+=pass*max(0,back+room-wish.z)
+          if(dy>0) {
+            const clear=ramp(back+.195,back+.34,point.z)
+            vel.y=max(vel.y,this.velocity.y-10*max(0,dy-.222)-2.4*clear)
+          }
+        }
+        if(m?.action==='shake') {
+          wish.x+=s*(.061+.085*sin(m.age*28))
+          wish.y+=.048+.075*sin(m.age*32)
+        }
+      } else {
+        wish.copy(a.root).add(delta.set(s*(p.falling?.145:.392),-.806,.056))
+      }
+      vel.addScaledVector(delta.subVectors(wish,point),dt*(p.falling?28:53))
+      vel.y-=dt*4.9
+      vel.lerp(this.velocity,1-exp(-dt*(p.falling?5:hand?11.5:9)))
+    }
+    point.addScaledVector(vel,dt)
+    const rock=this.wall.height(point.x,point.y)+(a.hang ? .052 : m && !m.commit ? .012 : 0)
+    if(point.z<rock) {
+      point.z=rock+.0005
+      vel.z=max(0,vel.z)
+    }
+    if(!m?.commit) return
+    const close=to && to.point.distanceTo(a.tip)<.006
+    if(close) {
+      const candidate=this.preview(i,to)
+      if((candidate==='good'||candidate==='thin') &&
+          a.root.distanceTo(targetJoint)<=reach[i]+.008 && a.root.distanceTo(targetJoint)>(hand?.158:.279)) {
+        this.anchor(i,to)
+        this.movements[i]=null
+        if(m.action==='undo') this.moves=max(0,this.moves-1)
+        if(m.action==='reach' && (!m.old || m.old.point.distanceTo(to.point)>.013)) {
+          this.moves++
+          this.previous=m.old ? {limb:i,from:m.old,to} : null
+          this.cue(hand?'hand':'foot',a.tip,clamp(.42+m.age*.58),i)
+        }
+        return
+      }
+    }
+    if(!to || (close && to.purchase<.16) || m.released>.72) {
+      this.cue('slip',a.tip,.49,i)
+      this.movements[i]=null
+    }
+  }
+
+  private stance() {
+    const p=this.pose
+    let hx=0,hy=0,fx=0,fy=0,hands=0,feet=0,depth=0
+    for(const i of limbs) {
+      const s=this.supports[i], m=this.movements[i]
+      // Plan the return stance around the previous grip as well. The hips
+      // have shifted since lifting it; the balance solver still gives that
+      // limb zero reaction force until its pads actually arrive.
+      const patch=s.patch ?? (m?.action==='return'||m?.action==='undo' ? m.target : null)
+      if(!patch) continue
+      const w=s.share, a=patch.point
+      depth+=w*a.z
+      if(i<2) { hx+=(a.x-side(i)*.19)*w; hy+=a.y*w; hands+=w }
+      else { fx+=(a.x-side(i)*.171)*w; fy+=a.y*w; feet+=w }
+    }
+    if(hands+feet<.001) return goal.copy(p.pelvis)
+    const footShare=.55*min(1,feet), handShare=.45*min(1,hands)
+    const w=footShare/(footShare+handShare)
+    hx/=max(.001,hands); hy/=max(.001,hands)
+    fx/=max(.001,feet); fy/=max(.001,feet)
+    const stagger=clamp(feet-1)*clamp(p.limbs[3].tip.y-p.limbs[2].tip.y,-.55,.55)
+    const x=mix(hx,fx,w+.121*clamp(feet-1)*clamp(hands-1))-.165*stagger
+    const y=mix(hy-mix(1.016,.924,clamp(feet)),fy+.632,w)
+    goal.set(x+this.lean.x*.239,y+.25*this.lean.y-.148*this.charge,0)
+    for (const i of limbs) {
+      const m=this.movements[i]
+      if(!m?.target) continue
+      const a=p.limbs[i]
+      this.body.joint(i,m.target.point,targetJoint)
+      delta.subVectors(targetJoint,a.root)
+      const d=delta.length()
+      const inside=(i<2?.193:.324)-d
+      const f=ramp(.02,.2,m.age)
+      if(i>=2 && hands) {
+        // Only the last few centimetres of a high step ask for an extra
+        // pull. The planted limbs still constrain the resulting hip position.
+        const high=ramp(hy-.71,hy-.63,m.target.point.y)
+        const rise=min(hy-.53+.028*high,m.target.point.y+.20)-goal.y
+        goal.y+=max(0,rise)*f
+      }
+      if(i>=2 && inside>0) {
+        // An extremely high foot needs room for the knee to fold outward.
+        // Move up and onto the supporting foot, within the other three anchors.
+        goal.x-=side(i)*inside*.86*f
+        goal.y+=inside*.87*f
+      } else {
+        const shift=inside>0 ? -inside : max(0,d-reach[i]+.135)
+        goal.addScaledVector(delta,f*clamp(shift/max(.02,d),-.65,.38))
+      }
+    }
+    const stanceDepth=depth/(feet+hands)+.341+.032*abs(this.lean.x)-.061*this.lean.y
+    goal.z=max(this.body.clearance(goal.x,goal.y)+.038,stanceDepth)
+    this.body.project(goal)
+    return goal
+  }
+
+  private dynamics(dt:number,feet:number,hands:number) {
+    const p=this.pose, supported=hands+feet>0
+    const v=this.velocity, body=this.body
+    const rope=this.rope.step(dt,p.tie,v,supported && hands>0 && !p.falling)
+    if(!supported && !p.falling) {
+      this.previous=null
+      this.movements.fill(null)
+      this.status='falling'
+      this.falls++
+      this.flight=0
+      this.hasCaught=false
+    }
+    p.falling=!supported
+    if(supported) {
+      this.status='climbing'
+      const launching=this.dynoTime>0
+      const dest=this.stance()
+      acceleration.subVectors(dest,p.pelvis).multiplyScalar(launching?23:94)
+        .addScaledVector(v,launching?-1.7:-17).clampLength(0,9.7)
+      if(launching) acceleration.y-=6
+    } else {
+      acceleration.setScalar(0)
+      this.flight+=dt
+      if(!this.hasCaught && this.rope.tension>480 && this.flight>.066) {
+        this.cue('catch',p.tie,clamp(this.rope.tension/1700+.32))
+        this.hasCaught=true
+      }
+      if(this.hasCaught && this.flight>.47) this.status='caught'
+    }
+    this.balance.resolve(dt,p,body.com,acceleration,rope)
+    v.addScaledVector(acceleration,dt)
+    if(!supported) v.multiplyScalar(exp(-dt*(.024+.23*clamp(this.rope.tension/750))))
+    next.copy(p.pelvis).addScaledVector(v,dt)
+    if(supported) {
+      // Stop velocity into a taut joint, not tangential motion along it.
+      const removed=body.project(next)
+      if(removed.lengthSq()>1e-12) {
+        removed.normalize()
+        v.addScaledVector(removed,-max(0,v.dot(removed)))
+      }
+    } else {
+      const z=body.clearance(next.x,next.y)
+      if(next.z<z) {
+        next.z=z
+        v.z=max(.012,-v.z*.17)
+        v.x*=.965
+      }
+    }
+    p.pelvis.copy(next)
+    const imbalance=this.balance.moment
+    rot.copy(imbalance).multiplyScalar(-.088)
+    const k=supported?86:27
+    this.angular.addScaledVector(rot,dt).addScaledVector(body.sway,-dt*k)
+      .multiplyScalar(exp(-dt*(supported?10:4)))
+    body.sway.addScaledVector(this.angular,dt).clampLength(0,supported?.238:.435)
+    if(this.rattle<=0 && v.lengthSq()>.56) {
+      this.cue('gear',p.pelvis,clamp(.37*v.length()))
+      this.rattle=.53
+    }
+  }
+
+  tick(dt=step) {
+    const p=this.pose
+    this.time+=dt
+    this.breathPhase+=dt*(1.53+p.effort*2.48)
+    p.breath=sin(this.breathPhase)
+    if(this.status==='sent') return
+    if(this.charging) this.charge=min(1,this.charge+dt*1.84)
+    this.dynoTime=max(0,this.dynoTime-dt)
+    this.rattle-=dt
+    this.stride(dt)
+    let hands=0, feet=0
+    for(const i of limbs) if(p.limbs[i].contact) i<2?hands++:feet++
+    this.dynamics(dt,feet,hands)
+    // With only the feet engaged, the unbalanced pitching moment opens the
+    // body away from the face. A well balanced ledge buys time to re-grip.
+    this.noHands=hands ? 0 : this.noHands+dt*max(0,-this.balance.moment.x)/81
+    this.look()
+    this.body.torso(dt,headLook,this.velocity,this.time)
+    for(const i of limbs) {
+      const a=p.limbs[i], support=this.supports[i]
+      if(!a.contact) { this.reachFor(i,dt); continue }
+      const length=this.body.joint(i,a.tip,targetJoint).distanceTo(a.root)
+      if(a.fatigue>=1 || support.overload>.183 || length>reach[i]+.038 ||
+        (i>1 && hands===0 && this.noHands>.49)) this.lose(i)
+    }
+    this.body.solve(dt,this.time)
+
+    const stable=hands===2 && feet>0 && p.pelvis.y>3.21 && p.limbs[0].tip.y>=finishHeight &&
+      p.limbs[1].tip.y>=finishHeight && p.limbs[0].contact && p.limbs[1].contact && this.velocity.lengthSq()<.18
+    this.topped=stable?this.topped+dt:0
+    if(this.topped>.36) {
+      this.status='sent'
+      this.cue('finish',p.tie,1)
+    }
+  }
+}

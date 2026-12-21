@@ -1,0 +1,307 @@
+// A real page, a new browser profile, and only mouse/keyboard input. The
+// inspect interface supplies projections and observations, never commands.
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { browserRun } from './views.mjs'
+import { moves } from './take.mjs'
+
+const url=process.argv.slice(2).find(arg=>arg.startsWith('http')) ?? 'http://127.0.0.1:5173/'
+const video=process.argv.includes('--record')
+const out=process.env.EVIDENCE ?? '.work/playtest'
+await mkdir(out,{recursive:true})
+
+// Observe only this page's game audio. No microphone, display capture,
+// replacement timing source or game-state hooks. The video is the WebGL
+// canvas; the separate browser screenshots also include the DOM overlays.
+function observe(record) {
+  const take=window.take={peak:0,peakTension:0,low:Infinity}
+  const connect=AudioNode.prototype.connect
+  AudioNode.prototype.connect=function(destination,...args) {
+    const value=connect.call(this,destination,...args)
+    if(destination===this.context.destination) {
+      AudioNode.prototype.connect=connect
+      take.meter=this.context.createAnalyser()
+      this.connect(take.meter)
+      if(record) {
+        take.sound=this.context.createMediaStreamDestination()
+        this.connect(take.sound)
+      }
+    }
+    return value
+  }
+  const samples=new Float32Array(2048)
+  function sample() {
+    const s=window.pitch.read()
+    if(s.status==='falling'||s.status==='caught') {
+      take.peakTension=Math.max(take.peakTension,s.tension)
+      take.low=Math.min(take.low,s.hip[1])
+    }
+    if(take.meter) {
+      take.meter.getFloatTimeDomainData(samples)
+      let level=0
+      for(const n of samples) level=Math.max(level,Math.abs(n))
+      take.level=level
+      take.peak=Math.max(take.peak,level)
+    }
+    requestAnimationFrame(sample)
+  }
+  sample()
+}
+
+function startRecording() {
+  const t=window.take
+  const stream=document.querySelector('canvas').captureStream(30)
+  stream.addTrack(t.sound.stream.getAudioTracks()[0])
+  const rec=t.recorder=new MediaRecorder(stream,{
+    mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:5700000,audioBitsPerSecond:128000,
+  })
+  const parts=[]
+  rec.ondataavailable=e=>{if(e.data.size) parts.push(e.data)}
+  rec.onstop=()=>{
+    const link=document.createElement('a')
+    link.download='climb.webm'
+    link.href=URL.createObjectURL(new Blob(parts,{type:'video/webm'}))
+    link.click()
+  }
+  rec.start(1000)
+}
+
+await browserRun(1440,900,async({page,state,seconds,key,drag,shot})=>{
+  const capture=id=>shot(`${out}/${id}`)
+  const xy=(x,y)=>page.evaluate(p=>window.pitch.project(...p),[x,y])
+  const clear=()=>page.mouse.move(24,225)
+  const choose=async limb=>{
+    await page.keyboard.down('Space')
+    await key('wdas'[limb])
+    await page.keyboard.up('Space')
+    assert.equal((await state()).selected,limb)
+  }
+  const reach=async(i,x,y,dragging=false)=>{
+    const [u,v]=await xy(x,y), start=(await state()).limbs[i]
+    assert.ok(u>=0 && u<1440 && v>=0 && v<900,`limb ${i} outside viewport`)
+    await page.mouse.move(start.pixel[0],start.pixel[1])
+    if(dragging) await page.mouse.down()
+    else await choose(i)
+    await page.mouse.move(u,v,{steps:16})
+    await seconds(.16)
+    const before=await state(), l=before.limbs[i]
+    assert.equal(before.live,i,`expected limb ${i} to move before grip`)
+    assert.ok(!l.on && Math.hypot(l.tip[0]-x,l.tip[1]-y)<.045,
+      `limb ${i} at ${l.tip} before grip, wanted ${x},${y}`)
+    return {u,v,tip:l.tip}
+  }
+  const reset=async(front=false)=>{
+    await clear()
+    await key('r')
+    if(front) await key('c')
+    await seconds(.80)
+    const s=await state()
+    assert.ok(s.moves===0 && s.falls===0 && s.status==='climbing' && !s.first)
+    assert.ok(s.limbs.every(l=>l.on && !l.moving))
+  }
+  const report=await page.evaluate(()=>({
+    script:document.querySelector('script[type="module"]').getAttribute('src'),
+    viewport:window.pitch.read().viewport,
+    externalAssets:performance.getEntriesByType('resource')
+      .filter(r=>new URL(r.name).protocol.startsWith('http') && new URL(r.name).origin!==location.origin)
+      .map(r=>r.name),
+  }))
+  assert.deepEqual(report.externalAssets,[])
+  await capture('launch')
+  await page.evaluate(observe,video)
+  await choose(0)
+  await key('Escape')
+  await seconds(.55)
+  assert.equal((await state()).paused,false)
+  await key('h')
+  const paused=await state()
+  assert.ok(paused.paused)
+  await capture('controls')
+  assert.equal((await state()).time,paused.time)
+  await page.locator('#back').click()
+  await clear()
+  await seconds(.38)
+  await key('m')
+  await seconds(.25)
+  const muted=await page.evaluate(()=>window.take.level)
+  assert.ok(muted<.00001,`mute output ${muted}`)
+  await key('m')
+  await seconds(.32)
+  assert.ok(await page.evaluate(()=>window.take.level>.00001))
+  if(video) await page.evaluate(startRecording)
+  await capture('stance')
+  await seconds(.8)
+  await key('v')
+  await seconds(.5)
+  assert.ok((await state()).first)
+  await capture('first-person')
+  await drag(700,400,-83,-33)
+  for(let i=0;i<5;i++) await page.mouse.wheel(0,-225)
+  await seconds(.45)
+  await capture('grip')
+  await drag(700,360,213,72)
+  await seconds(.52)
+  await capture('right-hand')
+
+  await reset(true)
+  const initial=await state()
+  assert.equal(initial.selected,2)
+  await page.keyboard.down('w')
+  await seconds(.31)
+  await page.keyboard.up('w')
+  await seconds(.1)
+  const up=await state()
+  assert.ok(up.live===2 && up.moves===0 && up.limbs[2].tip[1]>initial.limbs[2].tip[1]+.13)
+  await capture('before-grip')
+  await page.keyboard.down('s')
+  await seconds(.19)
+  await page.keyboard.up('s')
+  await seconds(.08)
+  const reversed=await state()
+  assert.ok(reversed.limbs[2].tip[1]<up.limbs[2].tip[1]-.045 && !reversed.limbs[2].on)
+  await page.mouse.click(66,240,{button:'right'})
+  await seconds(.85)
+  const cancelled=await state()
+  assert.ok(cancelled.limbs[2].on && !cancelled.moves)
+  assert.deepEqual(cancelled.limbs[2].tip,initial.limbs[2].tip)
+  report.steering={start:initial.limbs[2].tip,up:up.limbs[2].tip,
+    reversed:reversed.limbs[2].tip,returned:cancelled.limbs[2].tip}
+
+  // A click away from the shoe confirms the position reached with WASD,
+  // rather than sending the shoe to the mouse cursor.
+  await page.keyboard.down('w')
+  await seconds(.34)
+  await page.keyboard.up('w')
+  await seconds(.15)
+  const aimed=(await state()).limbs[2].aim
+  await page.mouse.click(1200,90)
+  await seconds(.75)
+  const gripped=await state()
+  assert.ok(gripped.moves===1 && gripped.limbs[2].on)
+  assert.deepEqual(gripped.limbs[2].tip,aimed)
+  report.steering.keyboardGrip=aimed
+  await reset(true)
+
+  await page.keyboard.down('Space')
+  await page.mouse.wheel(0,120)
+  await seconds(.13)
+  assert.equal((await state()).selected,3)
+  await page.keyboard.up('Space')
+  await key('Escape')
+  await page.keyboard.down('Tab')
+  await seconds(.38)
+  assert.ok((await state()).scoping)
+  await capture('overview')
+  await page.keyboard.up('Tab')
+  await seconds(.54)
+  await key('q')
+  await seconds(.45)
+  assert.ok((await state()).limbs.slice(0,2).some(l=>!l.on))
+  await seconds(1.25)
+  assert.ok((await state()).limbs.every(l=>l.on))
+
+  await reach(2,-.4,.47,true)
+  await page.mouse.up()
+  await seconds(.7)
+  const placed=await state()
+  assert.equal(placed.moves,1)
+  assert.ok(placed.limbs[2].on)
+  report.drag=placed.limbs[2].tip
+  await capture('step')
+  await page.mouse.click(1310,185,{button:'right'})
+  await seconds(.9)
+  const undone=await state()
+  assert.ok(undone.moves===0 && undone.limbs[2].on)
+  assert.deepEqual(undone.limbs[2].tip,initial.limbs[2].tip)
+  await reset(true)
+  const blank=await reach(0,.198,1.66)
+  assert.equal(await page.locator('#mark').textContent(),'No grip')
+  await capture('blank')
+  await page.mouse.click(blank.u,blank.v)
+  await seconds(.87)
+  const missed=await state()
+  assert.ok(!missed.limbs[0].on && missed.moves===0 && missed.limbs[1].on)
+  report.miss={moves:missed.moves,contacts:missed.limbs.map(l=>l.on)}
+  await clear()
+  await capture('slip')
+
+  await reset()
+  const before=await state()
+  await page.mouse.down({button:'right'})
+  await seconds(.69)
+  await page.mouse.up({button:'right'})
+  const released=await state()
+  await seconds(1.12)
+  const caught=await state()
+  assert.ok(caught.status==='caught' && caught.falls===1 && caught.limbs.every(l=>!l.on))
+  await capture('caught')
+  await key('c')
+  await page.waitForFunction(t=>window.pitch.read().time>=t,released.time+2.32)
+  const grab=await reach(1,1.40,.55)
+  await page.mouse.click(grab.u,grab.v)
+  await seconds(.99)
+  await clear()
+  const back=await state()
+  assert.ok(back.limbs[1].on && back.status==='climbing' && back.moves===1 && back.falls===1,
+    'could not re-grip from the rope')
+  await capture('recovered')
+  const fall=await page.evaluate(()=>({peakN:Math.round(window.take.peakTension),low:window.take.low}))
+  report.fall={dropM:before.hip[1]-fall.low,peakN:fall.peakN,afterRegrip:back.status}
+  assert.ok(report.fall.dropM>.45 && fall.peakN>480)
+  console.log('Drag, miss, catch and recovery:',report.fall)
+
+  report.ascents=[]
+  for(let n=1;n<=2;n++) {
+    await reset(true)
+    const run={attempt:n,placements:[]}
+    for(const [j,[i,x,y]] of moves.entries()) {
+      const hover=await reach(i,x,y,n===2)
+      if(n===2) await page.mouse.up()
+      else await page.mouse.click(hover.u,hover.v)
+      await seconds(.62)
+      const s=await state(), limb=s.limbs[i]
+      const error=Math.hypot(limb.tip[0]-x,limb.tip[1]-y)
+      if(!limb.on || error>.017 || s.moves!==j+1 || s.falls!==0) {
+        await capture(`missed-${n}-${j+1}`)
+        throw Error(`Run ${n}, placement ${j+1} (${i} ${x}, ${y}): ${s.status}, ${s.moves} placements, tip ${limb.tip}`)
+      }
+      run.placements.push({limb:i,grip:limb.grip,hover:hover.tip,tip:limb.tip,loadN:Math.round(limb.load)})
+      if(n===1 && [4,16,24,27].includes(j+1)) {
+        await clear()
+        await capture(`move-${j+1}`)
+      }
+    }
+    await clear()
+    await seconds(.46)
+    const end=await state()
+    assert.equal(end.status,'sent')
+    assert.equal(end.moves,moves.length)
+    assert.equal(end.falls,0)
+    assert.equal(await page.locator('#readout strong').textContent(),'Belay reached')
+    await capture(`finish-${n}`)
+    const times=end.frames.sort((a,b)=>a-b)
+    Object.assign(run,{finish:end.status,moves:end.moves,falls:end.falls,seconds:end.time,
+      buffer:end.size,medianMs:times[Math.floor(times.length*.5)],p95Ms:times[Math.floor(times.length*.95)]})
+    report.ascents.push(run)
+    console.log(`Ascent ${n}: ${run.finish}, ${run.moves} placements, ${run.falls} falls, ${run.medianMs.toFixed(1)} ms median`)
+    if(n===1 && video) {
+      const download=page.waitForEvent('download')
+      await page.evaluate(()=>window.take.recorder.stop())
+      await (await download).saveAs(`${out}/climb.webm`)
+    }
+  }
+  report.audio={muted,peak:await page.evaluate(()=>window.take.peak)}
+  assert.ok(report.audio.peak>0 && report.audio.peak<1)
+  await reset()
+  // The pixel budget gives a fractional scale at this aspect ratio. A
+  // rounded-up viewport would duplicate a column of depth in the AO pass.
+  await page.setViewportSize({width:2304,height:1500})
+  await seconds(.2)
+  report.resize=await page.evaluate(()=>{
+    const gl=document.querySelector('canvas').getContext('webgl2')
+    return {buffer:window.pitch.read().size,viewport:Array.from(gl.getParameter(gl.VIEWPORT)).slice(2)}
+  })
+  assert.deepEqual(report.resize.viewport,report.resize.buffer)
+  await writeFile(`${out}/playtest.json`,JSON.stringify(report,null,2)+'\n')
+  console.log(`Verified final reset. Evidence: ${out}`)
+},url)

@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Ray, Vector3 } from 'three'
+import { Belay } from '../src/belay'
+import { Climb, step } from '../src/climb'
+import type { Granite, Contact } from '../src/geology'
+import { reach, upper, lower } from '../src/anatomy'
+import type { Limb } from '../src/rig'
+import { rock as wall, station } from './granite'
+
+const limbs: Limb[] = [0, 1, 2, 3]
+
+function setup() {
+  const rope = new Belay(wall.height, station)
+  const climb = new Climb(wall, rope)
+  return { wall, rope, climb }
+}
+
+function tickFor(climb: Climb, frames: number) {
+  for (let i = 0; i < frames; i++) climb.tick(step)
+}
+
+function sampleContacts(wall: Granite, limb: Limb, around: Vector3, radius: number, spacing: number) {
+  const out: Contact[] = []
+  for (let dx = -radius; dx <= radius; dx += spacing) {
+    for (let dy = -radius; dy <= radius; dy += spacing) {
+      const x = around.x + dx
+      const y = around.y + dy
+      if (Math.abs(x) > 1.76 || y < -2.2 || y > 5.55) continue
+      out.push(wall.contact(x, y, limb >= 2))
+    }
+  }
+  return out
+}
+
+function rankPreview(climb: Climb, limb: Limb, contact: Contact) {
+  const preview = climb.preview(limb, contact)
+  const score = preview === 'good' ? 3 : preview === 'thin' ? 2 : preview === 'poor' ? 1 : 0
+  return { preview, score }
+}
+
+function findStrongTarget(climb: Climb, limb: Limb, minDistance: number) {
+  const current = climb.supports[limb].patch
+  if (!current) throw new Error(`Limb ${limb} is not planted`)
+  const candidates = sampleContacts(climb.wall, limb, current.point, .36, .02)
+  let best: Contact | null = null
+  let bestScore = -1
+  for (const c of candidates) {
+    const moveDistance = c.point.distanceTo(current.point)
+    if (moveDistance < minDistance) continue
+    const { score } = rankPreview(climb, limb, c)
+    if (score < 2) continue
+    const weighted = score * 10 + c.purchase - moveDistance * .5
+    if (weighted > bestScore) {
+      bestScore = weighted
+      best = c
+    }
+  }
+  if (!best) throw new Error(`No strong target found for limb ${limb}`)
+  return best
+}
+
+function findPoorNearStrong(climb: Climb, limb: Limb, strong: Contact) {
+  const nearby = sampleContacts(climb.wall, limb, strong.point, .14, .01)
+  let picked: Contact | null = null
+  let nearest = Infinity
+  for (const c of nearby) {
+    const { preview } = rankPreview(climb, limb, c)
+    if (preview !== 'poor') continue
+    const d = c.point.distanceTo(strong.point)
+    if (d < .03 || d > .18) continue
+    if (d < nearest) {
+      nearest = d
+      picked = c
+    }
+  }
+  if (!picked) throw new Error(`No poor patch found near strong patch for limb ${limb}`)
+  return picked
+}
+
+function placeWithControls(climb: Climb, limb: Limb, target: Contact, aimFrames = 10, settleFrames = 260) {
+  climb.lift(limb)
+  for (let i = 0; i < aimFrames; i++) {
+    climb.aim(limb, target)
+    climb.tick(step)
+  }
+  climb.place(limb)
+  let committed = false
+  for (let i = 0; i < settleFrames; i++) {
+    climb.tick(step)
+    if (climb.movements[limb] === null) {
+      committed = true
+      break
+    }
+  }
+  if (!committed) throw new Error(`Movement for limb ${limb} did not resolve`)
+  const planted = climb.supports[limb].patch
+  return {
+    planted,
+    plantedDistance: planted ? planted.point.distanceTo(target.point) : Infinity,
+    stillContact: climb.pose.limbs[limb].contact,
+  }
+}
+
+function segmentLengthInvariants(climb: Climb, tolerance = .09) {
+  for (const i of limbs) {
+    const chain = climb.pose.limbs[i]
+    const upperLength = chain.root.distanceTo(chain.bend)
+    const lowerLength = chain.bend.distanceTo(chain.end)
+    assert.ok(Math.abs(upperLength - upper[i]) < tolerance, `upper segment drifted for limb ${i}: ${upperLength}`)
+    assert.ok(Math.abs(lowerLength - lower[i]) < tolerance, `lower segment drifted for limb ${i}: ${lowerLength}`)
+    const jointLength = chain.root.distanceTo(chain.end)
+    assert.ok(jointLength <= reach[i] + .045, `joint overstretched for limb ${i}: ${jointLength}`)
+  }
+}
+
+test('holds strongly over time, keeps planted contacts and supports hand/foot shifts', () => {
+  const { climb } = setup()
+  tickFor(climb, 120)
+  for (const i of limbs) assert.ok(climb.pose.limbs[i].contact, `expected initial contact for limb ${i}`)
+
+  const handTarget = findStrongTarget(climb, 1, .045)
+  const footTarget = findStrongTarget(climb, 3, .04)
+  const beforeMoves = climb.moves
+  const handPlacement = placeWithControls(climb, 1, handTarget)
+  const footPlacement = placeWithControls(climb, 3, footTarget)
+
+  assert.ok(handPlacement.stillContact, 'hand lost contact after a strong shift')
+  assert.ok(footPlacement.stillContact, 'foot lost contact after a strong shift')
+  assert.ok(handPlacement.plantedDistance < .03, `hand failed to plant near target: ${handPlacement.plantedDistance}`)
+  assert.ok(footPlacement.plantedDistance < .03, `foot failed to plant near target: ${footPlacement.plantedDistance}`)
+  assert.ok(climb.moves >= beforeMoves + 1, 'expected at least one completed placement to count as a move')
+
+  tickFor(climb, 420)
+  assert.equal(climb.status, 'climbing')
+  for (const i of [1, 3] as const) {
+    const support = climb.supports[i].patch
+    assert.ok(support, `limb ${i} support vanished during hold`)
+    assert.ok(climb.pose.limbs[i].contact, `limb ${i} lost planted contact during hold`)
+  }
+  segmentLengthInvariants(climb)
+})
+
+test('smooth nearby patch fails while neighboring stronger grip succeeds', () => {
+  const { climb } = setup()
+  tickFor(climb, 120)
+  const limb: Limb = 0
+  const strong = findStrongTarget(climb, limb, .04)
+  const poor = findPoorNearStrong(climb, limb, strong)
+
+  const poorResult = placeWithControls(climb, limb, poor, 8, 340)
+  const plantedPoor = poorResult.planted && poorResult.planted.point.distanceTo(poor.point) < .025
+  assert.ok(!plantedPoor, 'smooth/poor patch should not become a planted hold')
+
+  const strongResult = placeWithControls(climb, limb, strong, 8, 340)
+  assert.ok(strongResult.planted, 'strong patch should produce a planted hold')
+  assert.ok(strongResult.stillContact, 'limb should remain in contact on strong patch')
+  assert.ok(strongResult.plantedDistance < .03, `strong patch planted too far from target: ${strongResult.plantedDistance}`)
+})
+
+test('voluntary letGo falls onto rope catch, then reset restores recoverable climbing state', () => {
+  const { climb, rope } = setup()
+  tickFor(climb, 120)
+  const startY = climb.pose.pelvis.y
+  climb.letGo()
+  for (const i of limbs) assert.equal(climb.pose.limbs[i].contact, false, `limb ${i} should release on letGo`)
+
+  let peakTension = 0
+  let caughtAt = -1
+  for (let i = 0; i < 1400; i++) {
+    climb.tick(step)
+    peakTension = Math.max(peakTension, rope.tension)
+    if (caughtAt < 0 && climb.status === 'caught') {
+      caughtAt = i
+      break
+    }
+  }
+
+  assert.ok(peakTension > 480, `rope never loaded enough for a catch: ${peakTension}`)
+  assert.ok(caughtAt >= 0, `climber never transitioned to caught (peak tension ${peakTension})`)
+  assert.ok(climb.pose.pelvis.y < startY - .45, `fall was too small before catch: start=${startY} now=${climb.pose.pelvis.y}`)
+  assert.equal(climb.falls, 1)
+
+  climb.reset()
+  assert.equal(climb.status, 'climbing')
+  assert.equal(climb.time, 0)
+  assert.equal(climb.falls, 0)
+  assert.equal(climb.moves, 0)
+  assert.equal(rope.tension, 0)
+  for (const i of limbs) assert.ok(climb.pose.limbs[i].contact, `limb ${i} did not recover contact after reset`)
+
+  const recoveryTarget = findStrongTarget(climb, 1, .04)
+  const recovery = placeWithControls(climb, 1, recoveryTarget)
+  assert.ok(recovery.stillContact && recovery.plantedDistance < .03, 'post-reset control placement did not recover')
+})
+
+test('granite contact patch aligns with physical surface and ray-hit triangle height', () => {
+  const { wall } = setup()
+  const probes = [
+    { x: -.72, y: .35, foot: false },
+    { x: -.22, y: 1.62, foot: true },
+    { x: .31, y: 2.42, foot: false },
+    { x: -.56, y: 3.18, foot: true },
+  ]
+  for (const probe of probes) {
+    const patch = wall.contact(probe.x, probe.y, probe.foot)
+    const directHeight = wall.height(probe.x, probe.y)
+    assert.ok(Math.abs(patch.point.z - directHeight) < 1e-9, `contact height mismatch at (${probe.x}, ${probe.y})`)
+    assert.ok(Number.isFinite(patch.normal.lengthSq()) && patch.normal.length() > .99, 'contact normal should be unit length')
+    const ray = new Ray(new Vector3(probe.x, probe.y, directHeight + 1.2), new Vector3(0, 0, -1))
+    const hit = wall.ray(ray, 3)
+    assert.ok(hit, `ray missed wall at probe (${probe.x}, ${probe.y})`)
+    if (!hit) continue
+    assert.ok(Math.abs(hit.point.z - patch.point.z) < 1e-4, `ray/patch triangle height mismatch at (${probe.x}, ${probe.y})`)
+  }
+})

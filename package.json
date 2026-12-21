@@ -1,0 +1,27 @@
+{
+  "name": "above-the-merced",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "playtest": "node tools/playtest.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0",
+    "three-mesh-bvh": "0.10.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@types/three": "0.187.0",
+    "meshoptimizer": "1.1.1",
+    "playwright": "1.66.1",
+    "sharp": "^0.34.5",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3",
+    "vite": "8.4.5"
+  }
+}

@@ -1,0 +1,387 @@
+import { Vector2, Vector3 } from 'three'
+import { clamp } from './geology'
+import { limbs, type Limb } from './rig'
+import { ClimbingPad } from './gamepad'
+import { Steering } from './steering'
+import type { Climb } from './climb'
+import type { CameraRig } from './camera'
+import type { Foley } from './foley'
+
+const bindings = ['KeyW','KeyD','KeyA','KeyS']
+const names = ['Left hand','Right hand','Left foot','Right foot']
+const screen=new Vector3(), midpoint=new Vector3()
+const element=(id:string)=>document.getElementById(id)!
+type Action='look'|'pan'|'limb'|'lean'|'grip'|'back'
+
+export class Input {
+  private dialog=document.querySelector('dialog')!
+  private help=element('help')
+  private hint=element('hint')
+  private readout=element('readout')
+  private marker=element('mark')
+  private key=new Set<string>()
+  private pad=new ClimbingPad()
+  private padMode=false
+  private padBack=false
+  private padPush=false
+  private padAvailable=!!navigator.getGamepads
+  readonly steering:Steering
+  private active:Action|null=null
+  private touch:Limb|null=null
+  private pointing=false
+  private armed=false
+  private waitForNeutral=false
+  private tap=''
+  private ignoreBack=false
+  private backTime=0
+  private wheelTime=-1
+  private revealUntil=0
+  private hoverUntil=0
+  private wasMoving=false
+  private id=-1
+  private cursor=new Vector2(-1,-1)
+  private down=new Vector2()
+  private muted=false
+  private message=''
+  private interacted=false
+  private suspended=false
+  private pointerInside=false
+  get paused() { return this.dialog.open || this.suspended }
+  constructor(
+    private canvas:HTMLCanvasElement,private game:Climb, private rig:CameraRig,
+    private sound:Foley,private restart:()=>void
+  ) {
+    this.steering=new Steering(game)
+    this.help.hidden=this.hint.hidden=false
+    canvas.oncontextmenu=e=>e.preventDefault()
+    canvas.onpointerdown=e=>this.begin(e)
+    canvas.onpointermove=e=>this.move(e)
+    canvas.onpointerup=e=>this.end(e)
+    canvas.onpointerleave=()=>{this.pointerInside=false}
+    canvas.onpointercancel=canvas.onlostpointercapture=e=>{ if(e.pointerId===this.id) this.clear() }
+    canvas.onwheel=e=>{
+      e.preventDefault()
+      if(this.paused || !e.deltaY) return
+      if(this.key.has('Space')) {
+        // A trackpad sends many events for one notch.
+        if(this.wheelTime<0 || e.timeStamp-this.wheelTime>105) {
+          this.choose(((this.steering.selected+4+Math.sign(e.deltaY))%4) as Limb)
+          this.wheelTime=e.timeStamp
+        }
+      } else if(!this.pointing) this.rig.zoom(clamp(e.deltaY*(e.deltaMode===1?21:1),-250,250))
+    }
+    window.onkeydown=e=>this.press(e)
+    window.onkeyup=e=>{
+      if(e.code==='KeyF' && this.key.has(e.code) && !this.paused) this.game.push()
+      this.key.delete(e.code)
+      if(!bindings.some(k=>this.key.has(k)) && !this.pad.move.lengthSq()) this.waitForNeutral=false
+    }
+    window.onblur=()=>{this.clear(); this.suspended=true; this.sound.pause(true)}
+    window.onfocus=()=>{this.suspended=false; this.sound.pause(this.paused)}
+    document.onvisibilitychange=()=>{
+      if(document.hidden) this.clear()
+      this.suspended=document.hidden
+      this.sound.pause(this.paused)
+    }
+    this.help.onclick=()=>this.menu()
+    element('back').onclick=()=>this.menu()
+    element('audio').onclick=()=>this.toggleSound()
+    this.dialog.oncancel=e=>{e.preventDefault();this.menu()}
+    this.dialog.onclick=e=>{if(e.target===this.dialog) {
+      const b=this.dialog.getBoundingClientRect()
+      if(e.clientX<b.x||e.clientX>b.right||e.clientY<b.y||e.clientY>b.bottom) this.menu()
+    }}
+  }
+
+  private menu() {
+    this.clear()
+    this.sound.unlock()
+    if(this.dialog.open) {
+      this.dialog.close()
+      this.canvas.focus()
+    } else {
+      this.dialog.showModal()
+    }
+    this.sound.pause(this.paused)
+  }
+  private toggleSound() {
+    this.muted=!this.muted
+    this.sound.mute(this.muted)
+    element('audio').textContent=this.muted?'Sound off':'Sound on'
+  }
+  private clear() {
+    this.active=this.touch=null
+    this.pointing=this.armed=this.padBack=this.padPush=false
+    this.tap=''
+    this.backTime=this.revealUntil=0
+    const pointer=this.id
+    this.id=-1
+    if(pointer!==-1 && this.canvas.hasPointerCapture(pointer)) this.canvas.releasePointerCapture(pointer)
+    this.key.clear()
+    this.pad.reset()
+    this.rig.locked=this.rig.scoping=false
+    this.steering.cancel()
+    this.marker.hidden=true
+    this.canvas.removeAttribute('data-aim')
+  }
+  private reset() {
+    this.clear()
+    this.steering.reset()
+    this.restart()
+    this.message=''
+    this.readout.hidden=true
+    this.wasMoving=this.waitForNeutral=false
+  }
+  private device(pad:boolean) {
+    if(this.padMode===pad) return
+    this.padMode=pad
+    element('keys').hidden=pad
+    element('buttons').hidden=!pad
+  }
+  private choose(i:Limb,mouse=true) {
+    this.steering.select(i)
+    this.armed=mouse
+    this.pointing=false
+    // After a catch, the rope still swings while choosing the next hold.
+    this.rig.locked=mouse && this.game.status==='caught'
+    this.interacted=true
+    this.revealUntil=this.game.time+1.5
+  }
+  private finish() {
+    if(!this.steering.grip()) return
+    this.rig.locked=this.pointing=this.armed=false
+    this.waitForNeutral=true
+  }
+  private back() {
+    this.steering.cancel(true)
+    this.rig.locked=this.pointing=this.armed=false
+    this.waitForNeutral=true
+    this.backTime=0
+  }
+  private press(e:KeyboardEvent) {
+    if(e.ctrlKey||e.metaKey||e.altKey) return
+    if(e.key==='Escape' && this.dialog.open) return // native dialog cancel
+    if(e.code==='KeyH'||e.key==='?'||e.key==='Escape') {
+      e.preventDefault()
+      if(e.repeat) return
+      this.device(false)
+      if(e.key==='Escape' && (this.steering.manual!==null || this.steering.live!==null || this.active)) this.clear()
+      else this.menu()
+      return
+    }
+    if(this.paused) return
+    if(e.code==='Space' || e.code==='Tab' || e.code.startsWith('Arrow')) e.preventDefault()
+    if(e.repeat) return
+    this.device(false)
+    this.key.add(e.code)
+    this.sound.unlock()
+    const id=bindings.indexOf(e.code) as Limb|-1
+    if(e.code==='KeyR') {
+      this.reset()
+    } else if(e.code==='KeyX') {
+      this.clear()
+      this.game.letGo()
+    } else if(e.code==='KeyM') {
+      this.toggleSound()
+    } else if(e.code==='KeyF') {
+      this.game.charging=true
+    } else if(!this.active) {
+      if(e.code==='KeyV'||e.code==='KeyC') this.rig.locked=false
+      if(e.code==='KeyV') this.rig.pov(this.game.pose)
+      if(e.code==='KeyC') this.rig.front()
+      if(e.code==='KeyQ') this.game.shakeOut()
+      if(e.code==='Space') this.wheelTime=-1
+      if(id!==-1 && this.key.has('Space')) {
+        this.choose(id)
+        this.waitForNeutral=true
+      } else if(id!==-1 && !this.waitForNeutral) this.tap=e.code
+    }
+  }
+
+  // Aim through the character. Only the actual finite rock triangles respond.
+  private target(i:Limb) {
+    const hit=this.rig.pick(this.cursor.x,this.cursor.y)?.point
+    if(!hit || Math.abs(hit.x)>1.8 || hit.y< -2.3 || hit.y>5.65) return null
+    const patch=this.game.wall.contact(hit.x,hit.y,i>=2)
+    return Math.abs(hit.z-patch.point.z)<.019 ? patch : null
+  }
+  private closest() {
+    let pick:Limb|null=null, range=clamp(innerHeight*.06,30,61)
+    for(const i of limbs) {
+      const c=this.game.pose.limbs[i]
+      for (const fraction of [.12,.59,.9]) {
+        midpoint.lerpVectors(c.tip,c.end,fraction)
+        this.rig.project(midpoint,screen)
+        const d=Math.hypot(screen.x-this.cursor.x,screen.y-this.cursor.y)
+        if(d<range && Math.abs(screen.z)<1) { pick=i;range=d }
+      }
+    }
+    return pick
+  }
+  private begin(e:PointerEvent) {
+    if(this.paused||this.id!==-1) return
+    this.device(false)
+    this.canvas.focus()
+    this.sound.unlock()
+    this.canvas.setPointerCapture(e.pointerId)
+    this.id=e.pointerId
+    this.cursor.set(e.clientX,e.clientY)
+    this.down.copy(this.cursor)
+    this.pointerInside=true
+    this.touch=null
+    if(e.altKey||e.button===1) this.active='pan'
+    else if(this.game.status==='sent' || this.rig.scoping) this.active='look'
+    else if(e.button===2) this.active='back'
+    else if(e.shiftKey) this.active='lean'
+    else if(this.steering.live!==null) this.active='grip'
+    else if((this.touch=this.closest())!==null) {
+      this.active='limb'
+      this.interacted=true
+    } else this.active='look'
+  }
+  private follow() {
+    const i=this.steering.selected
+    const patch=this.target(i)
+    if(!this.pointing && this.active!=='limb' && this.game.preview(i,patch)==='out') return
+    this.steering.point(patch)
+    this.rig.locked=this.pointing=this.steering.live!==null
+  }
+  private move(e:PointerEvent) {
+    if(this.paused || (this.id!==-1 && e.pointerId!==this.id)) return
+    this.pointerInside=true
+    const dx=e.clientX-this.cursor.x, dy=e.clientY-this.cursor.y
+    this.cursor.set(e.clientX,e.clientY)
+    if(!dx && !dy) return
+    this.hoverUntil=this.game.time+1.2
+    if(this.active==='back' && this.cursor.distanceTo(this.down)>5) {
+      this.active='look'
+      this.backTime=0
+    }
+    if(this.active==='limb') {
+      if(!this.pointing && this.cursor.distanceTo(this.down)>3) this.choose(this.touch!)
+      if(this.armed) this.follow()
+    } else if(this.active==='look'||this.active==='pan') {
+      this.rig.locked=false
+      this.rig.rotate(dx,dy,this.active==='pan')
+    } else if(this.active==='lean') {
+      this.game.lean.set(clamp((e.clientX-this.down.x)/115,-1,1),clamp((this.down.y-e.clientY)/115,-1,1))
+    } else if(!this.active && this.armed && !this.key.has('Space') && !this.rig.scoping) {
+      this.follow()
+    }
+  }
+  private end(e:PointerEvent) {
+    if(e.pointerId!==this.id) return
+    this.move(e)
+    if(this.active==='back') this.back()
+    else if(this.active==='grip' || this.active==='limb' && this.pointing) this.finish()
+    else if(this.active==='limb' && this.touch!==null) this.choose(this.touch)
+    this.touch=this.active=null
+    this.id=-1
+    this.canvas.releasePointerCapture(e.pointerId)
+    if(e.pointerType==='touch') this.pointerInside=false
+  }
+
+  // Poll button edges once per display frame, including Start while paused.
+  poll(dt:number) {
+    if(this.suspended || !this.padAvailable) return
+    const pad=this.pad, connected=pad.connected
+    try { pad.poll(navigator.getGamepads()) }
+    catch { this.padAvailable=false; return } // embedded page without gamepad permission
+    if(!pad.connected) {
+      if(connected && this.padMode) { this.clear(); this.device(false) }
+      return
+    }
+    if(pad.active) this.device(true)
+    if(pad.pause) { this.menu(); return }
+    if(this.paused) return
+    if(pad.restart) { this.reset(); return }
+    if(pad.pick!==null) this.choose(pad.pick,false)
+    if(pad.grip) this.finish()
+    if(pad.rest) this.game.shakeOut()
+    if(pad.push && !this.padPush) this.game.charging=true
+    if(!pad.push && this.padPush) this.game.push()
+    if(!pad.cancel) this.ignoreBack=false
+    if(!pad.cancel && this.padBack) this.back()
+    this.padPush=pad.push
+    this.padBack=pad.cancel && !this.ignoreBack
+    if(pad.look.lengthSq() && !this.pointing) this.rig.rotate(pad.look.x*dt*420,pad.look.y*dt*360)
+  }
+
+  step(dt:number) {
+    const tap=this.tap
+    this.tap=''
+    const has=(key:string)=>Number(this.key.has(key)||tap===key)
+    if(this.game.status==='falling' && (this.armed || this.rig.locked)) this.clear()
+    if(this.active!=='lean') {
+      this.game.lean.set(has('ArrowRight')-has('ArrowLeft'),has('ArrowUp')-has('ArrowDown'))
+    }
+    if(this.active==='back'||this.padBack) {
+      this.backTime+=dt
+      if(this.backTime>=.6) {
+        this.ignoreBack=this.padBack
+        this.clear()
+        this.game.letGo()
+      }
+      return
+    }
+    this.rig.scoping=this.key.has('Tab')||this.pad.scope
+    const x=has('KeyD')-has('KeyA')+this.pad.move.x, y=has('KeyW')-has('KeyS')+this.pad.move.y
+    if(!x && !y) this.waitForNeutral=false
+    if(this.key.has('Space') || this.pad.selecting) {
+      this.waitForNeutral=true
+      return
+    }
+    if(this.waitForNeutral || this.active || this.rig.scoping) return
+    if(x || y) {
+      this.interacted=true
+      this.armed=this.pointing=this.rig.locked=false
+    }
+    this.steering.drive(x,y,dt)
+    const i=this.steering.live
+    if(i!==null && (x||y) && !this.pad.look.lengthSq()) this.rig.follow(this.game.pose.limbs[i].tip,dt)
+    if(i!==null && this.armed && !this.pointing) this.rig.locked=this.pointing=true
+  }
+  private mark(state:string,x:number,y:number,label:string) {
+    this.marker.hidden=false
+    this.marker.dataset.state=state
+    this.marker.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`
+    const text=this.marker.lastElementChild!
+    if(text.textContent!==label) text.textContent=label
+  }
+  draw() {
+    const {status,time}=this.game
+    const ready=status!=='sent' && !this.paused
+    const i=this.steering.live
+    const choosing=this.key.has('Space')||this.pad.selecting
+    const moving=this.game.moving!==null
+    if(this.wasMoving && !moving) this.revealUntil=time+1.1
+    this.wasMoving=moving
+    const hover=!this.active && this.pointerInside && time<this.hoverUntil && !this.padMode ? this.closest() : null
+    const show=choosing||time<this.revealUntil ? this.steering.selected : hover
+    if(ready && !this.rig.scoping && i!==null && !choosing) {
+      const candidate=this.game.movements[i]!.target
+      const quality=this.game.preview(i,candidate)
+      const caption=quality==='poor'?'No grip':quality==='out'?'Out of reach':candidate!.grip
+      this.rig.project(candidate?.point??this.game.pose.limbs[i].tip,screen)
+      this.mark(quality,screen.x,screen.y,caption)
+    } else if(ready && !this.rig.scoping && show!==null && (!moving||choosing)) {
+      const c=this.game.pose.limbs[show]
+      this.rig.project(midpoint.lerpVectors(c.tip,c.end,.39),screen)
+      this.mark('limb',screen.x,screen.y,choosing||this.steering.manual!==null?names[show]:'')
+    } else this.marker.hidden=true
+    this.canvas.toggleAttribute('data-aim',this.pointing && ready && i!==null)
+    const fade=this.interacted || time>6.8 || status!=='climbing'
+    this.hint.classList.toggle('fade',fade)
+    this.help.classList.toggle('fade',fade)
+    const msg=status==='sent'?'sent':status==='caught' && i===null?'caught':''
+    if(this.message!==msg) {
+      this.message=msg
+      this.readout.hidden=!msg
+      this.readout.firstElementChild!.textContent=msg==='sent'?'Belay reached':msg==='caught'?'On the rope':''
+      const reset=this.padMode?'Back':'R'
+      this.readout.lastElementChild!.textContent=msg==='sent'?
+        `${this.game.moves} placements  ·  ${reset} to climb again` :
+        `Reach back to the rock or press ${reset} to retry`
+    }
+  }
+}
