@@ -1,5 +1,5 @@
 import { Vector2, Vector3 } from 'three'
-import { Anatomy, footDrop, reach } from './anatomy'
+import { Anatomy, reach } from './anatomy'
 import { clamp, mix, ramp } from '../../core/math'
 import { Granite, type Contact } from '../rock'
 import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
@@ -163,7 +163,7 @@ export class Climb {
     const a = this.pose.limbs[i]
     const point = contact.point
     if (abs(point.x) > 1.78 || point.y > 5.6 || point.y < -2.25) return 'out'
-    if (i >= 2 && point.y > a.root.y - footDrop + 0.004) return 'out'
+    if (i >= 2 && point.y > this.body.maxToeHeight(i, point.x) + 0.004) return 'out'
     this.body.joint(i, point, targetJoint)
     const range = a.root.distanceTo(targetJoint)
     const lower = i < 2 ? 0.158 : 0.279
@@ -400,9 +400,12 @@ export class Climb {
         wish.x += s * max(0, 0.25 - s * (wish.x - a.root.x)) * around
         wish.z = mix(wish.z, a.root.z + 0.14, around)
       }
-      if (!hand && wish.y > a.root.y - footDrop) {
-        wish.y = a.root.y - footDrop
-        wish.z = this.wall.height(wish.x, wish.y)
+      if (!hand) {
+        const height = this.body.maxToeHeight(i, wish.x)
+        if (wish.y > height) {
+          wish.y = height
+          wish.z = this.wall.height(wish.x, wish.y)
+        }
       }
       const d = point.distanceTo(wish)
       if (!m.commit) {

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { lower, upper } from '../anatomy'
 import { Climb, step } from '../climb'
 import { Belay } from '../../rope'
 import { Steering } from '../steering'
@@ -100,17 +101,19 @@ test('a manual hand can be steered and interrupted without lifting a second limb
   assert.equal(game.moves, 0)
 })
 
-test('a small hip rise lets the left shoe use the next jam but no higher shelf', () => {
+test('a raised left hip gives the outboard shoe room above the jam but still limits the step', () => {
   const { game, input, run, limbs } = start()
   const anchors = limbs.map((c) => c.tip.clone()),
     leg = limbs[2]
   input.select(2)
-  input.point(rock.contact(-0.33, 0.98, true))
+  input.point(rock.contact(-0.33, 1.12, true))
   run(145)
 
-  assert.ok(leg.tip.y > 0.92 && leg.tip.y < 0.945)
+  assert.ok(leg.tip.y > 0.98 && leg.tip.y < 1.02)
   assert.ok(leg.root.y > game.pose.pelvis.y + 0.014)
-  assert.ok(leg.end.y < leg.root.y && leg.bend.y > leg.end.y + 0.15)
+  const slope = (leg.root.y - limbs[3].root.y) / (leg.root.x - limbs[3].root.x)
+  assert.ok(leg.end.y < leg.root.y + slope * (leg.end.x - leg.root.x))
+  assert.ok(leg.bend.y > leg.end.y + 0.15)
   assert.equal(input.grip(), false)
   const jam = rock.contact(-0.33, 0.92, true)
   input.point(jam)
@@ -120,6 +123,48 @@ test('a small hip rise lets the left shoe use the next jam but no higher shelf',
   run(160)
   assert.ok(leg.contact && leg.tip.equals(jam.point))
   for (const i of [0, 1, 3]) assert.ok(limbs[i].contact && limbs[i].tip.equals(anchors[i]))
+})
+
+test('with both hands left, a right foothold too high in close becomes reachable farther out', () => {
+  const { game, input, run, limbs } = start()
+  for (const [hand, x, y] of [
+    [0, -0.53, 1.41],
+    [1, -0.4, 1.395],
+  ] as const) {
+    input.select(hand)
+    input.point(rock.contact(x, y, false))
+    run(90)
+    assert.ok(input.grip())
+    run(120)
+  }
+  const anchors = limbs.slice(0, 3).map((limb) => limb.tip.clone())
+  const leg = limbs[3]
+  input.select(3)
+  const near = rock.contact(0.06, 0.87, true)
+  input.point(near)
+  run(135)
+  const low = leg.tip.y
+  assert.equal(game.preview(3, near), 'out')
+  assert.equal(input.grip(), false)
+  input.point(rock.contact(0.31, 0.87, true))
+  run(90)
+  const middle = leg.tip.y
+  assert.ok(middle > low + 0.035)
+  const wide = rock.contact(0.56, 0.87, true)
+  input.point(wide)
+  run(120)
+  assert.ok(leg.tip.y > middle + 0.02 && Math.abs(leg.tip.y - wide.point.y) < 0.003)
+  assert.ok(!leg.contact && leg.root.y > limbs[2].root.y)
+  assert.equal(game.preview(3, wide), 'good')
+  assert.ok(input.grip())
+  run(180)
+  assert.ok(leg.contact && leg.tip.equals(wide.point))
+  assert.ok(leg.bend.y > leg.end.y + 0.1)
+  assert.ok(Math.abs(leg.root.distanceTo(leg.bend) - upper[3]) < 1e-6)
+  assert.ok(Math.abs(leg.bend.distanceTo(leg.end) - lower[3]) < 1e-6)
+  assert.ok(anchors.every((point, i) => limbs[i].contact && point.equals(limbs[i].tip)))
+  assert.equal(game.moves, 3)
+  assert.equal(game.falls, 0)
 })
 
 test('an impossibly high step stops at the hip, stays steerable, then takes a lower foothold', () => {

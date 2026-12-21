@@ -9,8 +9,7 @@ export const upper = [0.311, 0.311, 0.437, 0.437]
 export const lower = [0.264, 0.264, 0.423, 0.423]
 export const reach = [0.572, 0.572, 0.856, 0.856]
 const folded = [0.161, 0.161, 0.287, 0.287]
-
-export const footDrop = 0.11
+const footDrop = 0.11
 
 const q = new Quaternion(),
   rotation = new Euler()
@@ -207,6 +206,17 @@ export class Anatomy {
     }
   }
 
+  maxToeHeight(i: Limb, x: number, centre = this.pose.pelvis) {
+    const { pelvis, limbs } = this.pose
+    const hip = limbs[i].root
+    const s = side(i)
+    const width = s * (hip.x - pelvis.x)
+    const rise = hip.y - pelvis.y
+    const slope = clamp(rise / max(0.001, width), 0, 0.3)
+    const extension = max(0, s * (x - centre.x) - width - folded[i])
+    return centre.y + rise - footDrop + slope * extension
+  }
+
   project(position: Vector3) {
     const p = this.pose
     this.previous.copy(position)
@@ -219,7 +229,7 @@ export class Anatomy {
         const d = correction.length()
         if (d > reach[i] || d < folded[i])
           position.addScaledVector(correction, (clamp(d, folded[i], reach[i]) - d) / max(0.001, d))
-        if (i >= 2) position.y = max(position.y, c.tip.y + footDrop + p.pelvis.y - c.root.y)
+        if (i >= 2) position.y += max(0, c.tip.y - this.maxToeHeight(i, c.tip.x, position))
       }
       position.z = max(position.z, this.clearance(position.x, position.y))
     }

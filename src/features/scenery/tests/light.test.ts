@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DirectionalLight, Vector3 } from 'three'
-import { aimShadow } from '../light'
+import { aimShadow, sunDirection } from '../light'
+
+test('a three-centimetre lip casts a distinct, short shadow down the wall throughout the sun cycle', () => {
+  const direction = new Vector3()
+  for (let t = 0; t <= 900; t += 15) {
+    sunDirection(t, direction)
+    const { x, y, z } = direction
+    const shadow = (0.03 * Math.hypot(x, y)) / z
+    assert.ok(y > 0 && shadow > 0.05 && shadow < 0.16, `${shadow} m at ${t} s`)
+  }
+})
 
 test('weight shifts move the sun shadow map by whole texels instead of shimmering over stationary stone', () => {
   const sun = new DirectionalLight()

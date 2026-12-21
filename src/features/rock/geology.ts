@@ -1,8 +1,9 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
+import { type BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import type { Grip } from '../../core/rig'
 import { clamp, mix, ramp } from '../../core/math'
 import { shelves } from './shelves'
+import { surfaceGrid } from './surface'
 
 const { abs, min, max, floor, exp } = Math
 
@@ -28,7 +29,7 @@ function kink(t: number, seed: number) {
 }
 
 function plate(d: number, bevel: number, run: number) {
-  return clamp(0.5 + d / bevel) * clamp(1 - d / run)
+  return ramp(-0.68 * bevel, 0.68 * bevel, d) * clamp(1 - d / run)
 }
 
 export const shearUV = [0.199, 0.096, 0.186, 0.507] as const
@@ -69,7 +70,7 @@ function split(y: number) {
   return -0.44 + 0.153 * y + 0.065 * noise(y * 1.26, 8.2) + 0.022 * kink(y * 3.6, -2)
 }
 function joint(d: number, aperture: number, depth: number) {
-  const crack = clamp(0.5 + (aperture - abs(d)) / 0.016)
+  const crack = ramp(-0.011, 0.011, aperture - abs(d))
   return depth * (0.32 * plate(-d - aperture, 0.019, 0.151) - crack)
 }
 
@@ -89,6 +90,47 @@ function fractures(x: number, y: number, chip: number) {
     joint(upper, 0.011 - 0.26 * chip, 0.039) * ramp(3.18, 3.55, y) * ramp(4.16, 3.87, y) +
     joint(branch, opening, 0.042) * ramp(2.04, 2.41, y) * ramp(3.01, 2.79, y)
   )
+}
+
+function buttresses(x: number, y: number, chip: number, grain: number) {
+  const edge = 0.029 * kink(2.41 * y, 59) + 0.01 * kink(8.7 * y, 73) + 0.002 * grain
+  if (x > 0.7) {
+    const split = 1.61 + 0.16 * (y - 1.3) - 0.38 * max(0, y - 2.17) + 0.34 * max(0, y - 3.76) + edge - x
+    const toe = y - 0.28 * x + 0.09 + chip
+    const shoulder = 2.43 + 0.2 * x + 0.64 * chip - y
+    const blade = min(
+      0.49 * (x - 0.77) - 0.033 * y + 0.29 * chip,
+      0.21 + 0.062 * min(1.44, y) - 0.06 * (x - 1),
+      0.14 + 0.32 * split,
+      2.1 * split,
+      1.55 * toe,
+      0.61 * shoulder,
+    )
+    const crown = min(
+      -1.34 * shoulder,
+      0.22 + 0.14 * edge,
+      0.38 * (x - 1.03 + 0.028 * (y - 3.15)),
+      1.82 * (split + 0.18),
+    )
+    const foot = min(0.23 * (x - 0.81), -1.13 * (toe + 0.03), 0.32 - 0.17 * abs(y), 0.86 * (split + 0.23))
+    return max(0, blade, crown, foot)
+  }
+  const joint = -0.55 - 0.091 * y + 0.285 * max(0, y - 1.36) - x + 0.59 * edge
+  const west = min(
+    0.16 * (x + 1.46),
+    0.068 + 0.034 * y,
+    1.31 * joint,
+    0.55 * (y - 0.27 - 0.34 * (x + 0.65) + chip),
+    2.38 - 0.14 * (x + 1.1) - y + chip,
+  )
+  const outside = min(
+    1.32 * (-1.71 - 0.076 * y + 0.21 * max(0, y - 1.83) - x - edge),
+    0.33 + 0.064 * y,
+    0.91 * (x + 2.21 + edge),
+    y + 0.76 + 0.33 * x + chip,
+    3.35 + 0.63 * (x + 1.61) - y + chip,
+  )
+  return max(0, west, outside)
 }
 
 function relief(x: number, y: number, tile: Uint8Array) {
@@ -127,6 +169,7 @@ function relief(x: number, y: number, tile: Uint8Array) {
       0.0029 * grain)
   const chip = 0.019 * kink(5.6 * x - 1.21 * y, 19) + 0.008 * noise(x * 15, y * 14) + 0.004 * kink(43 * x, 41)
   z += shelves(x, y, chip, grain) + fractures(x, y, chip)
+  z += buttresses(x, y, chip, grain) * ramp(4, 0.7, away)
   z +=
     (0.091 * ramp(2.05, 2.95, y) -
       0.043 * ramp(3.2, 3.9, y) +
@@ -187,27 +230,6 @@ function interval(values: Float32Array, p: number) {
   return a
 }
 
-function surfaceGrid(width: number, height: number, position: Float32Array, geology: Float32Array) {
-  const indices = new Uint32Array((width - 1) * (height - 1) * 6)
-  for (let y = 0, n = 0; y < height - 1; y++) {
-    for (let x = 0; x < width - 1; x++) {
-      const a = y * width + x
-      indices[n++] = a
-      indices[n++] = a + 1
-      indices[n++] = a + width
-      indices[n++] = a + 1
-      indices[n++] = a + width + 1
-      indices[n++] = a + width
-    }
-  }
-  const geo = new BufferGeometry()
-  geo.setAttribute('position', new BufferAttribute(position, 3))
-  geo.setAttribute('stone', new BufferAttribute(geology, 3))
-  geo.setIndex(new BufferAttribute(indices, 1))
-  geo.computeVertexNormals()
-  return geo
-}
-
 function graniteSheet(tile: Uint8Array) {
   if (tile.length !== size * size) throw new Error('Invalid granite displacement tile')
   const p = new Float32Array(W * H * 3),
@@ -253,7 +275,7 @@ function graniteSheet(tile: Uint8Array) {
       }
       geo[n] = clamp(exp(-0.79 * shade), 0.06, 1.06)
     }
-  return surfaceGrid(W, H, p, geo)
+  return surfaceGrid(W, p, geo, (x, y) => relief(x, y, tile))
 }
 
 function exfoliation(base: (x: number, y: number) => number, tile: Uint8Array) {
@@ -281,7 +303,7 @@ function exfoliation(base: (x: number, y: number) => number, tile: Uint8Array) {
       geo[n + 2] = 0.49 + 0.14 * noise(x * 14, y * 0.5)
     }
   }
-  return surfaceGrid(width, height, p, geo)
+  return surfaceGrid(width, p, geo).geometry
 }
 
 export type Contact = {
@@ -295,14 +317,14 @@ export type Contact = {
 export class Granite {
   readonly slab: BufferGeometry
   readonly flake: BufferGeometry
-  private readonly field: Float32Array
+  private readonly field: ReturnType<typeof graniteSheet>
   private readonly peel: MeshBVH
   private readonly vertical = new Ray(new Vector3(), new Vector3(0, 0, -1))
   private bvh?: MeshBVH
 
   constructor(tile: Uint8Array) {
-    this.slab = graniteSheet(tile)
-    this.field = this.slab.getAttribute('position').array as Float32Array
+    this.field = graniteSheet(tile)
+    this.slab = this.field.geometry
     this.flake = exfoliation(this.base.bind(this), tile)
     this.peel = new MeshBVH(this.flake)
   }
@@ -312,10 +334,7 @@ export class Granite {
     const j = y >= minY && y < maxY ? floor((y - minY) * density) + y0 : interval(ys, y)
     const u = (x - xs[i]) / (xs[i + 1] - xs[i]),
       v = (y - ys[j]) / (ys[j + 1] - ys[j])
-    const f = this.field,
-      n = 3 * (j * W + i) + 2
-    if (u + v < 1) return f[n] * (1 - u - v) + u * f[n + 3] + v * f[n + W * 3]
-    return f[n + W * 3 + 3] * (u + v - 1) + (1 - u) * f[n + W * 3] + (1 - v) * f[n + 3]
+    return this.field.height(j * W + i, u, v)
   }
 
   height = (x: number, y: number) => {

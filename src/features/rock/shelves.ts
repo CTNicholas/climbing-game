@@ -98,14 +98,14 @@ export function shelves(x: number, y: number, chip: number, grain: number) {
     const dx = x - cx
     if (Math.abs(dx) > width) continue
     const cut = cy + grade * dx - y + 0.22 * chip + 0.002 * grain
-    if (cut < -0.018 || cut > skirt) continue
+    if (cut < -0.021 || cut > skirt) continue
     const t = cut / skirt
     const side = Math.abs(dx / width + 0.18 * t + 0.042 * grain)
     const end = clamp((1 - side - 0.29 * Math.max(0, t - 0.26)) * (dx < 0 ? 3.1 : 5.2))
-    const lip = clamp(0.56 + cut / 0.013)
+    const lip = ramp(-0.0079, 0.0065, cut)
     const skirtFace = clamp(1 - 0.74 * t) * ramp(1, 0.67, t)
-    const undercut = clamp(1 - Math.abs(cut + 0.009) / 0.012)
-    z += rise * (lip * skirtFace - 0.183 * undercut) * end * (0.92 + 0.11 * grain)
+    const undercut = ramp(0.012, 0, Math.abs(cut + 0.009))
+    z += rise * (lip * skirtFace - 0.145 * undercut) * end * (0.92 + 0.11 * grain)
   }
   return z
 }

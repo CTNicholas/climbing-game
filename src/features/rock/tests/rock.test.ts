@@ -92,6 +92,82 @@ test('a fingertip shelf is a real rise on the visible triangles, with blank ston
   assert.ok(rock.contact(0.198, 1.66, false).purchase < 0.16)
 })
 
+function traceRim(samples: number, height: (along: number, across: number) => number) {
+  let rise = 0,
+    ripple = 0
+  for (let mm = 0; mm < samples; mm++) {
+    const t = mm / 1000
+    rise += height(t, -0.015) - height(t, 0.015)
+    for (const side of [-0.008, 0.008]) {
+      const between = (height(t - 0.005, side) + height(t + 0.005, side)) / 2
+      ripple += Math.abs(height(t, side) - between)
+    }
+  }
+  return { rise: rise / samples, ripple: ripple / (2 * samples) }
+}
+
+test('small diagonal shelves keep their rise without centimetre steps along either rim', () => {
+  const rising = traceRim(400, (t, offset) => rock.height(0.47 + t, 2.6286 + 0.257 * t + offset))
+  const falling = traceRim(170, (t, offset) => rock.height(0.48 + t, 1.476 - 0.17 * t + offset))
+  for (const rim of [rising, falling]) {
+    assert.ok(rim.rise > 0.022, JSON.stringify(rim))
+    assert.ok(rim.ripple < 0.0006, JSON.stringify(rim))
+  }
+})
+
+test('the slanting edge of the hand crack stays deep without a sawtooth lip', () => {
+  const rim = traceRim(135, (t, offset) => rock.height(-0.27 + 0.443 * t + offset, 1.42 + t))
+  assert.ok(rim.rise > 0.049, JSON.stringify(rim))
+  assert.ok(rim.ripple < 0.0012, JSON.stringify(rim))
+})
+
+test('the crest of the diagonal hold turns sharply enough for fingertips along most of its length', () => {
+  let sharp = 0
+  for (let i = 0; i < 40; i++) {
+    const x = 0.475 + i * 0.01
+    const edge = 2.68 + (x - 0.67) * 0.257
+    let lip = 0
+    for (let mm = -12; mm <= 8; mm++) {
+      const y = edge + mm / 1000
+      lip = Math.max(lip, rock.height(x, y) - rock.height(x, y + 0.007))
+    }
+    if (lip > 0.018) sharp++
+  }
+  assert.ok(sharp >= 26, `only ${sharp} of 40 sections have a sharp lip`)
+})
+
+test('the granite rib beside the route stands out from the slab and breaks into a steep side face', () => {
+  for (const y of [0.62, 1.34, 2.06]) {
+    const slab = rock.height(0.72, y)
+    let crest = slab,
+      drop = 0
+    for (let i = 80; i <= 190; i++) {
+      const x = i / 100
+      const z = rock.height(x, y)
+      crest = Math.max(crest, z)
+      drop = Math.max(drop, z - rock.height(x + 0.04, y))
+    }
+    assert.ok(crest - slab > 0.15 && drop > 0.045, JSON.stringify({ y, crest, slab, drop }))
+  }
+})
+
+test('finger contact agrees with visible triangles between samples on both slopes and the crack', () => {
+  const ray = new Ray(new Vector3(), new Vector3(0, 0, -1))
+  for (let i = 0; i < 100; i++) {
+    const t = (i + 0.5) / 100
+    for (const [x, y] of [
+      [0.47 + 0.4 * t, 2.63 + 0.103 * t],
+      [0.48 + 0.17 * t, 1.476 - 0.029 * t],
+      [-0.27 + 0.06 * t, 1.42 + 0.135 * t],
+      [0.72 + 1.18 * t, 1.21 + 0.46 * t],
+    ]) {
+      ray.origin.set(x, y, 1)
+      const hit = rock.ray(ray)
+      assert.ok(hit && hit.point.distanceTo(rock.contact(x, y, false).point) < 1e-5)
+    }
+  }
+})
+
 test('the local weather scan carries two slopes, fracture detail and a sparse independent growth mask', async () => {
   const photo = sharp('public/stone/weather.webp')
   const { width, height } = await photo.metadata()

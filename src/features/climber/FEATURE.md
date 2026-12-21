@@ -2,7 +2,7 @@
 
 See an articulated climber with fitted clothing and fingers that wrap the rock.
 
-Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths; clearance probes let the knuckles roll out of a crevice. A falling hand releases from the shoulder through the wrist. Bent sleeves preserve the outside arc, with hollow cuffs following each forearm. Eye view hides only the local head and neck. The host wears fir green wool and the guest wears rust, using the same knit and fit.
+Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths. The palm rolls to clear a sharp lip under the index or little finger while the pads curl over the edge. A falling hand releases from the shoulder through the wrist. Bent sleeves preserve the outside arc, with hollow cuffs following each forearm. Eye view hides only the local head and neck. The host wears fir green wool and the guest wears rust, using the same knit and fit.
 
 ## Files
 

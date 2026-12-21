@@ -74,6 +74,11 @@ const finish = /* glsl */ `
 const shadowX = new Vector3(),
   shadowY = new Vector3()
 
+export function sunDirection(t: number, target: Vector3) {
+  const hour = 0.21 * Math.sin(0.007 * t)
+  target.set(-0.61 + hour, 0.724 - 0.33 * hour, 0.316 + 0.39 * hour).normalize()
+}
+
 export function aimShadow(sun: DirectionalLight, direction: Vector3, at: Vector3) {
   const { camera, mapSize } = sun.shadow
   const dx = (camera.right - camera.left) / mapSize.x
@@ -202,9 +207,8 @@ export class Daylight {
       0.42 + 0.12 * Math.sin(0.65 * t) + 0.14 * Math.sin(0.21 * t + 1.4) + 0.1 * Math.sin(1.37 * t),
     )
     const bank = ramp(0.22, 0.96, 0.67 * Math.sin(t * 0.031 - 0.4) + 0.4 * Math.sin(t * 0.096 + 0.16))
-    const hour = 0.21 * Math.sin(0.007 * t)
 
-    direction.set(-0.61 + hour, 0.724 - 0.33 * hour, 0.493 + 0.51 * hour).normalize()
+    sunDirection(t, direction)
     const u = sky.material.uniforms
     u.time.value = t
     u.sunPosition.value.copy(direction)
