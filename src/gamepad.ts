@@ -1,7 +1,7 @@
 import { Vector2 } from 'three'
 import type { Limb } from './rig'
 
-const deadzone = .22
+const deadzone = 0.22
 
 const enum Axis {
   leftX = 0,
@@ -64,17 +64,39 @@ export class ClimbingPad {
   private pickLatch: Limb | null = null
   private blockMoveUntilNeutral = false
 
-  get selecting() { return this._selecting }
-  get pick() { return this._pick }
-  get grip() { return this._grip }
-  get cancel() { return this._cancel }
-  get rest() { return this._rest }
-  get scope() { return this._scope }
-  get push() { return this._push }
-  get pause() { return this._pause }
-  get restart() { return this._restart }
-  get connected() { return this._connected }
-  get active() { return this._active }
+  get selecting() {
+    return this._selecting
+  }
+  get pick() {
+    return this._pick
+  }
+  get grip() {
+    return this._grip
+  }
+  get cancel() {
+    return this._cancel
+  }
+  get rest() {
+    return this._rest
+  }
+  get scope() {
+    return this._scope
+  }
+  get push() {
+    return this._push
+  }
+  get pause() {
+    return this._pause
+  }
+  get restart() {
+    return this._restart
+  }
+  get connected() {
+    return this._connected
+  }
+  get active() {
+    return this._active
+  }
 
   reset() {
     this.move.set(0, 0)
@@ -148,7 +170,16 @@ export class ClimbingPad {
     }
 
     if (!this.primed) {
-      for (const id of [Button.a, Button.b, Button.x, Button.y, Button.lb, Button.rb, Button.back, Button.start]) {
+      for (const id of [
+        Button.a,
+        Button.b,
+        Button.x,
+        Button.y,
+        Button.lb,
+        Button.rb,
+        Button.back,
+        Button.start,
+      ]) {
         this.previous[id] = pressed(id)
       }
       this.primed = true
@@ -169,9 +200,16 @@ export class ClimbingPad {
 
     this._active = !!(
       this._pick !== null ||
-      this._grip || this._rest || this._pause || this._restart ||
-      this._selecting || this._cancel || this._scope || this._push ||
-      left.active || right.active
+      this._grip ||
+      this._rest ||
+      this._pause ||
+      this._restart ||
+      this._selecting ||
+      this._cancel ||
+      this._scope ||
+      this._push ||
+      left.active ||
+      right.active
     )
   }
 }

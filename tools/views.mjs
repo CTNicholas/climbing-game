@@ -2,67 +2,96 @@
 // Vite preview of the compiled game. Set CHROME_PATH for nonstandard installs.
 import { chromium } from 'playwright'
 
-export async function browserRun(width, height, fn, url='http://127.0.0.1:5173/') {
-  const browser=await chromium.launch({
-    ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'}),
-    headless:true
+export async function browserRun(width, height, fn, url = 'http://127.0.0.1:5173/') {
+  const browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    headless: true,
   })
   try {
-    const page=await browser.newPage({viewport:{width,height}})
-    const errors=[]
-    page.on('pageerror',e=>{errors.push(e); console.error(e)})
-    page.on('console',msg=>{
-      if(msg.type()==='error'||msg.type()==='warning') console.error(msg.text())
-      if(msg.type()==='error') errors.push(msg.text())
+    const page = await browser.newPage({ viewport: { width, height } })
+    const errors = []
+    page.on('pageerror', (e) => {
+      errors.push(e)
+      console.error(e)
     })
-    await page.goto(new URL('?inspect',url).href)
-    await page.waitForFunction(()=>window.pitch?.read().time>.77,{},{timeout:19000})
-    const state=()=>page.evaluate(()=>window.pitch.read())
-    const shot=name=>page.screenshot({path:name+'.jpg',quality:94,type:'jpeg'})
-    const seconds=async n=>{
-      const target=(await state()).time+n
-      await page.waitForFunction(t=>window.pitch.read().time>=t,target)
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' || msg.type() === 'warning') console.error(msg.text())
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+    await page.goto(new URL('?inspect', url).href)
+    await page.waitForFunction(() => window.pitch?.read().time > 0.77, {}, { timeout: 19000 })
+    const state = () => page.evaluate(() => window.pitch.read())
+    const shot = (name) => page.screenshot({ path: name + '.jpg', quality: 94, type: 'jpeg' })
+    const seconds = async (n) => {
+      const target = (await state()).time + n
+      await page.waitForFunction((t) => window.pitch.read().time >= t, target)
     }
-    const key=code=>page.keyboard.press(code)
-    const drag=async (x,y,dx,dy,button='right',steps=10)=>{
-      await page.mouse.move(x,y)
-      await page.mouse.down({button})
-      await page.mouse.move(x+dx,y+dy,{steps})
-      await page.mouse.up({button})
+    const key = (code) => page.keyboard.press(code)
+    const drag = async (x, y, dx, dy, button = 'right', steps = 10) => {
+      await page.mouse.move(x, y)
+      await page.mouse.down({ button })
+      await page.mouse.move(x + dx, y + dy, { steps })
+      await page.mouse.up({ button })
     }
-    await fn({page,state,shot,seconds,key,drag})
-    if(errors.length) throw new Error(`${errors.length} browser errors`)
-  } finally {await browser.close()}
+    await fn({ page, state, shot, seconds, key, drag })
+    if (errors.length) throw new Error(`${errors.length} browser errors`)
+  } finally {
+    await browser.close()
+  }
 }
 
-if(import.meta.main) {
-  const path=process.argv[2]??'.work/first'
-  const w=+(process.env.WIDTH??1440),h=+(process.env.HEIGHT??810)
-  await browserRun(w,h,async({page,shot,seconds,state,key,drag})=>{
-    await shot(`${path}/start`)
-    console.log('renderer',await page.evaluate(()=>{
-      const gl=document.querySelector('canvas').getContext('webgl2')
-      return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
-    }))
-    const s=await state()
-    console.log(s.size,s.calls,s.triangles, s.status,s.tension,s.eye,s.hip,s.limbs.map(l=>l.pixel))
-    await key('c')
-    await seconds(.65)
-    await shot(`${path}/front`)
-    await key('v')
-    await seconds(.19)
-    await shot(`${path}/contact`)
-    await drag(.26*w,.56*h,.45*w,-25)
-    await shot(`${path}/valley`)
-    await drag(.42*w,.43*h,.17*w,.33*h)
-    await shot(`${path}/down`)
-    await key('r')
-    await seconds(.65)
-    await key('x')
-    await seconds(1.5)
-    await shot(`${path}/catch`)
-    const last=await state()
-    const times=last.frames.sort((a,b)=>a-b)
-    console.log(last.status,last.tension,last.hip,last.size, [0.5,.95,1].map(f=>times[Math.ceil(times.length*f)-1]))
-  },process.argv[3])
+if (import.meta.main) {
+  const path = process.argv[2] ?? '.work/first'
+  const w = +(process.env.WIDTH ?? 1440),
+    h = +(process.env.HEIGHT ?? 810)
+  await browserRun(
+    w,
+    h,
+    async ({ page, shot, seconds, state, key, drag }) => {
+      await shot(`${path}/start`)
+      console.log(
+        'renderer',
+        await page.evaluate(() => {
+          const gl = document.querySelector('canvas').getContext('webgl2')
+          return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
+        }),
+      )
+      const s = await state()
+      console.log(
+        s.size,
+        s.calls,
+        s.triangles,
+        s.status,
+        s.tension,
+        s.eye,
+        s.hip,
+        s.limbs.map((l) => l.pixel),
+      )
+      await key('c')
+      await seconds(0.65)
+      await shot(`${path}/front`)
+      await key('v')
+      await seconds(0.19)
+      await shot(`${path}/contact`)
+      await drag(0.26 * w, 0.56 * h, 0.45 * w, -25)
+      await shot(`${path}/valley`)
+      await drag(0.42 * w, 0.43 * h, 0.17 * w, 0.33 * h)
+      await shot(`${path}/down`)
+      await key('r')
+      await seconds(0.65)
+      await key('x')
+      await seconds(1.5)
+      await shot(`${path}/catch`)
+      const last = await state()
+      const times = last.frames.sort((a, b) => a - b)
+      console.log(
+        last.status,
+        last.tension,
+        last.hip,
+        last.size,
+        [0.5, 0.95, 1].map((f) => times[Math.ceil(times.length * f) - 1]),
+      )
+    },
+    process.argv[3],
+  )
 }

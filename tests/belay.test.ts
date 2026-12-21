@@ -7,8 +7,8 @@ import { Attachment, RADIUS, Strand } from '../src/belay/strand'
 const dt = 1 / 120
 const weight = 74 * 9.81
 const flat = () => 0
-const master = new Vector3(.6, 5.2, .24)
-const start = new Vector3(0, .9, .17)
+const master = new Vector3(0.6, 5.2, 0.24)
+const start = new Vector3(0, 0.9, 0.17)
 
 // Same contract as the player: one gravity impulse and one rope impulse,
 // followed by motion. The belay never gets to overwrite player coordinates.
@@ -19,8 +19,12 @@ function advance(p: Vector3, v: Vector3, force: Vector3, mass = 74) {
 }
 
 function fall(belay: Belay, from: Vector3, drawEvery = 0) {
-  const p = from.clone(), v = new Vector3()
-  let firstLoad = Infinity, peak = 0, drop = 0, lateSpeed = 0
+  const p = from.clone(),
+    v = new Vector3()
+  let firstLoad = Infinity,
+    peak = 0,
+    drop = 0,
+    lateSpeed = 0
   for (let i = 0; i < 720; i++) {
     const force = belay.step(dt, p, v, false)
     assert.equal(belay.tension, force.length())
@@ -38,37 +42,42 @@ test('release consumes real slack, arrests progressively and resets independentl
   const belay = new Belay(flat, master)
   belay.reset(start)
   const trial = fall(belay, start, 4)
-  assert.ok(trial.firstLoad > .50 && trial.firstLoad < .70)
+  assert.ok(trial.firstLoad > 0.5 && trial.firstLoad < 0.7)
   assert.ok(trial.peak > 1800 && trial.peak < 3000)
-  assert.ok(trial.drop > .95 && trial.drop < 1.35)
+  assert.ok(trial.drop > 0.95 && trial.drop < 1.35)
   assert.ok(Math.abs(trial.tension - weight) < 25)
-  assert.ok(trial.p.x > start.x + .25, 'off-axis fall swings towards the master')
+  assert.ok(trial.p.x > start.x + 0.25, 'off-axis fall swings towards the master')
   belay.reset(start)
   assert.equal(belay.tension, 0)
   assert.deepEqual(fall(belay, start), trial)
 })
 
 test('an unobstructed vertical hang settles at the relaxed strain, including near the brake', () => {
-  for (const distance of [4.3, .08]) {
+  for (const distance of [4.3, 0.08]) {
     const p = master.clone()
     p.y -= distance
     const belay = new Belay(flat, master)
     belay.reset(p)
     const trial = fall(belay, p)
-    const relaxed = distance + .60 + (distance + .60 + .45) * weight / 10_464
-    assert.ok(Math.abs(master.y - trial.p.y - relaxed) < .012)
+    const relaxed = distance + 0.6 + ((distance + 0.6 + 0.45) * weight) / 10_464
+    assert.ok(Math.abs(master.y - trial.p.y - relaxed) < 0.012)
     assert.ok(Math.abs(trial.tension - weight) < 2)
-    assert.ok(trial.lateSpeed < .025, `late speed ${trial.lateSpeed}`)
+    assert.ok(trial.lateSpeed < 0.025, `late speed ${trial.lateSpeed}`)
     assert.ok(trial.peak < 5500)
   }
 })
 
 test('controlled ascent, traverse and downclimb maintain slack without hauling the player', () => {
   const belay = new Belay(flat, master)
-  const p = start.clone(), v = new Vector3()
+  const p = start.clone(),
+    v = new Vector3()
   belay.reset(p)
-  for (const goal of [new Vector3(0, 2.6, .17), new Vector3(-1.1, 2.6, .17), new Vector3(-.4, 1.6, .17)]) {
-    v.subVectors(goal, p).multiplyScalar(.5)
+  for (const goal of [
+    new Vector3(0, 2.6, 0.17),
+    new Vector3(-1.1, 2.6, 0.17),
+    new Vector3(-0.4, 1.6, 0.17),
+  ]) {
+    v.subVectors(goal, p).multiplyScalar(0.5)
     for (let i = 0; i < 240; i++) {
       belay.step(dt, p, v, true)
       assert.ok(belay.tension < 60)
@@ -77,13 +86,13 @@ test('controlled ascent, traverse and downclimb maintain slack without hauling t
   }
   for (let i = 0; i < 120; i++) belay.step(dt, p, v.setScalar(0), true)
   const trial = fall(belay, p)
-  assert.ok(trial.firstLoad > .50 && trial.firstLoad < .72)
+  assert.ok(trial.firstLoad > 0.5 && trial.firstLoad < 0.72)
 })
 
 test('two knots transfer their combined loads and the distributed rope weight to one station', () => {
-  const lower = new Attachment(0, 74).at(new Vector3(0, 1, .15))
-  const upper = new Attachment(1.8, 62).at(new Vector3(0, 2.8, .15))
-  const anchor = new Attachment(4).at(new Vector3(0, 5, .15))
+  const lower = new Attachment(0, 74).at(new Vector3(0, 1, 0.15))
+  const upper = new Attachment(1.8, 62).at(new Vector3(0, 2.8, 0.15))
+  const anchor = new Attachment(4).at(new Vector3(0, 5, 0.15))
   const strand = new Strand(flat, [lower, upper, anchor])
   strand.reset()
   for (let i = 0; i < 720; i++) {
@@ -92,18 +101,18 @@ test('two knots transfer their combined loads and the distributed rope weight to
   }
   assert.ok(Math.abs(lower.force.y - weight) < 1)
   assert.ok(Math.abs(upper.force.y - 62 * 9.81) < 1)
-  assert.ok(Math.abs(-anchor.force.y - (74 + 62 + 4 * .055) * 9.81) < .15)
+  assert.ok(Math.abs(-anchor.force.y - (74 + 62 + 4 * 0.055) * 9.81) < 0.15)
   assert.equal(upper.s, 1.8)
 })
 
 test('a loaded strand clears a lip and rock friction opposes sliding', () => {
-  const ledge = (_x: number, y: number) => .32 * Math.exp(-(((y - 1.45) / .37) ** 2))
-  const bottom = new Attachment(0).at(new Vector3(0, 0, .16))
-  const top = new Attachment(2.85).at(new Vector3(0, 3, .16))
+  const ledge = (_x: number, y: number) => 0.32 * Math.exp(-(((y - 1.45) / 0.37) ** 2))
+  const bottom = new Attachment(0).at(new Vector3(0, 0, 0.16))
+  const top = new Attachment(2.85).at(new Vector3(0, 3, 0.16))
   const strand = new Strand(ledge, [bottom, top])
   strand.reset()
   for (let i = 0; i < 140; i++) {
-    if (i >= 80) bottom.position.y -= .002
+    if (i >= 80) bottom.position.y -= 0.002
     strand.step(dt)
     for (const { position: p } of strand.points) assert.ok(p.z >= ledge(p.x, p.y) + RADIUS - 1e-8)
   }
@@ -112,7 +121,9 @@ test('a loaded strand clears a lip and rock friction opposes sliding', () => {
 })
 
 test('inputs remain untouched, and drawing reuses a shadow-casting tube and connected station', () => {
-  const anchor = Object.freeze(master.clone()), tie = Object.freeze(start.clone()), v = Object.freeze(new Vector3())
+  const anchor = Object.freeze(master.clone()),
+    tie = Object.freeze(start.clone()),
+    v = Object.freeze(new Vector3())
   const belay = new Belay(flat, anchor)
   belay.reset(tie)
   const mesh = belay.group.getObjectByName('Dynamic strand')
@@ -120,7 +131,10 @@ test('inputs remain untouched, and drawing reuses a shadow-casting tube and conn
   assert.ok(mesh.castShadow && mesh.receiveShadow)
   const vertices = mesh.geometry.getAttribute('position')
   const center = new Vector3()
-  for (const [index, end] of [[0, tie], [vertices.count - 1, anchor]] as const) {
+  for (const [index, end] of [
+    [0, tie],
+    [vertices.count - 1, anchor],
+  ] as const) {
     const distance = center.fromBufferAttribute(vertices, index).distanceTo(end)
     assert.ok(Math.abs(distance - RADIUS) < 1e-6)
   }

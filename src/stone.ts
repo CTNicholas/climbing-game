@@ -1,16 +1,29 @@
 import {
-  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, LinearFilter, Mesh,
-  MeshStandardMaterial, Points, RedFormat, RepeatWrapping, ShaderMaterial,
-  SRGBColorSpace, TextureLoader, Vector3, Vector4,
+  BufferAttribute,
+  BufferGeometry,
+  DataTexture,
+  DoubleSide,
+  Group,
+  LinearFilter,
+  Mesh,
+  MeshStandardMaterial,
+  Points,
+  RedFormat,
+  RepeatWrapping,
+  ShaderMaterial,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
+  Vector4,
 } from 'three'
 import { Granite, clamp, shearUV } from './geology'
 import type { Pose } from './rig'
 
-const surfaceVertex = /* glsl */`
+const surfaceVertex = /* glsl */ `
   attribute vec3 stone;
   varying vec3 vPoint, vFace, vGeology;
 `
-const surfaceFragment = /* glsl */`
+const surfaceFragment = /* glsl */ `
   varying vec3 vPoint, vFace, vGeology;
   uniform sampler2D quartz, shear, shearN, veins, veinsN, grain, residue;
   uniform vec4 projection;
@@ -24,7 +37,7 @@ const surfaceFragment = /* glsl */`
   }
 `
 
-const rockColour = /* glsl */`
+const rockColour = /* glsl */ `
   // A vertex normal averaged across a lip would make a vertical cut look
   // round. Recover its actual plane where the incident faces diverge.
   vec3 average = normalize(vFace);
@@ -72,7 +85,7 @@ const rockColour = /* glsl */`
   }
   diffuseColor.rgb *= rock*clamp(occlusion,.048,1.18);
 `
-const rockNormal = /* glsl */`
+const rockNormal = /* glsl */ `
   // Tangent slopes from the displacement source, rotated back into the same
   // metre frame. Reproject on the steep underside instead of stretching XY.
   vec3 top=texture2D(shearN,s.xy,-.3).rgb;
@@ -92,62 +105,83 @@ const rockNormal = /* glsl */`
 const N = 1024
 const particles = 128
 export class Stone {
-  readonly group=new Group()
-  private ao=Array.from({length:7},()=>new Vector4(0,0,0,1))
-  private pads={value:[] as Vector3[]}
-  private chalk=new Uint8Array(N*N*2)
-  private residue=new DataTexture(this.chalk,N,N*2,RedFormat)
-  private dust=new BufferGeometry()
-  private origins=new Float32Array(3*particles)
-  private velocity=new Float32Array(3*particles)
-  private life=new Float32Array(particles)
-  private cursor=0
-  private seed=1327
+  readonly group = new Group()
+  private ao = Array.from({ length: 7 }, () => new Vector4(0, 0, 0, 1))
+  private pads = { value: [] as Vector3[] }
+  private chalk = new Uint8Array(N * N * 2)
+  private residue = new DataTexture(this.chalk, N, N * 2, RedFormat)
+  private dust = new BufferGeometry()
+  private origins = new Float32Array(3 * particles)
+  private velocity = new Float32Array(3 * particles)
+  private life = new Float32Array(particles)
+  private cursor = 0
+  private seed = 1327
   private random() {
-    return (this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0)/4294967296
+    return (this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0) / 4294967296
   }
 
-  constructor(wall:Granite) {
-    const loader=new TextureLoader()
-    const map=(id:string,colour=false)=>{
-      const tex=loader.load(`${import.meta.env.BASE_URL}stone/${id}.webp`)
-      tex.wrapS=tex.wrapT=RepeatWrapping
-      tex.anisotropy=12
-      if(colour) tex.colorSpace=SRGBColorSpace
-      return {value:tex}
+  constructor(wall: Granite) {
+    const loader = new TextureLoader()
+    const map = (id: string, colour = false) => {
+      const tex = loader.load(`${import.meta.env.BASE_URL}stone/${id}.webp`)
+      tex.wrapS = tex.wrapT = RepeatWrapping
+      tex.anisotropy = 12
+      if (colour) tex.colorSpace = SRGBColorSpace
+      return { value: tex }
     }
-    this.residue.magFilter=this.residue.minFilter=LinearFilter
-    this.residue.needsUpdate=true
-    const maps={quartz:map('quartz',true),shear:map('shear',true),shearN:map('shear-n'),
-      veins:map('veins',true),veinsN:map('veins-n'),grain:map('grain'),
-      projection:{value:new Vector4(...shearUV)},
-      residue:{value:this.residue},contactAO:{value:this.ao},fingerPads:this.pads}
-    const mat=new MeshStandardMaterial({side:DoubleSide,roughness:.87})
-    mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,maps)
-      shader.vertexShader=surfaceVertex+shader.vertexShader.replace('#include <begin_vertex>',`
+    this.residue.magFilter = this.residue.minFilter = LinearFilter
+    this.residue.needsUpdate = true
+    const maps = {
+      quartz: map('quartz', true),
+      shear: map('shear', true),
+      shearN: map('shear-n'),
+      veins: map('veins', true),
+      veinsN: map('veins-n'),
+      grain: map('grain'),
+      projection: { value: new Vector4(...shearUV) },
+      residue: { value: this.residue },
+      contactAO: { value: this.ao },
+      fingerPads: this.pads,
+    }
+    const mat = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.87 })
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, maps)
+      shader.vertexShader =
+        surfaceVertex +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
         #include <begin_vertex>
-        vPoint=position; vFace=normal; vGeology=stone;`)
-      shader.fragmentShader=surfaceFragment+shader.fragmentShader
-        .replace('#include <map_fragment>',rockColour)
-        .replace('#include <normal_fragment_maps>',rockNormal)
-        .replace('#include <lights_fragment_end>',`
+        vPoint=position; vFace=normal; vGeology=stone;`,
+        )
+      shader.fragmentShader =
+        surfaceFragment +
+        shader.fragmentShader
+          .replace('#include <map_fragment>', rockColour)
+          .replace('#include <normal_fragment_maps>', rockNormal)
+          .replace(
+            '#include <lights_fragment_end>',
+            `
           #include <lights_fragment_end>
           // Indirect return from adjacent sunlit granite, especially on the
           // small facets which turn away from the sun. Deep cuts stay dark.
           reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.165,.153,.145)*occlusion;
-        `)
+        `,
+          )
     }
-    for(const geometry of [wall.slab,wall.flake]) {
-      const mesh=new Mesh(geometry,mat)
-      mesh.receiveShadow=mesh.castShadow=true
+    for (const geometry of [wall.slab, wall.flake]) {
+      const mesh = new Mesh(geometry, mat)
+      mesh.receiveShadow = mesh.castShadow = true
       this.group.add(mesh)
     }
-    this.dust.setAttribute('position',new BufferAttribute(this.origins,3))
-    this.dust.setAttribute('life',new BufferAttribute(this.life,1))
-    const motes = new Points(this.dust,new ShaderMaterial({
-      transparent:true,depthWrite:false,
-      vertexShader: /* glsl */`
+    this.dust.setAttribute('position', new BufferAttribute(this.origins, 3))
+    this.dust.setAttribute('life', new BufferAttribute(this.life, 1))
+    const motes = new Points(
+      this.dust,
+      new ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexShader: /* glsl */ `
         attribute float life;
         varying float falloff;
         void main(){
@@ -156,7 +190,7 @@ export class Stone {
           gl_PointSize = clamp(5.*(1.45-life)/-v.z,1.,19.);
           falloff=life;
         }`,
-      fragmentShader: /* glsl */`
+        fragmentShader: /* glsl */ `
         varying float falloff;
         void main(){
           vec2 d=2.*gl_PointCoord-1.;
@@ -164,61 +198,65 @@ export class Stone {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
-    }))
-    motes.frustumCulled=false
+      }),
+    )
+    motes.frustumCulled = false
     this.group.add(motes)
   }
 
   reset(p: Pose) {
     this.chalk.fill(0)
     this.life.fill(0)
-    this.seed=1327
+    this.seed = 1327
     this.deposit(p.limbs[0].tip)
     this.deposit(p.limbs[1].tip)
   }
 
   deposit(at: Vector3) {
-    const x=(at.x+2)*N/4, y=(at.y+2.25)*N/4
+    const x = ((at.x + 2) * N) / 4,
+      y = ((at.y + 2.25) * N) / 4
     // Deposit separated pads and a few rubbed-down streaks; not a hold marker.
-    for(let k=0;k<4;k++) {
-      let dx=x+(k-1.5)*5, dy=y+this.random()*5
-      for(let n=0;n<245;n++) {
-        const r=this.random()**2
-        const i=Math.floor(dx+(this.random()-.5)*(6+12*r))
-        const j=Math.floor(dy-this.random()*(4+26*r))
-        if(i<1 || i>=N-1 || j<1 || j>=N*2-1) continue
-        const a=j*N+i
-        this.chalk[a]=Math.min(199,this.chalk[a]+28+this.random()*56)
+    for (let k = 0; k < 4; k++) {
+      let dx = x + (k - 1.5) * 5,
+        dy = y + this.random() * 5
+      for (let n = 0; n < 245; n++) {
+        const r = this.random() ** 2
+        const i = Math.floor(dx + (this.random() - 0.5) * (6 + 12 * r))
+        const j = Math.floor(dy - this.random() * (4 + 26 * r))
+        if (i < 1 || i >= N - 1 || j < 1 || j >= N * 2 - 1) continue
+        const a = j * N + i
+        this.chalk[a] = Math.min(199, this.chalk[a] + 28 + this.random() * 56)
       }
     }
-    this.residue.needsUpdate=true
+    this.residue.needsUpdate = true
   }
 
-  puff(at:Vector3, amount:number) {
-    for(let i=0;i<24*amount;i++) {
-      const k=this.cursor++%particles
-      this.origins[k*3]=at.x+(this.random()-.5)*.085
-      this.origins[k*3+1]=at.y-.02
-      this.origins[k*3+2]=at.z+.017
-      this.velocity[k*3]=(this.random()-.42)*.27
-      this.velocity[k*3+1]=(this.random()-.52)*.22
-      this.velocity[k*3+2]=this.random()*.24
-      this.life[k]=.32+.68*this.random()
+  puff(at: Vector3, amount: number) {
+    for (let i = 0; i < 24 * amount; i++) {
+      const k = this.cursor++ % particles
+      this.origins[k * 3] = at.x + (this.random() - 0.5) * 0.085
+      this.origins[k * 3 + 1] = at.y - 0.02
+      this.origins[k * 3 + 2] = at.z + 0.017
+      this.velocity[k * 3] = (this.random() - 0.42) * 0.27
+      this.velocity[k * 3 + 1] = (this.random() - 0.52) * 0.22
+      this.velocity[k * 3 + 2] = this.random() * 0.24
+      this.life[k] = 0.32 + 0.68 * this.random()
     }
   }
 
-  update(p:Pose,dt:number,wind:number,pads:Vector3[]) {
-    this.pads.value=pads
-    for(let i=0;i<7;i++) {
-      const v=i<4?p.limbs[i].tip:i===4?p.pelvis:i===5?p.chest:p.head
-      this.ao[i].set(v.x,v.y,v.z,i<4?13:i===6?3.8:2.65)
+  update(p: Pose, dt: number, wind: number, pads: Vector3[]) {
+    this.pads.value = pads
+    for (let i = 0; i < 7; i++) {
+      const v = i < 4 ? p.limbs[i].tip : i === 4 ? p.pelvis : i === 5 ? p.chest : p.head
+      this.ao[i].set(v.x, v.y, v.z, i < 4 ? 13 : i === 6 ? 3.8 : 2.65)
     }
-    for(let i=0;i<particles;i++) if(this.life[i]>0) {
-      this.life[i]=clamp(this.life[i]-dt*1.44)
-      this.velocity[3*i]+=wind*dt*.32
-      this.velocity[3*i+1]-=dt*.91
-      for(let j=i*3;j<i*3+3;j++) this.origins[j]+=this.velocity[j]*dt
-    }
-    this.dust.attributes.position.needsUpdate=this.dust.attributes.life.needsUpdate=true
+    for (let i = 0; i < particles; i++)
+      if (this.life[i] > 0) {
+        this.life[i] = clamp(this.life[i] - dt * 1.44)
+        this.velocity[3 * i] += wind * dt * 0.32
+        this.velocity[3 * i + 1] -= dt * 0.91
+        for (let j = i * 3; j < i * 3 + 3; j++) this.origins[j] += this.velocity[j] * dt
+      }
+    this.dust.attributes.position.needsUpdate = this.dust.attributes.life.needsUpdate = true
   }
 }

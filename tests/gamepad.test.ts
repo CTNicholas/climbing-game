@@ -37,20 +37,20 @@ test('radial deadzone filters noise and maps movement/look axes', () => {
   const input = new ClimbingPad()
   const pad = makePad()
 
-  pad.axes[0] = .08
-  pad.axes[1] = -.1
-  pad.axes[2] = .07
-  pad.axes[3] = .09
+  pad.axes[0] = 0.08
+  pad.axes[1] = -0.1
+  pad.axes[2] = 0.07
+  pad.axes[3] = 0.09
   input.poll([asGamepad(pad)])
   assert.equal(input.connected, true)
   assert.equal(input.active, false)
   assert.equal(input.move.lengthSq(), 0)
   assert.equal(input.look.lengthSq(), 0)
 
-  pad.axes[0] = .9
-  pad.axes[1] = -.8
-  pad.axes[2] = .4
-  pad.axes[3] = .6
+  pad.axes[0] = 0.9
+  pad.axes[1] = -0.8
+  pad.axes[2] = 0.4
+  pad.axes[3] = 0.6
   input.poll([asGamepad(pad)])
   assert.ok(input.active)
   assert.ok(input.move.x > 0)
@@ -63,8 +63,8 @@ test('selection emits one pick event and blocks move until neutral', () => {
   const input = new ClimbingPad()
   const pad = makePad()
   setButton(pad, 5, true) // RB
-  pad.axes[0] = -.7
-  pad.axes[1] = -.8
+  pad.axes[0] = -0.7
+  pad.axes[1] = -0.8
 
   input.poll([asGamepad(pad)])
   assert.equal(input.selecting, true)
@@ -74,8 +74,8 @@ test('selection emits one pick event and blocks move until neutral', () => {
   input.poll([asGamepad(pad)])
   assert.equal(input.pick, null)
 
-  pad.axes[0] = .75
-  pad.axes[1] = -.7
+  pad.axes[0] = 0.75
+  pad.axes[1] = -0.7
   input.poll([asGamepad(pad)])
   assert.equal(input.pick, 1)
 
@@ -92,7 +92,7 @@ test('selection emits one pick event and blocks move until neutral', () => {
   input.poll([asGamepad(pad)])
   assert.equal(input.move.lengthSq(), 0)
 
-  pad.axes[0] = .8
+  pad.axes[0] = 0.8
   input.poll([asGamepad(pad)])
   assert.ok(input.move.x > 0)
 })

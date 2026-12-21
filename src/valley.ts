@@ -2,25 +2,25 @@ import * as THREE from 'three'
 
 // Both passes use the host renderer's depth mode, exposure and atmospheric fog.
 // Direct light, ambient occlusion and cast shadows are already in the bake.
-const vertexHeader = /* glsl */`
+const vertexHeader = /* glsl */ `
   #include <common>
   #include <fog_pars_vertex>
   #include <logdepthbuf_pars_vertex>
   varying vec2 vUv;
 `
-const project = /* glsl */`
+const project = /* glsl */ `
     gl_Position = projectionMatrix * mvPosition;
     #include <logdepthbuf_vertex>
     #include <fog_vertex>
   }
 `
-const fragmentHeader = /* glsl */`
+const fragmentHeader = /* glsl */ `
   #include <common>
   #include <fog_pars_fragment>
   #include <logdepthbuf_pars_fragment>
   varying vec2 vUv;
 `
-const finish = /* glsl */`
+const finish = /* glsl */ `
     #include <logdepthbuf_fragment>
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -37,16 +37,22 @@ function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
     fog: true,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-      terrain: { value: land }, stone: { value: granite },
+      terrain: { value: land },
+      stone: { value: granite },
     },
-    vertexShader: vertexHeader + /* glsl */`
+    vertexShader:
+      vertexHeader +
+      /* glsl */ `
       varying vec3 vRock;
       void main() {
         vUv = uv;
         vRock = position;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    ` + project,
-    fragmentShader: fragmentHeader + /* glsl */`
+    ` +
+      project,
+    fragmentShader:
+      fragmentHeader +
+      /* glsl */ `
       uniform sampler2D terrain;
       uniform sampler2D stone;
       varying vec3 vRock;
@@ -59,7 +65,8 @@ function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
         vec2 b = vec2(vRock.z + 0.76 * vRock.x, vRock.y - 0.28 * vRock.z);
         float detail = texture2D(stone, a / 248.0).r + 0.68 * texture2D(stone, b / 108.0).r;
         gl_FragColor = vec4(rgb * (1.0 + cliff * (detail - 0.84)), 1.0);
-    ` + finish,
+    ` +
+      finish,
   })
 }
 
@@ -70,9 +77,12 @@ function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2) {
     fog: true,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-      crowns: { value: atlas }, wind: { value: wind },
+      crowns: { value: atlas },
+      wind: { value: wind },
     },
-    vertexShader: vertexHeader + /* glsl */`
+    vertexShader:
+      vertexHeader +
+      /* glsl */ `
       attribute vec3 treeRoot;
       attribute vec3 dimensions;
       attribute vec4 species;
@@ -92,22 +102,34 @@ function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2) {
         vUv = (tile + vec2(size.y < 0.0 ? 1.0 - uv.x : uv.x, 1.0 - uv.y)) / vec2(16.0, 12.0);
         vTint = species.yzw / 128.0;
         vec4 mvPosition = viewMatrix * vec4(p, 1.0);
-    ` + project,
-    fragmentShader: fragmentHeader + /* glsl */`
+    ` +
+      project,
+    fragmentShader:
+      fragmentHeader +
+      /* glsl */ `
       uniform sampler2D crowns;
       varying vec3 vTint;
       void main() {
         vec4 leaf = texture2D(crowns, vUv);
         if (leaf.a < 0.34) discard;
         gl_FragColor = vec4(leaf.rgb * vTint, 1.0);
-    ` + finish,
+    ` +
+      finish,
   })
 }
 
 // Shared boundary samples, independent frustum culling. The bit mask omits
 // terrain hidden by intervening ridges from every viewpoint on the pitch.
-function addLand(group: THREE.Group, material: THREE.Material, axis: Float32Array, heights: Int16Array, hidden: Uint8Array) {
-  const cells = axis.length - 1, span = 64, edge = span + 1
+function addLand(
+  group: THREE.Group,
+  material: THREE.Material,
+  axis: Float32Array,
+  heights: Int16Array,
+  hidden: Uint8Array,
+) {
+  const cells = axis.length - 1,
+    span = 64,
+    edge = span + 1
   const indices = new Uint16Array(span * span * 6)
   for (let z = 0; z < cells; z += span) {
     for (let x = 0; x < cells; x += span) {
@@ -122,10 +144,12 @@ function addLand(group: THREE.Group, material: THREE.Material, axis: Float32Arra
         }
       }
       if (!count) continue
-      const xyz = new Float32Array(edge * edge * 3), uv = new Float32Array(edge * edge * 2)
+      const xyz = new Float32Array(edge * edge * 3),
+        uv = new Float32Array(edge * edge * 2)
       for (let j = 0, k = 0; j < edge; j++) {
         for (let i = 0; i < edge; i++, k++) {
-          const u = x + i, v = z + j
+          const u = x + i,
+            v = z + j
           xyz[3 * k] = axis[u]
           xyz[3 * k + 1] = heights[u + v * (cells + 1)] / 16
           xyz[3 * k + 2] = axis[v]
@@ -143,7 +167,13 @@ function addLand(group: THREE.Group, material: THREE.Material, axis: Float32Arra
   }
 }
 
-function addForest(group: THREE.Group, material: THREE.Material, data: ArrayBuffer, offset: number, counts: Uint32Array) {
+function addForest(
+  group: THREE.Group,
+  material: THREE.Material,
+  data: ArrayBuffer,
+  offset: number,
+  counts: Uint32Array,
+) {
   const plane = new THREE.PlaneGeometry(1, 1)
   const units = new THREE.Vector3(8, 16, 8)
   for (const count of counts) {
@@ -182,8 +212,10 @@ export class Valley {
     const texture = new THREE.TextureLoader().setPath(base)
     const file = new THREE.FileLoader().setPath(base).setResponseType('arraybuffer')
     this.ready = Promise.all([
-      file.loadAsync('sierra.bin'), texture.loadAsync('merced.webp'),
-      texture.loadAsync('granite.webp'), texture.loadAsync('crowns.webp'),
+      file.loadAsync('sierra.bin'),
+      texture.loadAsync('merced.webp'),
+      texture.loadAsync('granite.webp'),
+      texture.loadAsync('crowns.webp'),
     ]).then(([data, land, rock, crowns]) => {
       if (!(data instanceof ArrayBuffer)) throw new Error('Expected a packed Sierra height field')
       const header = new Uint32Array(data, 0, 18)
@@ -193,7 +225,13 @@ export class Valley {
       const hidden = new Uint8Array(data, y.byteOffset + y.byteLength, header[1] ** 2 / 8)
       land.flipY = crowns.flipY = false
       addLand(this.group, groundMaterial(land, rock), axis, y, hidden)
-      addForest(this.group, canopyMaterial(crowns, this.wind), data, hidden.byteOffset + hidden.byteLength, header.subarray(2))
+      addForest(
+        this.group,
+        canopyMaterial(crowns, this.wind),
+        data,
+        hidden.byteOffset + hidden.byteLength,
+        header.subarray(2),
+      )
     })
   }
 

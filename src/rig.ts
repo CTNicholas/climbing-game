@@ -3,7 +3,7 @@ import { Quaternion, Vector3 } from 'three'
 // Metres. World up +Y; the climber's right is +X, their back is +Z.
 export type Limb = 0 | 1 | 2 | 3
 export const limbs: Limb[] = [0, 1, 2, 3] // left hand, right hand, left foot, right foot
-export const side = (i: Limb) => i % 2 ? 1 : -1
+export const side = (i: Limb) => (i % 2 ? 1 : -1)
 export type Grip = 'jam' | 'crimp' | 'ledge' | 'sloper' | 'smear' | 'edge' | 'none'
 
 export class Chain {

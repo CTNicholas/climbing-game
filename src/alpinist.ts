@@ -4,7 +4,7 @@ import { Hand } from './alpinist/hands'
 import { head, neck } from './alpinist/head'
 import { finish, V } from './alpinist/surface'
 
-const up = V(0,1)
+const up = V(0, 1)
 
 export class Alpinist {
   readonly group = new THREE.Group()
@@ -16,12 +16,12 @@ export class Alpinist {
   readonly forearmAxes: THREE.Vector3[]
 
   constructor(height: RockHeight, hand: THREE.SkinnedMesh) {
-    const skin = finish(.62, .065)
+    const skin = finish(0.62, 0.065)
     this.skull = head(skin)
     this.neck = neck(skin)
     this.hands = [new Hand(-1, hand, height), new Hand(1, hand, height)]
-    this.pads = this.hands.flatMap(hand=>hand.pads)
-    this.forearmAxes = this.hands.map(hand=>hand.forearmX)
+    this.pads = this.hands.flatMap((hand) => hand.pads)
+    this.forearmAxes = this.hands.map((hand) => hand.forearmX)
     this.group.add(this.skull, this.neck, this.hands[0].mesh, this.hands[1].mesh)
   }
 
@@ -30,9 +30,13 @@ export class Alpinist {
     if (!firstPerson) {
       this.skull.position.copy(p.head)
       this.skull.quaternion.copy(p.headQ)
-      this.neck.position.set(0, -.07, 0).applyQuaternion(p.chestQ).add(p.neck)
-      const axis = this.axis.set(0, -.047, .012).applyQuaternion(p.headQ).add(p.head).sub(this.neck.position)
-      this.neck.scale.set(.001, axis.length() / 150, .001)
+      this.neck.position.set(0, -0.07, 0).applyQuaternion(p.chestQ).add(p.neck)
+      const axis = this.axis
+        .set(0, -0.047, 0.012)
+        .applyQuaternion(p.headQ)
+        .add(p.head)
+        .sub(this.neck.position)
+      this.neck.scale.set(0.001, axis.length() / 150, 0.001)
       this.neck.quaternion.setFromUnitVectors(up, axis.normalize())
     }
     this.hands[0].update(p.limbs[0], dt)

@@ -2,7 +2,7 @@
 // bake time. No external services, elevation decoder or GIS coordinates ship.
 import sharp from 'sharp'
 
-const lat = 37.72864 * Math.PI / 180
+const lat = (37.72864 * Math.PI) / 180
 const lon = -119.63746
 const centreX = (lon + 180) / 360
 const centreY = (1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2
@@ -16,7 +16,9 @@ async function tile(zoom, x, y) {
   const source = response.headers.get('x-amz-meta-x-imagery-sources')
   if (source !== 'ned13/imgn38w120_13.tif') throw new Error(`Check source/rights: ${url} (${source})`)
   const { data, info } = await sharp(Buffer.from(await response.arrayBuffer()))
-    .removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
   if (info.width !== 256 || info.height !== 256 || info.channels !== 3) throw new Error(url)
   return data
 }
@@ -29,13 +31,15 @@ async function mosaic(zoom, x0, y0, cols, rows) {
   const v = centreY * scale - y0 * 256 - 0.5
   const metres = circumference / scale
   for (let row = 0; row < rows; ++row) {
-    await Promise.all(Array.from({ length: cols }, async (_, col) => {
-      const rgb = await tile(zoom, x0 + col, y0 + row)
-      for (let i = 0; i < 65536; ++i) {
-        a[(row * 256 + (i >> 8)) * width + col * 256 + (i & 255)] =
-          rgb[i * 3] * 256 + rgb[i * 3 + 1] + rgb[i * 3 + 2] / 256 - 32768
-      }
-    }))
+    await Promise.all(
+      Array.from({ length: cols }, async (_, col) => {
+        const rgb = await tile(zoom, x0 + col, y0 + row)
+        for (let i = 0; i < 65536; ++i) {
+          a[(row * 256 + (i >> 8)) * width + col * 256 + (i & 255)] =
+            rgb[i * 3] * 256 + rgb[i * 3 + 1] + rgb[i * 3 + 2] / 256 - 32768
+        }
+      }),
+    )
   }
   return (east, south) => {
     const x = Math.max(0, Math.min(width - 1.001, u + east / metres))
@@ -64,16 +68,22 @@ if (process.argv.includes('--survey')) {
     let s = `${String(z).padStart(5)} `
     for (let x = -5000; x <= 5000; x += 100) {
       const h = dem(x, z)
-      s += !x && !z ? '+' : ' .,:;-=~^*/HX#%@'[shade.filter(v => h > v).length]
+      s += !x && !z ? '+' : ' .,:;-=~^*/HX#%@'[shade.filter((v) => h > v).length]
     }
     console.log(s)
   }
   console.log('Lowest ground in 50 m steps south along valley, at 200 m intervals east')
   for (let x = -4200; x <= 4200; x += 200) {
-    const path = Array.from({length: 81}, (_, i) => -1000 + i * 50)
-    const heights = path.map(z => Math.round(dem(x, z)))
+    const path = Array.from({ length: 81 }, (_, i) => -1000 + i * 50)
+    const heights = path.map((z) => Math.round(dem(x, z)))
     const lowest = Math.min(...heights)
-    console.log(x, lowest, path[heights.indexOf(lowest)], 'floor:', path[heights.findIndex(h => h < lowest + 24)],
-      path[heights.findLastIndex(h => h < lowest + 24)])
+    console.log(
+      x,
+      lowest,
+      path[heights.indexOf(lowest)],
+      'floor:',
+      path[heights.findIndex((h) => h < lowest + 24)],
+      path[heights.findLastIndex((h) => h < lowest + 24)],
+    )
   }
 }

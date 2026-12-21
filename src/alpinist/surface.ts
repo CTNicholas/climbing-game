@@ -18,7 +18,7 @@ export class Surface {
   point(p: T.Vector3, color: T.Color) {
     this.positions.push(p.x, p.y, p.z)
     this.colors.push(color.r, color.g, color.b)
-    this.uv.push((p.x + p.z * .54) / 49, (p.y + p.z * .7) / 49)
+    this.uv.push((p.x + p.z * 0.54) / 49, (p.y + p.z * 0.7) / 49)
     return this.positions.length / 3 - 1
   }
 
@@ -44,17 +44,20 @@ export class Surface {
   sweep(path: Point[], radii: number[], color: number, flat = 1, normal = V(1), n = 8) {
     let prev: number[] = []
     path.forEach((p, i) => {
-      const along = V(...(path[i + 1] ?? p)).sub(V(...(path[i - 1] ?? p))).normalize()
+      const along = V(...(path[i + 1] ?? p))
+        .sub(V(...(path[i - 1] ?? p)))
+        .normalize()
       const wide = V().crossVectors(along, normal)
       if (wide.lengthSq() < 1e-6) wide.crossVectors(along, V(0, 1))
       wide.normalize()
       normal = V().crossVectors(wide, along)
       const row = []
       for (let j = 0; j < n; j++) {
-        const a = j * tau / n
-        const at = V(...p).addScaledVector(wide, radii[i] * Math.sin(a))
+        const a = (j * tau) / n
+        const at = V(...p)
+          .addScaledVector(wide, radii[i] * Math.sin(a))
           .addScaledVector(normal, radii[i] * flat * Math.cos(a))
-        row.push(this.point(at, paint(color, .92 + .08 * Math.cos(a))))
+        row.push(this.point(at, paint(color, 0.92 + 0.08 * Math.cos(a))))
       }
       if (i) this.join(prev, row, true)
       prev = row
@@ -94,6 +97,11 @@ export function finish(roughness: number, grain: number, metalness = 0) {
   map.magFilter = T.LinearFilter
   map.needsUpdate = true
   return new T.MeshStandardMaterial({
-    vertexColors: true, roughness, metalness, bumpMap: map, bumpScale: grain, side: T.DoubleSide,
+    vertexColors: true,
+    roughness,
+    metalness,
+    bumpMap: map,
+    bumpScale: grain,
+    side: T.DoubleSide,
   })
 }

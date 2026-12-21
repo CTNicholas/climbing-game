@@ -2,12 +2,12 @@ import { Matrix3, Vector3 } from 'three'
 import type { RockHeight } from '../rig'
 
 // SI units. Material coordinates run from the first knot towards the brake.
-export const RADIUS = .0055
-const SPACING = .105
-const LINE_DENSITY = .055
+export const RADIUS = 0.0055
+const SPACING = 0.105
+const LINE_DENSITY = 0.055
 const GRAVITY = 9.81
 const CONTACT_STIFFNESS = 240_000
-const ROCK_FRICTION = .44
+const ROCK_FRICTION = 0.44
 
 /** A material knot. A fixed point has infinite mass; only the last point feeds. */
 export class Attachment {
@@ -15,7 +15,10 @@ export class Attachment {
   readonly velocity = new Vector3()
   readonly force = new Vector3()
 
-  constructor(public s: number, readonly mass = Infinity) {}
+  constructor(
+    public s: number,
+    readonly mass = Infinity,
+  ) {}
 
   at(position: Vector3, velocity?: Vector3) {
     this.position.copy(position)
@@ -47,7 +50,10 @@ class Bead {
   readonly rhs = new Vector3()
   readonly delta = new Vector3()
 
-  constructor(public s: number, readonly knot?: Attachment) {}
+  constructor(
+    public s: number,
+    readonly knot?: Attachment,
+  ) {}
 }
 
 function add(a: Matrix3, b: Matrix3, scale = 1) {
@@ -56,24 +62,33 @@ function add(a: Matrix3, b: Matrix3, scale = 1) {
 
 // Matrix with one stiffness along n and another in the transverse plane.
 function axial(out: Matrix3, n: Vector3, along: number, across: number) {
-  const { x, y, z } = n, k = along - across
+  const { x, y, z } = n,
+    k = along - across
   return out.set(
-    across + k*x*x, k*x*y, k*x*z,
-    k*x*y, across + k*y*y, k*y*z,
-    k*x*z, k*y*z, across + k*z*z
+    across + k * x * x,
+    k * x * y,
+    k * x * z,
+    k * x * y,
+    across + k * y * y,
+    k * y * z,
+    k * x * z,
+    k * y * z,
+    across + k * z * z,
   )
 }
 
 /** Catenary sampled by arc length, used only to start without a coiled-up transient. */
 function seed(a: Attachment, b: Attachment, s: number) {
-  const length = b.s - a.s, t = (s - a.s) / length
+  const length = b.s - a.s,
+    t = (s - a.s) / length
   const span = b.position.clone().sub(a.position)
   if (span.length() >= length) return a.position.clone().addScaledVector(span, t)
   const rise = span.y
   span.y = 0
   const run = Math.max(span.length(), 1e-5)
   const ratio = Math.sqrt(length * length - rise * rise) / run
-  let lo = 0, hi = 20
+  let lo = 0,
+    hi = 20
   for (let i = 0; i < 28; i++) {
     const u = (lo + hi) / 2
     if (Math.sinh(u) / u < ratio) lo = u
@@ -81,10 +96,11 @@ function seed(a: Attachment, b: Attachment, s: number) {
   }
   const c = run / (lo + hi)
   const start = Math.atanh(rise / length) - run / (2 * c)
-  const offset = c * Math.sinh(start), here = offset + s - a.s
-  const p = a.position.clone().addScaledVector(span, c * (Math.asinh(here / c) - start) / run)
+  const offset = c * Math.sinh(start),
+    here = offset + s - a.s
+  const p = a.position.clone().addScaledVector(span, (c * (Math.asinh(here / c) - start)) / run)
   p.y += Math.hypot(c, here) - Math.hypot(c, offset)
-  if (run < .08) p.x += (.08 - run) * Math.sin(Math.PI * t)
+  if (run < 0.08) p.x += (0.08 - run) * Math.sin(Math.PI * t)
   return p
 }
 
@@ -101,14 +117,15 @@ export class Strand {
   constructor(
     private readonly height: RockHeight,
     private readonly knots: readonly Attachment[],
-    private readonly deviceLength = .45
+    private readonly deviceLength = 0.45,
   ) {}
 
   reset() {
     const p = this.points
     p.length = 0
     for (let i = 0; i < this.knots.length; i++) {
-      const a = this.knots[i], b = this.knots[i + 1]
+      const a = this.knots[i],
+        b = this.knots[i + 1]
       const tie = new Bead(a.s, a)
       tie.position.copy(a.position)
       a.force.setScalar(0)
@@ -156,9 +173,9 @@ export class Strand {
     const { x, y, z } = b.predicted
     const surface = this.height(x, y)
     b.plane = -Infinity
-    if (surface + .025 < z || !Number.isFinite(surface)) return
+    if (surface + 0.025 < z || !Number.isFinite(surface)) return
     // A local supporting plane lets load travel *around* a flake, not through it.
-    const h = .009
+    const h = 0.009
     const dx = this.height(x + h, y) - surface
     const dy = this.height(x, y + h) - surface
     const n = b.normal.set(Number.isFinite(dx) ? -dx : 0, Number.isFinite(dy) ? -dy : 0, h).normalize()
@@ -168,20 +185,23 @@ export class Strand {
   step(dt: number) {
     if (dt <= 0) return
     this.feed()
-    const p = this.points, h2 = dt * dt
+    const p = this.points,
+      h2 = dt * dt
     // Standard linear solid: EA at rest ~10.5 kN; stiffens on rapid loading.
     // The device adds compliance, not visible slack, especially at the finish.
-    const decay = .20 / (.20 + dt)
-    const fast = 23_000 * decay, ea = 10_464 + fast
+    const decay = 0.2 / (0.2 + dt)
+    const fast = 23_000 * decay,
+      ea = 10_464 + fast
     const extra = 1 + this.deviceLength / (p[p.length - 1].s - p[0].s)
-    const airDrag = Math.exp(-.6 * dt)
+    const airDrag = Math.exp(-0.6 * dt)
     for (let i = 0; i < p.length; i++) {
-      const b = p[i], next = p[i + 1]
+      const b = p[i],
+        next = p[i + 1]
       if (b.knot) {
         b.position.copy(b.knot.position)
         b.velocity.copy(b.knot.velocity)
       }
-      b.mass = b.knot ? b.knot.mass : LINE_DENSITY * (next.s - p[i - 1].s) / 2
+      b.mass = b.knot ? b.knot.mass : (LINE_DENSITY * (next.s - p[i - 1].s)) / 2
       b.predicted.copy(b.position)
       if (b.mass !== Infinity) {
         b.predicted.addScaledVector(b.velocity, dt * (b.knot ? 1 : airDrag))
@@ -192,8 +212,8 @@ export class Strand {
       if (!next) continue
       const rest = next.s - b.s
       b.elasticLength = rest * extra
-      b.relaxed = rest + b.elasticLength * fast * b.memory / ea
-      b.stiffness = h2 * ea / b.elasticLength
+      b.relaxed = rest + (b.elasticLength * fast * b.memory) / ea
+      b.stiffness = (h2 * ea) / b.elasticLength
     }
 
     const wall = CONTACT_STIFFNESS * h2
@@ -203,7 +223,7 @@ export class Strand {
       // Backtrack if a slack link goes taut or a new contact activates.
       let scale = 1
       const initial = this.energy(0, wall)
-      while (scale >= 1 / 128 && this.energy(scale, wall) > initial) scale *= .5
+      while (scale >= 1 / 128 && this.energy(scale, wall) > initial) scale *= 0.5
       if (scale < 1 / 128) break
       for (const b of p) b.x.copy(b.trial)
     }
@@ -221,13 +241,14 @@ export class Strand {
       b.position.copy(b.x)
     }
     for (let i = 0; i < p.length - 1; i++) {
-      const a = p[i], b = p[i + 1]
+      const a = p[i],
+        b = p[i + 1]
       const axis = this.v.subVectors(b.x, a.x)
       const d = axis.length()
       const strain = Math.max(0, (d - (b.s - a.s)) / a.elasticLength)
       a.memory = decay * a.memory + (1 - decay) * strain
       if (d <= a.relaxed || (!a.knot && !b.knot)) continue
-      axis.multiplyScalar(a.stiffness * (d - a.relaxed) / (h2 * d))
+      axis.multiplyScalar((a.stiffness * (d - a.relaxed)) / (h2 * d))
       a.knot?.force.add(axis)
       b.knot?.force.sub(axis)
     }
@@ -237,7 +258,9 @@ export class Strand {
   // block-tridiagonal Hessian, so tension can propagate end-to-end in O(n)
   // despite the ~13,000:1 climber/bead mass ratio. No dense matrix needed.
   private solve(wall: number) {
-    const p = this.points, v = this.v, m = this.m
+    const p = this.points,
+      v = this.v,
+      m = this.m
     for (const b of p) {
       const mass = b.mass === Infinity ? 0 : b.mass
       b.diagonal.identity().multiplyScalar(mass)
@@ -248,12 +271,13 @@ export class Strand {
       v.subVectors(b.x, b.position)
       v.addScaledVector(b.normal, -v.dot(b.normal))
       // Regularized Coulomb slip: oppose the tangential step up to mu*N.
-      b.friction = ROCK_FRICTION * wall * depth / Math.max(.00025, v.length())
+      b.friction = (ROCK_FRICTION * wall * depth) / Math.max(0.00025, v.length())
       b.rhs.addScaledVector(b.normal, wall * depth).addScaledVector(v, -b.friction)
       add(b.diagonal, axial(m, b.normal, wall, b.friction))
     }
     for (let i = 0; i < p.length - 1; i++) {
-      const a = p[i], b = p[i + 1]
+      const a = p[i],
+        b = p[i + 1]
       const d = v.subVectors(b.x, a.x).length()
       if (d <= a.relaxed) {
         a.edge.identity().multiplyScalar(0)
@@ -268,7 +292,8 @@ export class Strand {
       add(b.diagonal, a.edge)
     }
     for (let i = 0; i < p.length; i++) {
-      const b = p[i], prev = p[i - 1]
+      const b = p[i],
+        prev = p[i - 1]
       if (b.mass === Infinity) {
         b.diagonal.identity().multiplyScalar(0)
         b.rhs.setScalar(0)
@@ -283,7 +308,8 @@ export class Strand {
     }
     let error = 0
     for (let i = p.length - 1; i >= 0; i--) {
-      const b = p[i], next = p[i + 1]
+      const b = p[i],
+        next = p[i + 1]
       b.delta.copy(b.rhs)
       if (next) b.delta.add(v.copy(next.delta).applyMatrix3(b.edge).applyMatrix3(b.diagonal))
       error = Math.max(error, b.delta.lengthSq())
@@ -295,7 +321,8 @@ export class Strand {
     let value = 0
     const p = this.points
     for (let i = 0; i < p.length; i++) {
-      const b = p[i], a = p[i - 1]
+      const b = p[i],
+        a = p[i - 1]
       const x = b.trial.copy(b.x).addScaledVector(b.delta, scale)
       if (b.mass !== Infinity) value += b.mass * x.distanceToSquared(b.predicted)
       if (a) value += a.stiffness * Math.max(0, x.distanceTo(a.trial) - a.relaxed) ** 2

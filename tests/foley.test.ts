@@ -12,15 +12,18 @@ test('procedural audio draws unsigned fractions on both sides of 0.5', () => {
     assert.ok(x >= 0 && x < 1)
     sum += x
   }
-  assert.ok(Math.abs(sum / 100_000 - .5) < .01)
+  assert.ok(Math.abs(sum / 100_000 - 0.5) < 0.01)
 })
 
 // Record raw sample data and source starts without needing a sound device.
 // This clock doesn't emulate DSP or advance while the test is idle.
 const connect = (to: unknown) => to
 const param = () => ({
-  value: 0, cancelScheduledValues() {}, setValueAtTime() {},
-  linearRampToValueAtTime() {}, setTargetAtTime() {},
+  value: 0,
+  cancelScheduledValues() {},
+  setValueAtTime() {},
+  linearRampToValueAtTime() {},
+  setTargetAtTime() {},
 })
 class AudioClock {
   sampleRate = 48000
@@ -31,8 +34,12 @@ class AudioClock {
   channels: Float32Array[] = []
   starts: number[] = []
   panners = 0
-  async suspend() { this.state = 'suspended' }
-  async resume() { this.state = 'running' }
+  async suspend() {
+    this.state = 'suspended'
+  }
+  async resume() {
+    this.state = 'running'
+  }
   createBuffer(n: number, frames: number, rate: number) {
     const data = Array.from({ length: n }, () => new Float32Array(frames))
     this.channels.push(...data)
@@ -41,25 +48,45 @@ class AudioClock {
   createBufferSource() {
     const clock = this
     return {
-      connect, loop: false, playbackRate: param(),
-      start() { if (!this.loop) clock.starts.push(clock.currentTime) },
+      connect,
+      loop: false,
+      playbackRate: param(),
+      start() {
+        if (!this.loop) clock.starts.push(clock.currentTime)
+      },
     }
   }
-  createGain() { return { connect, context: this, gain: param() } }
-  createStereoPanner() { return { connect, pan: param() } }
-  createPanner() { this.panners++; return { connect, setPosition() {} } }
-  createBiquadFilter() { return { connect, frequency: param(), Q: param() } }
+  createGain() {
+    return { connect, context: this, gain: param() }
+  }
+  createStereoPanner() {
+    return { connect, pan: param() }
+  }
+  createPanner() {
+    this.panners++
+    return { connect, setPosition() {} }
+  }
+  createBiquadFilter() {
+    return { connect, frequency: param(), Q: param() }
+  }
   createDynamicsCompressor() {
     return { connect, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }
   }
 }
 
 function setup() {
-  const foley = new Foley(), clock = new AudioClock()
+  const foley = new Foley(),
+    clock = new AudioClock()
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  const window = { AudioContext: function () { return clock } }
+  const window = {
+    AudioContext: function () {
+      return clock
+    },
+  }
   Object.defineProperty(globalThis, 'window', { configurable: true, value: window })
-  try { foley.unlock() } finally {
+  try {
+    foley.unlock()
+  } finally {
     if (previous) Object.defineProperty(globalThis, 'window', previous)
     else Reflect.deleteProperty(globalThis, 'window')
   }
@@ -70,23 +97,26 @@ function setup() {
 test('noise loops and contact samples are bounded and centered', () => {
   const { clock } = setup()
   for (const data of clock.channels) {
-    let sum = 0, peak = 0
+    let sum = 0,
+      peak = 0
     for (const value of data) {
       sum += value
       peak = Math.max(peak, Math.abs(value))
     }
-    assert.ok(peak > .1 && peak <= 1)
-    assert.ok(Math.abs(sum / data.length) < .0001)
+    assert.ok(peak > 0.1 && peak <= 1)
+    assert.ok(Math.abs(sum / data.length) < 0.0001)
   }
 })
 
 test('a loaded hang produces only spaced bird calls, even at high frame rates', () => {
   const { clock, foley } = setup()
-  const camera = new PerspectiveCamera(), pose = new Pose()
-  const buffers = clock.channels.length, panners = clock.panners
+  const camera = new PerspectiveCamera(),
+    pose = new Pose()
+  const buffers = clock.channels.length,
+    panners = clock.panners
   for (let frame = 0; frame < 144 * 120; frame++) {
     clock.currentTime = frame / 144
-    foley.update(camera, pose, 1 / 144, .45, 727)
+    foley.update(camera, pose, 1 / 144, 0.45, 727)
   }
   const calls = clock.starts
   assert.ok(calls[0] >= 7 && calls[0] < 15.1)
@@ -99,9 +129,9 @@ test('a loaded hang produces only spaced bird calls, even at high frame rates', 
   foley.mute(true)
   clock.currentTime += 60
   foley.play('gear', pose.pelvis)
-  foley.update(camera, pose, .05, .45, 727)
+  foley.update(camera, pose, 0.05, 0.45, 727)
   foley.mute(false)
-  foley.update(camera, pose, .05, .45, 727)
+  foley.update(camera, pose, 0.05, 0.45, 727)
   foley.pause(true)
   foley.play('catch', pose.tie)
   assert.equal(calls.length, before + 1)
