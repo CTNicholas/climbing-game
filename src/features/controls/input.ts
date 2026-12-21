@@ -1,12 +1,12 @@
 import { Vector2, Vector3 } from 'three'
-import { clamp } from './core/math'
+import { clamp } from '../../core/math'
 
-import { limbs, type Limb } from './core/rig'
+import { limbs, type Limb } from '../../core/rig'
 import { ClimbingPad } from './gamepad'
-import { Steering } from './features/climbing'
-import type { Climb } from './features/climbing'
-import type { CameraRig } from './features/camera'
-import type { Foley } from './features/sound'
+import { Steering } from '../climbing'
+import type { Climb } from '../climbing'
+import type { CameraRig } from '../camera'
+import type { Foley } from '../sound'
 
 const bindings = ['KeyW', 'KeyD', 'KeyA', 'KeyS']
 const names = ['Left hand', 'Right hand', 'Left foot', 'Right foot']
@@ -74,7 +74,6 @@ export class Input {
       e.preventDefault()
       if (this.paused || !e.deltaY) return
       if (this.key.has('Space')) {
-        // A trackpad sends many events for one notch.
         if (this.wheelTime < 0 || e.timeStamp - this.wheelTime > 105) {
           this.choose(((this.steering.selected + 4 + Math.sign(e.deltaY)) % 4) as Limb)
           this.wheelTime = e.timeStamp
@@ -165,7 +164,7 @@ export class Input {
     this.steering.select(i)
     this.armed = mouse
     this.pointing = false
-    // After a catch, the rope still swings while choosing the next hold.
+
     this.rig.locked = mouse && this.game.status === 'caught'
     this.interacted = true
     this.revealUntil = this.game.time + 1.5
@@ -183,7 +182,7 @@ export class Input {
   }
   private press(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === 'Escape' && this.dialog.open) return // native dialog cancel
+    if (e.key === 'Escape' && this.dialog.open) return
     if (e.code === 'KeyH' || e.key === '?' || e.key === 'Escape') {
       e.preventDefault()
       if (e.repeat) return
@@ -222,7 +221,6 @@ export class Input {
     }
   }
 
-  // Aim through the character. Only the actual finite rock triangles respond.
   private target(i: Limb) {
     const hit = this.rig.pick(this.cursor.x, this.cursor.y)?.point
     if (!hit || Math.abs(hit.x) > 1.8 || hit.y < -2.3 || hit.y > 5.65) return null
@@ -313,7 +311,6 @@ export class Input {
     if (e.pointerType === 'touch') this.pointerInside = false
   }
 
-  // Poll button edges once per display frame, including Start while paused.
   poll(dt: number) {
     if (this.suspended || !this.padAvailable) return
     const pad = this.pad,
@@ -323,7 +320,7 @@ export class Input {
     } catch {
       this.padAvailable = false
       return
-    } // embedded page without gamepad permission
+    }
     if (!pad.connected) {
       if (connected && this.padMode) {
         this.clear()

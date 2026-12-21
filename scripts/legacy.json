@@ -1,6 +1,3 @@
 {
-  "src/gamepad.ts": "src/features/controls",
-  "src/input.ts": "src/features/controls",
-  "src/main.ts": "src/pitch",
-  "src/style.css": "src/features/controls"
+  "src/main.ts": "src/pitch"
 }

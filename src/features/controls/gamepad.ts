@@ -1,5 +1,5 @@
 import { Vector2 } from 'three'
-import type { Limb } from './core/rig'
+import type { Limb } from '../../core/rig'
 
 const deadzone = 0.22
 

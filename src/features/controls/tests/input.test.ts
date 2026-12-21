@@ -4,15 +4,15 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { fireEvent, getByRole } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
-import { Belay } from '../src/features/rope'
-import { CameraRig } from '../src/features/camera'
-import { Climb } from '../src/features/climbing'
-import { Foley } from '../src/features/sound'
-import { Input } from '../src/input'
-import { rock, station } from './granite'
+import { Belay } from '../../rope'
+import { CameraRig } from '../../camera'
+import { Climb } from '../../climbing'
+import { Foley } from '../../sound'
+import { Input } from '../input'
+import { rock, station } from '../../../../tests/granite'
 
 function boot() {
-  const htmlPath = fileURLToPath(new URL('../index.html', import.meta.url))
+  const htmlPath = fileURLToPath(new URL('../../../../index.html', import.meta.url))
   const html = readFileSync(htmlPath, 'utf8')
   const dom = new JSDOM(html, { url: 'http://localhost/' })
   Object.defineProperty(globalThis, 'window', { value: dom.window, configurable: true, writable: true })

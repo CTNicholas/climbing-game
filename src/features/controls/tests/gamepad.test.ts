@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ClimbingPad } from '../src/gamepad'
+import { ClimbingPad } from '../gamepad'
 
 type MutablePad = {
   id: string
@@ -62,7 +62,7 @@ test('radial deadzone filters noise and maps movement/look axes', () => {
 test('selection emits one pick event and blocks move until neutral', () => {
   const input = new ClimbingPad()
   const pad = makePad()
-  setButton(pad, 5, true) // RB
+  setButton(pad, 5, true)
   pad.axes[0] = -0.7
   pad.axes[1] = -0.8
 
@@ -79,7 +79,7 @@ test('selection emits one pick event and blocks move until neutral', () => {
   input.poll([asGamepad(pad)])
   assert.equal(input.pick, 1)
 
-  setButton(pad, 5, false) // release RB, stick still deflected
+  setButton(pad, 5, false)
   input.poll([asGamepad(pad)])
   assert.equal(input.pick, null)
   assert.equal(input.move.lengthSq(), 0)
@@ -103,13 +103,13 @@ test('button edge and hold semantics survive reset/reconnect', () => {
 
   input.poll([asGamepad(pad)])
 
-  setButton(pad, 0, true) // A push
-  setButton(pad, 1, true) // B cancel
-  setButton(pad, 2, true) // X grip edge
-  setButton(pad, 3, true) // Y rest edge
-  setButton(pad, 4, true) // LB scope
-  setButton(pad, 8, true) // Back restart edge
-  setButton(pad, 9, true) // Start pause edge
+  setButton(pad, 0, true)
+  setButton(pad, 1, true)
+  setButton(pad, 2, true)
+  setButton(pad, 3, true)
+  setButton(pad, 4, true)
+  setButton(pad, 8, true)
+  setButton(pad, 9, true)
 
   input.poll([asGamepad(pad)])
   assert.equal(input.push, true)
@@ -141,7 +141,7 @@ test('button edge and hold semantics survive reset/reconnect', () => {
   assert.equal(input.active, false)
 
   const replug = makePad('Replug', 1)
-  setButton(replug, 9, true) // held at connect should not edge
+  setButton(replug, 9, true)
   input.poll([asGamepad(replug)])
   assert.equal(input.pause, false)
   setButton(replug, 9, false)

@@ -4,16 +4,17 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Features
 
-| Feature                                          | What a user can do                                                              | Also called                   |
-| ------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------- |
-| [camera](src/features/camera/FEATURE.md)         | Frame a reach, see through the climber’s eyes or survey the route.              | lens, view, projection        |
-| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock. | hands, sleeves, shoes, helmet |
-| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.          | IK, fatigue, high step, dyno  |
-| [protection](src/features/protection/FEATURE.md) | Carry a rack and chalk bag that follow the harness on each move.                | draws, harness, knot          |
-| [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams             |
-| [rope](src/features/rope/FEATURE.md)             | Climb on slack and feel the rope progressively catch a fall.                    | belay, brake, tension, anchor |
-| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and the effects of wind, sunlight and shadow on the pitch. | forest, lighting, exposure    |
-| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.        | Foley, mute, wind             |
+| Feature                                          | What a user can do                                                                 | Also called                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------- |
+| [camera](src/features/camera/FEATURE.md)         | Frame a reach, see through the climber’s eyes or survey the route.                 | lens, view, projection        |
+| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock.    | hands, sleeves, shoes, helmet |
+| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.             | IK, fatigue, high step, dyno  |
+| [controls](src/features/controls/FEATURE.md)     | Choose and move a limb with the mouse, keyboard or controller, and pause for help. | gamepad, bindings, menu       |
+| [protection](src/features/protection/FEATURE.md) | Carry a rack and chalk bag that follow the harness on each move.                   | draws, harness, knot          |
+| [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.              | stone, slab, jams             |
+| [rope](src/features/rope/FEATURE.md)             | Climb on slack and feel the rope progressively catch a fall.                       | belay, brake, tension, anchor |
+| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and the effects of wind, sunlight and shadow on the pitch.    | forest, lighting, exposure    |
+| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.           | Foley, mute, wind             |
 
 ## Composition
 
@@ -29,12 +30,9 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Not yet migrated
 
-| Legacy path      | Moving to               |
-| ---------------- | ----------------------- |
-| `src/gamepad.ts` | `src/features/controls` |
-| `src/input.ts`   | `src/features/controls` |
-| `src/main.ts`    | `src/pitch`             |
-| `src/style.css`  | `src/features/controls` |
+| Legacy path   | Moving to   |
+| ------------- | ----------- |
+| `src/main.ts` | `src/pitch` |
 
 ## Across features
 
