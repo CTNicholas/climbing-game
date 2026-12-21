@@ -7,6 +7,7 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 | Feature                                          | What a user can do                                                              | Also called                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------- |
 | [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock. | hands, sleeves, shoes, helmet |
+| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.          | IK, fatigue, high step, dyno  |
 | [protection](src/features/protection/FEATURE.md) | Carry a rack and chalk bag that follow the harness on each move.                | draws, harness, knot          |
 | [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.           | stone, slab, jams             |
 | [rope](src/features/rope/FEATURE.md)             | Climb on slack and feel the rope progressively catch a fall.                    | belay, brake, tension, anchor |
@@ -27,17 +28,13 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Not yet migrated
 
-| Legacy path       | Moving to               |
-| ----------------- | ----------------------- |
-| `src/anatomy.ts`  | `src/features/climbing` |
-| `src/camera.ts`   | `src/features/camera`   |
-| `src/climb.ts`    | `src/features/climbing` |
-| `src/gamepad.ts`  | `src/features/controls` |
-| `src/input.ts`    | `src/features/controls` |
-| `src/main.ts`     | `src/pitch`             |
-| `src/steering.ts` | `src/features/climbing` |
-| `src/style.css`   | `src/features/controls` |
-| `src/support.ts`  | `src/features/climbing` |
+| Legacy path      | Moving to               |
+| ---------------- | ----------------------- |
+| `src/camera.ts`  | `src/features/camera`   |
+| `src/gamepad.ts` | `src/features/controls` |
+| `src/input.ts`   | `src/features/controls` |
+| `src/main.ts`    | `src/pitch`             |
+| `src/style.css`  | `src/features/controls` |
 
 ## Across features
 

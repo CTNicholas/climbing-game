@@ -1,8 +1,8 @@
 import { Vector2, Vector3 } from 'three'
 import { Anatomy, footDrop, reach } from './anatomy'
-import { clamp, mix, ramp } from './core/math'
-import { Granite, type Contact } from './features/rock'
-import { limbs, side, type Limb, type SoundCue } from './core/rig'
+import { clamp, mix, ramp } from '../../core/math'
+import { Granite, type Contact } from '../rock'
+import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
 import { Balance } from './support'
 
 export const step = 1 / 120
@@ -139,8 +139,6 @@ export class Climb {
     this.charge = 0
   }
 
-  // Aim does not magnetize to a nearby break. What matters is the patch
-  // underneath this particular hand or shoe and the range of this joint.
   preview(i: Limb, contact: Contact | null): Preview {
     if (!contact) return 'out'
     const a = this.pose.limbs[i]
@@ -153,7 +151,7 @@ export class Climb {
     const extra = Math.max(0.096, Math.min(0.18, this.velocity.y * 0.18))
     if (range > reach[i] + extra || range < lower - 0.168) return 'out'
     if (contact.grip === 'none' || contact.purchase < 0.16) return 'poor'
-    // Use a marginal ring while the body is still moving into reach.
+
     return contact.purchase < (i < 2 ? 0.44 : 0.54) || range > reach[i] - 0.008 || range < lower + 0.01
       ? 'thin'
       : 'good'
@@ -185,8 +183,6 @@ export class Climb {
     this.swing[i].setScalar(0)
   }
 
-  // Reverse a single placement through the same reach and contact checks.
-  // No restoring a snapshot of the body, stamina or rope.
   undo() {
     if (this.status !== 'climbing') return
     const active = this.moving
@@ -266,7 +262,6 @@ export class Climb {
       if (move.commit) move.released += dt
       const support = this.supports[i]
       if (support.patch) {
-        // A deliberate input unloads the hold in the first couple of frames.
         support.share = 1 - ramp(0, 0.032, move.age)
         if (!support.share) this.anchor(i, null)
       }
@@ -281,16 +276,13 @@ export class Climb {
     const s = side(i),
       vel = this.swing[i],
       to = m?.target
-    // With no hold to aim for, let the wrist swing under the shoulder.
-    // Pulling on the fingertips here would keep the elbow in a climbing pose.
+
     if (hand && !to && !a.hang && !p.falling) vel.z = max(vel.z, 0.86)
     a.hang = hand && !to ? min(1, a.hang + dt * 3.8) : max(0, a.hang - dt * 4.5)
     const point = a.hang ? a.end : a.tip
     if (to) {
       wish.copy(to.point)
       if (a.hang) {
-        // Lift the wrist back around the bent leg and ribs. Transfer control
-        // to the fingertips as the palm turns to meet the rock.
         this.body.joint(i, to.point, wish)
         const around = ramp(0.24, 0.86, a.hang)
         wish.x += s * max(0, 0.25 - s * (wish.x - a.root.x)) * around
@@ -302,7 +294,6 @@ export class Climb {
       }
       const d = point.distanceTo(wish)
       if (!m.commit) {
-        // While steering, keep pads clear and follow direction changes.
         wish.z += 0.026 + 0.045 * ramp(0.04, 0.19, d)
         vel
           .subVectors(wish, point)
@@ -310,7 +301,6 @@ export class Climb {
           .clampLength(0, a.hang ? 3.5 : hand ? 5 : 4.5)
         a.normal.lerp(to.normal, 1 - exp(-dt * 20)).normalize()
       } else {
-        // Roll onto the rock, or lift over protrusions when returning.
         wish.z += 0.072 * ramp(0.018, 0.23, d)
         delta
           .subVectors(wish, point)
@@ -319,10 +309,7 @@ export class Climb {
         vel.lerp(delta, 1 - exp(-dt * 32))
       }
     } else {
-      // Damped free limbs retain inertia when the body drops or swings.
       if (hand) {
-        // Clear the ribs and a raised thigh on the way past the harness.
-        // Gravity adds another 9 cm of sag to the spring's neutral position.
         const sweep = ramp(-0.49, -0.13, a.end.y - a.root.y)
         wish
           .copy(a.root)
@@ -334,8 +321,6 @@ export class Climb {
             ),
           )
         if (!p.falling) {
-          // When the knee is high, withdraw over the thigh before dropping
-          // past it. Brake the descent, never teleport the hand out of a leg.
           const { root, bend } = p.limbs[i + 2]
           const t = clamp((s * (point.x - root.x)) / max(0.1, s * (bend.x - root.x)))
           const dy = point.y - mix(root.y, bend.y, t),
@@ -405,9 +390,7 @@ export class Climb {
     for (const i of limbs) {
       const s = this.supports[i],
         m = this.movements[i]
-      // Plan the return stance around the previous grip as well. The hips
-      // have shifted since lifting it; the balance solver still gives that
-      // limb zero reaction force until its pads actually arrive.
+
       const patch = s.patch ?? (m?.action === 'return' || m?.action === 'undo' ? m.target : null)
       if (!patch) continue
       const w = s.share,
@@ -445,15 +428,11 @@ export class Climb {
       const inside = (i < 2 ? 0.193 : 0.324) - d
       const f = ramp(0.02, 0.2, m.age)
       if (i >= 2 && hands) {
-        // Only the last few centimetres of a high step ask for an extra
-        // pull. The planted limbs still constrain the resulting hip position.
         const high = ramp(hy - 0.71, hy - 0.63, m.target.point.y)
         const rise = min(hy - 0.53 + 0.028 * high, m.target.point.y + 0.2) - goal.y
         goal.y += max(0, rise) * f
       }
       if (i >= 2 && inside > 0) {
-        // An extremely high foot needs room for the knee to fold outward.
-        // Move up and onto the supporting foot, within the other three anchors.
         goal.x -= side(i) * inside * 0.86 * f
         goal.y += inside * 0.87 * f
       } else {
@@ -506,7 +485,6 @@ export class Climb {
     if (!supported) v.multiplyScalar(exp(-dt * (0.024 + 0.23 * clamp(this.rope.tension / 750))))
     next.copy(p.pelvis).addScaledVector(v, dt)
     if (supported) {
-      // Stop velocity into a taut joint, not tangential motion along it.
       const removed = body.project(next)
       if (removed.lengthSq() > 1e-12) {
         removed.normalize()
@@ -553,8 +531,7 @@ export class Climb {
       else feet++
     }
     this.dynamics(dt, feet, hands)
-    // With only the feet engaged, the unbalanced pitching moment opens the
-    // body away from the face. A well balanced ledge buys time to re-grip.
+
     this.noHands = hands ? 0 : this.noHands + (dt * max(0, -this.balance.moment.x)) / 81
     this.look()
     this.body.torso(dt, headLook, this.velocity, this.time)

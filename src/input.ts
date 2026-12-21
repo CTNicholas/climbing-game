@@ -3,8 +3,8 @@ import { clamp } from './core/math'
 
 import { limbs, type Limb } from './core/rig'
 import { ClimbingPad } from './gamepad'
-import { Steering } from './steering'
-import type { Climb } from './climb'
+import { Steering } from './features/climbing'
+import type { Climb } from './features/climbing'
 import type { CameraRig } from './camera'
 import type { Foley } from './features/sound'
 

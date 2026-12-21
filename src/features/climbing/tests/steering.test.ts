@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Climb, step } from '../src/climb'
-import { Belay } from '../src/features/rope'
-import { Steering } from '../src/steering'
-import { rock, station } from './granite'
+import { Climb, step } from '../climb'
+import { Belay } from '../../rope'
+import { Steering } from '../steering'
+import { rock, station } from '../../../../tests/granite'
 
 function start() {
   const game = new Climb(rock, new Belay(rock.height, station))
@@ -107,7 +107,7 @@ test('a small hip rise lets the left shoe use the next jam but no higher shelf',
   input.select(2)
   input.point(rock.contact(-0.33, 0.98, true))
   run(145)
-  // The original limit here was .898 m. Keep the gain to a few centimetres.
+
   assert.ok(leg.tip.y > 0.92 && leg.tip.y < 0.945)
   assert.ok(leg.root.y > game.pose.pelvis.y + 0.014)
   assert.ok(leg.end.y < leg.root.y && leg.bend.y > leg.end.y + 0.15)

@@ -1,15 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rock, station } from './granite'
-import { Climb, step } from '../src/climb'
-import { Belay } from '../src/features/rope'
-import { limbs } from '../src/core/rig'
-import { lower, upper } from '../src/anatomy'
-import { Steering } from '../src/steering'
-import { moves } from '../tools/take.mjs'
+import { rock, station } from '../../../../tests/granite'
+import { Climb, step } from '../climb'
+import { Belay } from '../../rope'
+import { limbs } from '../../../core/rig'
+import { lower, upper } from '../anatomy'
+import { Steering } from '../steering'
+import { moves } from '../../../../tools/take.mjs'
 
-// This is a repeatable traversal with physical constraints, separate from the
-// end-to-end mouse test. No calls to set position, attach, finish or score.
 function traverse(fps: number) {
   const events: string[] = []
   const belay = new Belay(rock.height, station)

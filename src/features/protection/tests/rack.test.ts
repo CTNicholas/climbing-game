@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
 import { Belay } from '../../rope'
-import { Climb, step } from '../../../climb'
+import { Climb, step } from '../../climbing'
 import { Rack } from '../rack'
 import { rock, station } from '../../../../tests/granite'
 

@@ -1,11 +1,9 @@
 import { Vector2 } from 'three'
 import type { Climb } from './climb'
-import { clamp, ramp } from './core/math'
-import { type Contact } from './features/rock'
-import { limbs, side, type Limb } from './core/rig'
+import { clamp, ramp } from '../../core/math'
+import { type Contact } from '../rock'
+import { limbs, side, type Limb } from '../../core/rig'
 
-// A trailing foot, a low or crossed hand, and a lightly loaded support are
-// good candidates. A loose limb takes precedence, hands first on the rope.
 export function suggest(game: Climb, last: Limb | null) {
   let best = -Infinity,
     pick: Limb = 0
@@ -25,8 +23,6 @@ export function suggest(game: Climb, last: Limb | null) {
   return pick
 }
 
-/** One physical reach shared by pointer, keyboard and stick. Selection alone
- * never peels a loaded extremity off the rock. */
 export class Steering {
   manual: Limb | null = null
   private last: Limb | null = null
@@ -62,8 +58,7 @@ export class Steering {
 
   point(patch: Contact | null) {
     const i = this.begin()
-    // When switching limbs, the old one must finish returning before the
-    // new one comes off. Remember the latest pointer position, never a click.
+
     this.pending = i === null && this.manual !== null && this.game.moving !== null ? patch : null
     if (i !== null) this.game.aim(i, patch)
   }
@@ -82,8 +77,7 @@ export class Steering {
     const aim = this.game.movements[i]!.target?.point ?? tip
     this.travel += dt
     const step = (dt * (0.27 + 0.69 * ramp(0.035, 0.23, this.travel))) / Math.max(1, amount)
-    // Limit the lead over the real tip. Holding a direction at full extension
-    // must not store up metres of travel to unwind when reversing.
+
     this.offset.set(aim.x - tip.x + x * step, aim.y - tip.y + y * step).clampLength(0, 0.075)
     this.game.aim(
       i,
@@ -105,8 +99,6 @@ export class Steering {
       this.game.preview(i, to) === 'out' ||
       Math.hypot(tip.x - to.point.x, tip.y - to.point.y) > 0.085
     ) {
-      // A flick faster than the body can move is still a reach, not a
-      // queued flight to a distant click. Keep steering until the next grip.
       return false
     }
     this.game.place(i)

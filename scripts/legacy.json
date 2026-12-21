@@ -1,11 +1,7 @@
 {
-  "src/anatomy.ts": "src/features/climbing",
   "src/camera.ts": "src/features/camera",
-  "src/climb.ts": "src/features/climbing",
   "src/gamepad.ts": "src/features/controls",
   "src/input.ts": "src/features/controls",
   "src/main.ts": "src/pitch",
-  "src/steering.ts": "src/features/climbing",
-  "src/style.css": "src/features/controls",
-  "src/support.ts": "src/features/climbing"
+  "src/style.css": "src/features/controls"
 }

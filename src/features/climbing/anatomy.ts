@@ -1,16 +1,15 @@
 import { Euler, Quaternion, Vector3 } from 'three'
-import { clamp, mix, ramp } from './core/math'
+import { clamp, mix, ramp } from '../../core/math'
 
-import { limbs, Pose, side } from './core/rig'
-import type { Chain, Limb, RockHeight } from './core/rig'
+import { limbs, Pose, side } from '../../core/rig'
+import type { Chain, Limb, RockHeight } from '../../core/rig'
 
 const { max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]
 export const lower = [0.264, 0.264, 0.423, 0.423]
 export const reach = [0.572, 0.572, 0.856, 0.856]
 const folded = [0.161, 0.161, 0.287, 0.287]
-// Keep the ankle below the hip socket on a loaded shoe. Higher steps
-// require the pelvis to rise and rotate around the supporting leg first.
+
 export const footDrop = 0.11
 
 const q = new Quaternion(),
@@ -26,8 +25,6 @@ const palm = new Vector3(),
   handSpan = 0.155
 
 function elbowPole(side: number) {
-  // Let loaded arms hang under their grip. A cross-body reach needs a
-  // little more space beside the chest than a straight pull on a crack.
   const cross = max(0, -axis.x * side)
   pole.set(side * (0.59 + 0.68 * cross), -1.15, 0.28)
   pole.addScaledVector(axis, -pole.dot(axis))
@@ -40,7 +37,6 @@ function orient(out: Quaternion, x: number, y: number, z: number, k: number) {
   out.slerp(q, k)
 }
 
-/** Joint frames, not clips. Bone lengths and fingertip/toe offsets are independent. */
 export class Anatomy {
   readonly pose = new Pose()
   readonly com = new Vector3()
@@ -52,7 +48,6 @@ export class Anatomy {
   private readonly previous = new Vector3()
   constructor(private readonly h: RockHeight) {}
 
-  // Support a torso of finite width at the hip, shoulder and helmet.
   clearance(x: number, y: number) {
     const h = this.h
     return max(
@@ -67,15 +62,10 @@ export class Anatomy {
     )
   }
 
-  // Convert the rock point at the pads into a wrist or ankle, without
-  // changing the contact. Fingers can curl, shoes can turn on the toe.
   joint(i: Limb, tip: Vector3, out: Vector3) {
     const a = this.pose.limbs[i]
     const s = side(i)
     if (i < 2) {
-      // First estimate the elbow on the longer shoulder-to-PAD chain. Its
-      // forearm gives the wrist a natural approach, even across the chest.
-      // This same prediction is used to judge reach before lifting a hand.
       const distance = max(0.0001, axis.subVectors(tip, a.root).length())
       axis.normalize()
       elbowPole(s)
@@ -95,7 +85,7 @@ export class Anatomy {
       const dx = clamp((a.root.x - tip.x) * 1.42 + s * 0.19, -0.76, 0.76)
       palm.set(dx, -sqrt(1 - dx * dx), 0.51)
       offset.lerp(palm.normalize(), 0.38).normalize()
-      // A jam uses more of the hand's fixed span in the depth of the crack.
+
       let rise = 0.074
       offset.z = max(offset.z, rise / handSpan)
       offset.setLength(handSpan)
@@ -106,8 +96,7 @@ export class Anatomy {
         }
         const x = tip.x + offset.x,
           y = tip.y + offset.y
-        // A wrist over a narrow crack bridges both lips, not just the
-        // recessed triangle at the centre of the hand.
+
         const edge = max(this.h(x - 0.032, y), this.h(x + 0.032, y), this.h(x, y - 0.03))
         rise = min(
           0.141,
@@ -129,9 +118,6 @@ export class Anatomy {
     return out
   }
 
-  // Slide each shoulder blade around the ribs in chest space. Raising a hand
-  // rotates the collarbone up; reaching across the face brings it forward.
-  // A weighted pull draws the shoulder back, independently of the other arm.
   private shoulder(i: Limb, dt: number) {
     const p = this.pose,
       c = p.limbs[i],
@@ -158,8 +144,6 @@ export class Anatomy {
     c.root.z = max(c.root.z, this.h(c.root.x, c.root.y) + 0.102)
   }
 
-  // Follow the hands with the thorax and head; turn the pelvis independently
-  // to clear a high knee. In flight the same frames respond to angular motion.
   torso(dt: number, look: Vector3, velocity: Vector3, time: number) {
     const p = this.pose,
       [l, r, a, b] = p.limbs
@@ -167,11 +151,10 @@ export class Anatomy {
     const free = p.falling,
       move = free ? 0.17 : 1
     const highFoot = clamp((b.tip.y - a.tip.y) * move, -0.55, 0.55)
-    // Hike only the hip above a very high step. Six degrees of pelvic roll
-    // lifts that socket about a centimetre while lowering the supporting side.
+
     const hike = (foot: Chain) => ramp(-0.24, -0.11, foot.tip.y - p.pelvis.y)
     const roll = free ? 0 : 0.105 * (hike(b) - hike(a))
-    // A swinging hand no longer steers the whole upper body.
+
     const left = mix(l.tip.y, p.pelvis.y + 0.44, l.hang),
       right = mix(r.tip.y, p.pelvis.y + 0.44, r.hang)
     const highHand = clamp((right - left) * move, -0.55, 0.55)
@@ -224,8 +207,6 @@ export class Anatomy {
     }
   }
 
-  // Gauss-Seidel projection in pelvis space; anchors remain fixed in the world.
-  // Returns the displacement so the dynamics can account for a taut limb.
   project(position: Vector3) {
     const p = this.pose
     this.previous.copy(position)
@@ -250,7 +231,7 @@ export class Anatomy {
     const { x, y, z } = bend
     let worst =
       max(this.h(x, y) + r, this.h(x - 0.62 * r, y) + 0.8 * r, this.h(x + 0.62 * r, y) + 0.8 * r) - z
-    // A clear elbow is insufficient if the forearm intersects a cross-joint.
+
     for (let i = 1; i <= 2; i++) {
       const f = i / 3
       alongLimb.lerpVectors(bend, c.root, f)
@@ -262,9 +243,6 @@ export class Anatomy {
     return worst
   }
 
-  // Choose an elbow plane that clears the whole flake, then approach it on
-  // the joint circle. A purely local search can trap an elbow in a fissure
-  // and drive it above the wrist as the shoulder rises past the grip.
   private swivel(i: Limb, radius: number, dt: number) {
     const c = this.pose.limbs[i],
       memory = this.poles[i],
@@ -323,8 +301,6 @@ export class Anatomy {
       if (arm) {
         const wall = this.h(towards.x, towards.y) + 0.08 - towards.z
         if (c.hang && !this.pose.falling) {
-          // An open knee can leave the middle of the thigh directly under
-          // the dropping elbow, even when the knee itself is well clear.
           alongLimb.subVectors(opposite.bend, opposite.root)
           const t = clamp(correction.subVectors(towards, opposite.root).dot(alongLimb) / upper[i + 2] ** 2)
           const gap = correction.addScaledVector(alongLimb, -t).length()
@@ -332,8 +308,7 @@ export class Anatomy {
         }
         return movement + max(0, wall, depth) + 0.35 * max(0, towards.y - c.end.y + 0.07) ** 2
       }
-      // Leave room for the elbow and sleeve on the same side of a high step.
-      // Keep the knee outside the forearm rather than threading through it.
+
       const room = max(0, 0.185 - towards.distanceTo(opposite.bend))
       return (
         movement + max(0, depth + 0.007) + 0.5 * max(0, c.end.y + 0.12 - towards.y) ** 2 + 1.7 * room ** 2
@@ -356,8 +331,7 @@ export class Anatomy {
 
   solve(dt: number, time: number) {
     const p = this.pose
-    // Segment-weighted COM. Distal weights also give a free flagging leg
-    // a lever arm instead of pretending all the mass lives at the pelvis.
+
     this.com
       .copy(p.pelvis)
       .multiplyScalar(0.255)
@@ -370,8 +344,6 @@ export class Anatomy {
       const a = upper[i],
         b = lower[i]
       if (c.hang) {
-        // Withdraw from the actual lip before the trailing fingers sweep
-        // down over it, without shortening the palm to clear the surface.
         const w = this.wrists[i]
         c.end.z = max(c.end.z, this.h(c.end.x - w.x, c.end.y - w.y) + w.z + 0.012)
       } else this.joint(i, c.tip, c.end)
@@ -388,7 +360,7 @@ export class Anatomy {
         if (!c.contact && !c.hang) c.tip.addScaledVector(axis, d - length)
         c.end.addScaledVector(axis, d - length)
       }
-      // Law of cosines, intersection circle of the two limb spheres.
+
       const along = (a * a + d * d - b * b) / (2 * d)
       const radius = sqrt(max(0, a * a - along * along))
       if (hand) {
@@ -399,20 +371,17 @@ export class Anatomy {
         if (p.falling) pole.set(s * 0.72, -0.39, 0.88)
       } else {
         const high = clamp((c.tip.y - p.pelvis.y + 0.8) * 1.65)
-        // As the ankle rises, bring the knee up alongside the ribs instead
-        // of rotating it below the ankle and folding the shin backwards.
+
         pole.set(s * (0.74 + 0.13 * high), 0.11 + 0.29 * high, -0.26 + 0.39 * high)
         if (p.falling) pole.set(s * 0.52, 0.2, -0.84)
       }
-      // Parallel transport a remembered bend plane at near-singular poses.
+
       pole.addScaledVector(axis, -pole.dot(axis))
       if (pole.lengthSq() < 0.005) pole.copy(this.poles[i])
       pole.normalize()
       c.bend.copy(c.root).addScaledVector(axis, along)
       this.swivel(i, radius, dt)
       if (c.hang) {
-        // The forearm leads a loose hand, with a little follow-through.
-        // Rock-facing palm clearance only applies when reaching for a hold.
         const wrist = this.wrists[i]
         offset.subVectors(c.bend, c.end).setLength(handSpan)
         wrist.lerp(offset, 1 - expDecay(dt, 30)).setLength(handSpan)

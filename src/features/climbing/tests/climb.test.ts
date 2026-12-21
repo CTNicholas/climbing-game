@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Ray, Vector3 } from 'three'
-import { Belay } from '../src/features/rope'
-import { Climb, step } from '../src/climb'
-import type { Granite, Contact } from '../src/features/rock'
-import { reach, upper, lower } from '../src/anatomy'
-import type { Limb } from '../src/core/rig'
-import { rock as wall, station } from './granite'
+import { Belay } from '../../rope'
+import { Climb, step } from '../climb'
+import type { Granite, Contact } from '../../rock'
+import { reach, upper, lower } from '../anatomy'
+import type { Limb } from '../../../core/rig'
+import { rock as wall, station } from '../../../../tests/granite'
 
 const limbs: Limb[] = [0, 1, 2, 3]
 

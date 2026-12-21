@@ -3,7 +3,7 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { Belay } from '../src/features/rope'
 import { CameraRig } from '../src/camera'
-import { Climb, step } from '../src/climb'
+import { Climb, step } from '../src/features/climbing'
 import { rock, station } from './granite'
 
 function setViewport(width: number, height: number) {

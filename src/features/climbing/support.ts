@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
-import { clamp, ramp } from './core/math'
-import { type Contact } from './features/rock'
-import { limbs, type Limb, type Pose } from './core/rig'
+import { clamp, ramp } from '../../core/math'
+import { type Contact } from '../rock'
+import { limbs, type Limb, type Pose } from '../../core/rig'
 
 const { min, max, abs, exp, hypot } = Math
 export const mass = 74,
@@ -30,7 +30,6 @@ export class Support {
     const a = pose.limbs[i],
       patch = this.patch!
     if (i < 2) {
-      // A tiny sloping edge and a full jam do not offer the same pulling force.
       const under = clamp((a.root.y - a.tip.y) * 1.05)
       const quality = patch.purchase * (patch.grip === 'sloper' ? 0.63 : 1)
       this.capacity =
@@ -48,8 +47,6 @@ export class Support {
       f.y = max(-0.22 * this.capacity, f.y)
       f.z = min(this.capacity * 0.34, f.z)
     } else {
-      // Unilateral shoe contact. Edges carry load mechanically; a smear
-      // needs actual pressure against the face to create any shear support.
       f.z = max(0, f.z)
       f.y = max(0, f.y)
       const shear = hypot(f.x, f.y)
@@ -69,9 +66,6 @@ export class Balance {
   readonly moment = new Vector3()
   private readonly request = new Vector3()
 
-  // Project contact reactions onto the grip limits and Coulomb cones,
-  // rebalancing both translation and torque about the moving centre of mass.
-  // Residual forces are applied to the body; they are not discarded.
   resolve(dt: number, p: Pose, com: Vector3, accel: Vector3, rope: Vector3) {
     const supports = this.supports
     let hands = 0,
@@ -118,7 +112,7 @@ export class Balance {
         torque.sub(t.crossVectors(lever, change))
       }
     }
-    // A position without a reaction force has ballistic acceleration.
+
     accel.addScaledVector(error, -1 / mass)
     let effort = 0
     const deficit = max(0, error.y) / (mass * gravity) + torque.length() / 670
@@ -139,7 +133,7 @@ export class Balance {
       const pump = hand ? max(0, flex - 0.34) ** 2 * 0.091 : max(0, flex - 0.63) ** 2 * 0.027
       const recovery = hand ? 0.033 * ramp(0.39, 0.06, flex) : 0.019 * ramp(0.65, 0.18, flex)
       a.fatigue = clamp(a.fatigue + dt * (pump - recovery))
-      // When a fully loaded patch cannot balance a moment it starts to peel.
+
       const shear = hand ? 0 : max(0, hypot(s.force.x, s.force.y) - s.force.z * s.patch.friction)
       const saturated = s.fraction > 0.989 || (!hand && shear > 0 && s.patch.purchase < 0.57)
       const lost = saturated && deficit > 0.095 && s.share > 0.8

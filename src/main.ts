@@ -1,6 +1,6 @@
 import { DefaultLoadingManager, Vector3 } from 'three'
 import { Granite } from './features/rock'
-import { Climb, step } from './climb'
+import { Climb, step } from './features/climbing'
 import { CameraRig } from './camera'
 import { Input } from './input'
 import { Stone } from './features/rock'
