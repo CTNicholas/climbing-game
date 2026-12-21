@@ -21,6 +21,6 @@ export class Avatar {
     this.clothes.update(p, time, this.climber.forearmAxes)
     this.rack.setUsed(sites.map((s) => s.slot))
     this.rack.update(p, time, dt)
-    this.hardware.update(sites, dt)
+    this.hardware.update(sites, dt, p)
   }
 }

@@ -222,6 +222,9 @@ const hooks = [
   new V(0.186, 0.056, 0.119),
 ]
 
+const left = (hook: T.Vector3) => new V(-hook.x, hook.y, 0.9 * hook.z)
+export const rackHooks = [hooks[4], left(hooks[4]), hooks[2], left(hooks[3]), hooks[1]]
+
 function waist(root: T.Group, textile: T.Material, alloy: T.Material) {
   const belt = new T.Group(),
     cloth = new Parts(),
@@ -637,8 +640,8 @@ export class Rack {
       this.cuffs.push(cuff)
       this.straps.push(new Riser(textile, sign, true), new Riser(textile, sign, false))
     }
-    for (let i = 0; i < hooks.length; i++) {
-      const hanger = new Hanger(hooks[i], (i - 2) * 0.032, [8.6, 7.5, 7.1, 8.2, 7.7][i])
+    for (let i = 0; i < rackHooks.length; i++) {
+      const hanger = new Hanger(rackHooks[i], (i - 2) * 0.032, [8.6, 7.5, 7.1, 8.2, 7.7][i])
       hanger.name = `Draw ${i + 1}`
       quickdraw(hanger, i, textile, alloy)
       this.draws.push(hanger)
@@ -686,7 +689,11 @@ export class Rack {
     last.copy(p.pelvis)
     drive.applyQuaternion(inverse)
     const clearance = clamp(0.045 + axis.z * 0.62, 0.025, 0.32)
-    for (let i = 0; i < this.draws.length; i++) this.draws[i].sway(drive, time, step, clearance)
+    for (let i = 0; i < this.draws.length; i++) {
+      const hanger = this.draws[i]
+      hanger.visible = !this.used.has(i) && p.limbs[0].cam !== i && p.limbs[1].cam !== i
+      if (hanger.visible) hanger.sway(drive, time, step, clearance)
+    }
     this.bag.sway(drive, time, step, -0.035)
   }
 }

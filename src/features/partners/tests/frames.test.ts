@@ -45,6 +45,8 @@ test('a real climb, cam, rest and fall fit in bounded packets with millimetre co
       const b: typeof a = other.pose.limbs[i]
       assert.ok(a.tip.distanceTo(b.tip) < 0.001 && a.root.distanceTo(b.root) < 0.001)
       assert.equal(a.grip, b.grip)
+      assert.equal(a.cam, b.cam)
+      assert.ok(Math.abs(a.strain - b.strain) < 0.001)
       assert.equal(a.contact, b.contact)
       assert.ok(Math.abs(a.fatigue - b.fatigue) < 0.001)
       assert.ok(Math.abs(b.normal.length() - 1) < 0.00001)
@@ -58,7 +60,13 @@ test('a real climb, cam, rest and fall fit in bounded packets with millimetre co
     }
     return other
   }
-  roundtrip()
+  const beforeDraw = roundtrip()
+  assert.ok(gear.act('place').ok)
+  const drawn = roundtrip()
+  assert.ok(drawn.pose.limbs.some((c) => c.cam !== null))
+  assert.equal(drawn.sites.length, 0)
+  interpolate(beforeDraw, drawn, 1 / 60)
+  assert.equal(beforeDraw.pose.limbs[1].cam, drawn.pose.limbs[1].cam)
   assert.ok(gear.act('place').ok)
   roundtrip()
   assert.ok(gear.act('place').ok)
@@ -100,6 +108,14 @@ test('invalid, incompatible and physically inconsistent snapshots cannot become 
   assert.equal(decode(encode({ ...player, sites: [cam] })), null)
   cam.clipped = false
   assert.equal(decode(encode({ ...player, sites: [cam, cam] })), null)
+  player.pose.limbs[0].cam = 2
+  assert.equal(decode(encode(player)), null)
+  player.pose.limbs[0].contact = false
+  assert.equal(decode(encode({ ...player, sites: [cam] })), null)
+  player.pose.limbs[1].contact = false
+  player.pose.limbs[1].cam = 3
+  assert.equal(decode(encode(player)), null)
+  player.pose.limbs[1].cam = player.pose.limbs[0].cam = null
   player.pose.pelvisQ.set(0, 0, 0, 0)
   assert.equal(decode(encode(player)), null)
 })

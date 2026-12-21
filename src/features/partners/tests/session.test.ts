@@ -108,3 +108,21 @@ test('bad and full links fail clearly and the same session can later create a te
   assert.equal(team.error, '')
   assert.equal(team.seat, 0)
 })
+
+test('a solo preview without an invite endpoint explains how to start co-op, unlike an expired link', async (t) => {
+  const responses = [
+    new Response(null, { status: 404 }),
+    new Response('<html>Solo build</html>', { headers: { 'Content-Type': 'text/html' } }),
+    new Response('Invalid or expired invite.', { status: 404 }),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => responses.shift()!)
+  const team = new RopeTeam()
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await team.start()
+    assert.equal(team.state, 'failed')
+    assert.match(team.error, /npm run dev:local/)
+    assert.equal(team.seat, null)
+  }
+  await team.start(invite)
+  assert.equal(team.error, 'Invalid or expired invite.')
+})

@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { loadTexture } from '../../core/texture'
+import { SunPath } from './sun'
 
 const vertexHeader = /* glsl */ `
   #include <common>
@@ -16,9 +18,11 @@ const fragmentHeader = /* glsl */ `
   #include <common>
   #include <fog_pars_fragment>
   #include <logdepthbuf_pars_fragment>
+  uniform vec3 tint;
   varying vec2 vUv;
 `
 const finish = /* glsl */ `
+    gl_FragColor.rgb *= tint;
     #include <logdepthbuf_fragment>
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -26,7 +30,7 @@ const finish = /* glsl */ `
   }
 `
 
-function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
+function groundMaterial(land: THREE.Texture, granite: THREE.Texture, clock: SunPath) {
   land.colorSpace = THREE.SRGBColorSpace
   land.anisotropy = 4
   granite.wrapS = granite.wrapT = THREE.RepeatWrapping
@@ -37,6 +41,8 @@ function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       terrain: { value: land },
       stone: { value: granite },
+      tint: { value: clock.valley },
+      lightDir: { value: clock.direction },
     },
     vertexShader:
       vertexHeader +
@@ -53,6 +59,7 @@ function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
       /* glsl */ `
       uniform sampler2D terrain;
       uniform sampler2D stone;
+      uniform vec3 lightDir;
       varying vec3 vRock;
       void main() {
         vec3 rgb = texture2D(terrain, vUv).rgb;
@@ -62,21 +69,27 @@ function groundMaterial(land: THREE.Texture, granite: THREE.Texture) {
         vec2 a = vec2(vRock.x - 0.49 * vRock.z, vRock.y + 0.12 * vRock.x);
         vec2 b = vec2(vRock.z + 0.76 * vRock.x, vRock.y - 0.28 * vRock.z);
         float detail = texture2D(stone, a / 248.0).r + 0.68 * texture2D(stone, b / 108.0).r;
-        gl_FragColor = vec4(rgb * (1.0 + cliff * (detail - 0.84)), 1.0);
+        float facing = dot(n, lightDir);
+        rgb *= 1.0 + cliff * (detail - 0.84);
+        rgb *= mix(vec3(.54,.65,.81),vec3(1.16,1.1,1.04),smoothstep(-.24,.56,facing));
+        gl_FragColor = vec4(rgb, 1.0);
     ` +
       finish,
   })
 }
 
-function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2) {
+function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2, clock: SunPath) {
   atlas.colorSpace = THREE.SRGBColorSpace
   return new THREE.ShaderMaterial({
     name: 'Merced · conifer and oak crowns',
     fog: true,
+    transparent: true,
+    depthWrite: false,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       crowns: { value: atlas },
       wind: { value: wind },
+      tint: { value: clock.valley },
     },
     vertexShader:
       vertexHeader +
@@ -94,10 +107,10 @@ function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2) {
         vec3 right = normalize(vec3(eye.z, 0.0, -eye.x));
         vec3 up = cross(eye, right);
         float gust = sin(wind.x + dot(root.xz, vec2(0.058, 0.072))) * wind.y;
-        vec3 p = centre + right * (position.x * abs(size.y) + gust * size.x * uv.y * uv.y)
-                        + up * position.y * size.z;
+        vec3 p = centre + right * position.x * abs(size.y) + up * position.y * size.z;
         vec2 tile = vec2(mod(species.x, 16.0), floor(species.x / 16.0));
-        vUv = (tile + vec2(size.y < 0.0 ? 1.0 - uv.x : uv.x, 1.0 - uv.y)) / vec2(16.0, 12.0);
+        float u = uv.x - clamp(gust * size.x / abs(size.y), -0.03, 0.03) * uv.y;
+        vUv = (tile + vec2(size.y < 0.0 ? 1.0 - u : u, 1.0 - uv.y)) / vec2(16.0, 12.0);
         vTint = species.yzw / 128.0;
         vec4 mvPosition = viewMatrix * vec4(p, 1.0);
     ` +
@@ -109,8 +122,8 @@ function canopyMaterial(atlas: THREE.Texture, wind: THREE.Vector2) {
       varying vec3 vTint;
       void main() {
         vec4 leaf = texture2D(crowns, vUv);
-        if (leaf.a < 0.34) discard;
-        gl_FragColor = vec4(leaf.rgb * vTint, 1.0);
+        if (leaf.a < 0.04) discard;
+        gl_FragColor = vec4(leaf.rgb * vTint, smoothstep(0.04, 0.74, leaf.a));
     ` +
       finish,
   })
@@ -178,15 +191,35 @@ function addForest(
     const sizes = new Int16Array(data, offset + count * 6, count * 3)
     const appearance = new Uint8Array(data, offset + count * 12, count * 4)
     offset += count * 16
+    const positions = new Int16Array(count * 3)
+    const dimensions = new Int16Array(count * 3)
+    const species = new Uint8Array(count * 4)
+    let visible = 0
+    for (let i = count - 1; i >= 0; i--) {
+      const j = i * 3
+      const x = roots[j] / 8,
+        y = roots[j + 1] / 16 + sizes[j] / 128,
+        z = roots[j + 2] / 8
+      const span = Math.max(Math.abs(sizes[j + 1]) * 2, sizes[j + 2]) / 64
+      if (span * span < 0.012 ** 2 * (x * x + y * y + z * z)) continue
+      for (let k = 0; k < 3; k++) {
+        positions[visible * 3 + k] = roots[j + k]
+        dimensions[visible * 3 + k] = sizes[j + k]
+      }
+      for (let k = 0; k < 4; k++) species[visible * 4 + k] = appearance[i * 4 + k]
+      visible++
+    }
+    if (!visible) continue
     const g = new THREE.InstancedBufferGeometry()
     g.setIndex(plane.index)
     g.setAttribute('position', plane.getAttribute('position'))
     g.setAttribute('uv', plane.getAttribute('uv'))
-    g.setAttribute('treeRoot', new THREE.InstancedBufferAttribute(roots, 3))
-    g.setAttribute('dimensions', new THREE.InstancedBufferAttribute(sizes, 3))
-    g.setAttribute('species', new THREE.InstancedBufferAttribute(appearance, 4))
-    g.instanceCount = count
-    const bounds = new THREE.Box3().setFromArray(roots)
+    const retained = positions.subarray(0, visible * 3)
+    g.setAttribute('treeRoot', new THREE.InstancedBufferAttribute(retained, 3))
+    g.setAttribute('dimensions', new THREE.InstancedBufferAttribute(dimensions.subarray(0, visible * 3), 3))
+    g.setAttribute('species', new THREE.InstancedBufferAttribute(species.subarray(0, visible * 4), 4))
+    g.instanceCount = visible
+    const bounds = new THREE.Box3().setFromArray(retained)
     bounds.min.divide(units)
     bounds.max.divide(units)
     g.boundingSphere = bounds.expandByScalar(80).getBoundingSphere(new THREE.Sphere())
@@ -201,17 +234,16 @@ export class Valley {
   readonly ready: Promise<void>
   private readonly wind = new THREE.Vector2()
 
-  constructor() {
+  constructor(clock = new SunPath()) {
     this.group.name = 'Merced Valley'
     this.group.renderOrder = 1
     const base = `${import.meta.env?.BASE_URL ?? '/'}valley/`
-    const texture = new THREE.TextureLoader().setPath(base)
     const file = new THREE.FileLoader().setPath(base).setResponseType('arraybuffer')
     this.ready = Promise.all([
       file.loadAsync('sierra.bin'),
-      texture.loadAsync('merced.webp'),
-      texture.loadAsync('granite.webp'),
-      texture.loadAsync('crowns.webp'),
+      loadTexture(base + 'merced.webp', false),
+      loadTexture(base + 'granite.webp', true),
+      loadTexture(base + 'crowns.webp', false),
     ]).then(([data, land, rock, crowns]) => {
       if (!(data instanceof ArrayBuffer)) throw new Error('Expected a packed Sierra height field')
       const header = new Uint32Array(data, 0, 18)
@@ -219,11 +251,10 @@ export class Valley {
       const axis = new Float32Array(data, header.byteLength, header[1] + 1)
       const y = new Int16Array(data, axis.byteOffset + axis.byteLength, axis.length ** 2)
       const hidden = new Uint8Array(data, y.byteOffset + y.byteLength, header[1] ** 2 / 8)
-      land.flipY = crowns.flipY = false
-      addLand(this.group, groundMaterial(land, rock), axis, y, hidden)
+      addLand(this.group, groundMaterial(land, rock, clock), axis, y, hidden)
       addForest(
         this.group,
-        canopyMaterial(crowns, this.wind),
+        canopyMaterial(crowns, this.wind, clock),
         data,
         hidden.byteOffset + hidden.byteLength,
         header.subarray(2),

@@ -10,7 +10,7 @@ export type Snapshot = {
   line: Vector3[]
 }
 
-const version = 1
+const version = 2
 const grips: Grip[] = ['none', 'jam', 'crimp', 'ledge', 'sloper', 'smear', 'edge']
 const positions = ['pelvis', 'chest', 'neck', 'head', 'tie'] as const
 const rotations = ['pelvisQ', 'chestQ', 'headQ'] as const
@@ -39,8 +39,16 @@ export function encode({ pose, sites, line, load, resting }: Snapshot) {
   }
   for (const c of pose.limbs) {
     for (const key of joints) put(c[key])
-    data.push(Number(c.contact), grips.indexOf(c.grip), force(c.load), milli(c.fatigue), milli(c.hang))
+    data.push(
+      Number(c.contact),
+      grips.indexOf(c.grip),
+      force(c.load),
+      milli(c.fatigue),
+      milli(c.hang),
+      milli(c.strain),
+    )
   }
+  for (const i of [0, 1]) data.push(pose.limbs[i].cam ?? -1)
   data.push(sites.length)
   for (const site of sites) {
     data.push(site.slot, Number(site.clipped), Number(!!site.horizontal))
@@ -86,12 +94,21 @@ export function decode(data: readonly number[]): Snapshot | null {
     c.load = take(10000)
     c.fatigue = take(1000) / 1000
     c.hang = take(1000) / 1000
+    c.strain = take(1000) / 1000
+  }
+  let held = -1
+  for (const i of [0, 1]) {
+    const slot = take(4, -1)
+    if (slot < 0) continue
+    const hand = pose.limbs[i]
+    if (hand.contact || held !== -1 || state !== 0) return null
+    held = hand.cam = slot
   }
   const sites: CamSite[] = []
   const count = take(5)
   for (let i = 0; i < count; i++) {
     const slot = take(4)
-    if (sites.some((s) => s.slot === slot)) return null
+    if (held === slot || sites.some((s) => s.slot === slot)) return null
     sites.push({ slot, clipped: !!take(1), horizontal: !!take(1), point: read(), clip: read() })
   }
   const size = take(96, 2)
@@ -121,6 +138,8 @@ export function interpolate(current: Snapshot, next: Snapshot, dt: number) {
     a.contact = b.contact
     a.hang += (b.hang - a.hang) * alpha
     a.fatigue = b.fatigue
+    a.strain = b.strain
+    a.cam = b.cam
   }
   current.load = next.load
   current.resting = next.resting

@@ -3,7 +3,7 @@ import type { Pose, SoundCue } from '../../core/rig'
 
 const tau = 2 * Math.PI
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
-type Clip = SoundCue | 'bird'
+type Clip = SoundCue | 'bird' | 'heartbeat'
 type Layer = { gain: AudioParam; frequency: AudioParam; pan: AudioParam }
 type Voice = {
   buffer: AudioBuffer
@@ -20,6 +20,12 @@ type Mix = {
   breath: Layer
   voices: Record<Clip, Voice>
 }
+type PreparedMix = {
+  ctx: AudioContext
+  white: AudioBuffer
+  pink: AudioBuffer
+  clips: Record<Clip, AudioBuffer>
+}
 
 function ended(this: AudioScheduledSourceNode) {
   this.disconnect()
@@ -27,28 +33,33 @@ function ended(this: AudioScheduledSourceNode) {
 
 export class Foley {
   private mix?: Mix
+  private prepared?: PreparedMix
   private pausedState = false
   private mutedState = false
   private rngState = 0x6a09e667
   private elapsed = 0
   private effort = 0
+  private alarmed = false
   private nextMixAt = 0
   private nextBirdAt = 0
   private bird = new Vector3()
 
+  constructor() {
+    this.prepare()
+  }
+
   unlock(): void {
     if (!this.mix) {
-      let ctx: AudioContext | undefined
+      this.prepare()
+      const prepared = this.prepared
+      if (!prepared) return
       try {
-        const Ctx =
-          window.AudioContext ||
-          (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-        if (!Ctx) return
-        ctx = new Ctx()
-        this.mix = this.buildMix(ctx)
-        this.nextBirdAt = ctx.currentTime + this.randRange(7, 15)
+        this.mix = this.buildMix(prepared)
+        this.nextBirdAt = prepared.ctx.currentTime + this.randRange(7, 15)
         this.setVolume()
       } catch {
+        const { ctx } = prepared
+        this.prepared = undefined
         this.mix = undefined
         void ctx?.close().catch(() => {})
         return
@@ -119,23 +130,31 @@ export class Foley {
 
     const w = clamp01(wind)
     const gust = w * (0.85 + 0.15 * Math.sin(this.elapsed * 1.93))
-    this.mix.wind.gain.setTargetAtTime(0.032 + 0.067 * gust, now, 0.24)
+    const ambient = 1 - 0.81 * p.panic
+    const fade = p.panic > 0 ? 0.055 : 0.24
+    this.mix.wind.gain.setTargetAtTime((0.032 + 0.067 * gust) * ambient, now, fade)
     this.mix.wind.frequency.setTargetAtTime(580 + 1260 * gust, now, 0.28)
-    valley.gain.setTargetAtTime(0.046 + 0.009 * Math.sin(this.elapsed * 0.25), now, 0.45)
+    valley.gain.setTargetAtTime((0.046 + 0.009 * Math.sin(this.elapsed * 0.25)) * ambient, now, fade)
     valley.pan.setTargetAtTime(0.46 * m[2], now, 0.12)
+    if (p.panic < 0.04) this.alarmed = false
+    if (!this.alarmed && p.panic > 0.18) {
+      this.alarmed = true
+      this.trigger(voices.heartbeat, p.head, 1, 1)
+    }
 
     const dx = p.head.x - m[12],
       dy = p.head.y - m[13],
       dz = p.head.z - m[14]
     const distance = Math.hypot(dx, dy, dz)
     const right = (dx * m[0] + dy * m[1] + dz * m[2]) / Math.max(0.85, distance)
-    const pulse = Math.pow(clamp01(Math.abs(p.breath)), 1.45)
-    const level = (pulse * (0.17 + 0.41 * this.effort)) / (1 + 0.63 * Math.max(0, distance - 0.25))
+    const pulse = Math.pow(clamp01(Math.abs(p.airflow)), 1.45)
+    const level =
+      (pulse * (0.091 + 0.32 * this.effort + 0.16 * p.panic)) / (1 + 0.63 * Math.max(0, distance - 0.25))
     breath.gain.setTargetAtTime(level, now, 0.065)
     breath.pan.setTargetAtTime(0.82 * right, now, 0.04)
-    breath.frequency.setTargetAtTime((p.breath > 0 ? 1340 : 820) + 370 * this.effort, now, 0.085)
+    breath.frequency.setTargetAtTime((p.airflow > 0 ? 1340 : 820) + 370 * this.effort, now, 0.085)
 
-    if (now >= this.nextBirdAt) {
+    if (now >= this.nextBirdAt && !this.alarmed) {
       const az = this.randRange(-1.32, 1.32),
         r = this.randRange(22, 52)
       this.bird.set(m[12] + r * Math.sin(az), m[13] + this.randRange(-12, 8), m[14] + r * Math.cos(az))
@@ -177,7 +196,41 @@ export class Foley {
     src.start(now, offset)
   }
 
-  private buildMix(ctx: AudioContext): Mix {
+  private prepare() {
+    if (this.prepared || this.mix) return
+    if (typeof window === 'undefined') return
+    let ctx: AudioContext | undefined
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctx) return
+      ctx = new Ctx()
+      this.prepared = {
+        ctx,
+        white: this.makeNoiseBuffer(ctx, 3.63, 'white'),
+        pink: this.makeNoiseBuffer(ctx, 5.17, 'pink'),
+        clips: {
+          hand: this.makeClip(ctx, 'hand', 0.14),
+          foot: this.makeClip(ctx, 'foot', 0.18),
+          push: this.makeClip(ctx, 'push', 0.19),
+          slip: this.makeClip(ctx, 'slip', 0.26),
+          gear: this.makeClip(ctx, 'gear', 0.21),
+          catch: this.makeClip(ctx, 'catch', 0.32),
+          finish: this.makeClip(ctx, 'finish', 0.43),
+          bird: this.makeClip(ctx, 'bird', 0.29),
+          heartbeat: this.makeClip(ctx, 'heartbeat', 0.44),
+        },
+      }
+      void ctx.suspend().catch(() => {})
+    } catch {
+      this.prepared = undefined
+      void ctx?.close().catch(() => {})
+    }
+  }
+
+  private buildMix(prepared: PreparedMix): Mix {
+    const { ctx, white, pink, clips } = prepared
     const compressor = ctx.createDynamicsCompressor()
     compressor.threshold.value = -16
     compressor.knee.value = 10
@@ -214,31 +267,30 @@ export class Foley {
       src.start()
       return { gain: gain.gain, frequency: filter.frequency, pan: pan.pan }
     }
-    const white = this.makeNoiseBuffer(ctx, 3.63, 'white')
-    const pink = this.makeNoiseBuffer(ctx, 5.17, 'pink')
     const wind = layer(white, 1, 65, 900)
     const valley = layer(pink, 0.81, 72, 660)
     const breath = layer(pink, 1.14, 340, 1100, true)
 
-    const voice = (name: Clip, duration: number, level: number): Voice => {
+    const voice = (name: Clip, level: number): Voice => {
       const panner = ctx.createPanner()
       panner.panningModel = 'HRTF'
       panner.distanceModel = 'inverse'
-      panner.refDistance = name === 'bird' ? 10 : 1.05
+      panner.refDistance = name === 'bird' || name === 'heartbeat' ? 10 : 1.05
       panner.rolloffFactor = name === 'bird' ? 1 : 0.7
       const gain = ctx.createGain()
       gain.connect(panner).connect(compressor)
-      return { buffer: this.makeClip(ctx, name, duration), gain, panner, level, freeAt: 0 }
+      return { buffer: clips[name], gain, panner, level, freeAt: 0 }
     }
     const voices = {
-      hand: voice('hand', 0.14, 0.41),
-      foot: voice('foot', 0.18, 0.46),
-      push: voice('push', 0.19, 0.48),
-      slip: voice('slip', 0.26, 0.4),
-      gear: voice('gear', 0.21, 0.2),
-      catch: voice('catch', 0.32, 0.64),
-      finish: voice('finish', 0.43, 0.39),
-      bird: voice('bird', 0.29, 0.049),
+      hand: voice('hand', 0.41),
+      foot: voice('foot', 0.46),
+      push: voice('push', 0.48),
+      slip: voice('slip', 0.4),
+      gear: voice('gear', 0.2),
+      catch: voice('catch', 0.64),
+      finish: voice('finish', 0.39),
+      bird: voice('bird', 0.049),
+      heartbeat: voice('heartbeat', 0.26),
     }
     return { ctx, master: master.gain, wind, valley, breath, voices }
   }
@@ -347,6 +399,12 @@ export class Foley {
         burst(0, 1.3, 170, 1900, 0.044)
         ring(0, 0.18, 244, 0.092, 8)
         ring(0.024, 0.14, 365, 0.094, 11)
+        break
+      case 'heartbeat':
+        burst(0, 1.7, 46, 270, 0.066, 0.012)
+        ring(0.009, 0.58, 64, 0.042, 55)
+        burst(0.148, 1.1, 60, 210, 0.048, 0.008)
+        ring(0.15, 0.34, 78, 0.032, 32)
         break
       case 'bird':
         for (const [start, length, hz] of [

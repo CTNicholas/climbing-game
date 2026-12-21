@@ -6,6 +6,8 @@ Start slightly right and behind. In both the follow and straight-on views, the s
 
 Right-drag, IJKL or the right stick turns the shot and keeps the new angle. C recenters a turn, otherwise it switches between straight on and the default view. Hold Tab to survey; V toggles eye view. No wheel zoom or middle-button gestures. P detaches the view without releasing any planted limb. Fly with WASD and Q/E, Shift for speed, and drag to look in any direction. Return with P or Escape.
 
+The wall and climber stay sharp while distant trees soften. In eye view and free flight the lens eases focus out to the valley when the centre of the shot clears the rock, and back on return. A strained grip can affect the light and sound without shaking the view.
+
 `CameraRig.partner` accepts a nearby partner pelvis point (`Vector3 | null`) so both climbers can stay in frame when close, without aggressive zooming or rapid jumps when separation grows.
 
 Picking and projection use CSS viewport pixels, independent of the render scale. Probe the actual wall to keep the camera in front of protruding rock.
@@ -15,4 +17,4 @@ Picking and projection use CSS viewport pixels, independent of the render scale.
 - `src/features/camera/camera.ts`: Follow rig, persistent turns, partner-aware framing and screen/world mapping.
 - `src/features/camera/free.ts`: Fly from the current shot, respect wall clearance and restore the starting view.
 - `src/features/camera/index.ts`: Public entry points for other features and the pitch.
-- `src/features/camera/tests/camera.test.ts`: Test projection, framing, locks, survey, shake, free flight, partner and reset.
+- `src/features/camera/tests/camera.test.ts`: Test projection, framing, locks, survey, steadiness, focus, free flight, partner and reset.

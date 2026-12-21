@@ -18,6 +18,7 @@ import {
   UnsignedByteType,
   Vector3,
 } from 'three'
+import type { Pose } from '../../core/rig'
 
 export type CamSite = { slot: number; point: Vector3; clip: Vector3; clipped: boolean; horizontal?: boolean }
 
@@ -116,18 +117,19 @@ export class Hardware {
   readonly group = new Group()
   private pool: CamInstance[] = []
   private live = new Uint8Array(MAX)
+  private held: CamSite = { slot: 0, point: new Vector3(), clip: new Vector3(), clipped: false }
 
   constructor() {
     this.group.name = 'hardware'
     this.group.position.set(0, 0, 0)
     const metal = new MeshStandardMaterial({
       color: 0xd5d8dd,
-      metalness: 0.92,
-      roughness: 0.2,
-      envMapIntensity: 1.05,
+      metalness: 0.78,
+      roughness: 0.26,
+      envMapIntensity: 1.35,
     })
     const accentA = new MeshStandardMaterial({ color: 0xb8842f, metalness: 0.72, roughness: 0.34 })
-    const accentB = new MeshStandardMaterial({ color: 0x4d7396, metalness: 0.76, roughness: 0.32 })
+    const accentB = new MeshStandardMaterial({ color: 0x518dbe, metalness: 0.67, roughness: 0.32 })
     const stem = new MeshStandardMaterial({ color: 0x656a72, metalness: 0.5, roughness: 0.43 })
     const sling = new MeshStandardMaterial({
       map: weave(),
@@ -186,11 +188,24 @@ export class Hardware {
     }
   }
 
-  update(sites: readonly CamSite[], dt: number) {
+  update(sites: readonly CamSite[], dt: number, pose?: Pose) {
     const live = this.live.fill(0)
     const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.15) : 0
-    for (let i = 0; i < sites.length; i++) {
-      const s = sites[i]
+    const hand = pose && (pose.limbs[0].cam !== null ? pose.limbs[0] : pose.limbs[1])
+    const carrying = hand && hand.cam !== null
+    if (carrying) {
+      const { held } = this
+      held.slot = hand.cam!
+      held.point.lerpVectors(hand.end, hand.tip, 0.78)
+      held.point.y += 0.068
+      held.point.z -= 0.036
+      held.clip.copy(held.point)
+      held.clip.x += hand === pose.limbs[0] ? -0.075 : 0.075
+      held.clip.y -= 0.198
+      held.clip.z += 0.052
+    }
+    for (let i = carrying ? -1 : 0; i < sites.length; i++) {
+      const s = i < 0 ? this.held : sites[i]
       if (!Number.isInteger(s.slot) || s.slot < 0 || s.slot >= MAX) continue
       if (!Number.isFinite(s.point.x + s.point.y + s.point.z + s.clip.x + s.clip.y + s.clip.z)) continue
       const item = this.pool[s.slot]

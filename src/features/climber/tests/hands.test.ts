@@ -8,6 +8,7 @@ import { Hand } from '../alpinist/hands'
 import { Cuffs } from '../wardrobe/cuffs'
 import { Climb } from '../../climbing'
 import { Belay } from '../../rope'
+import { Protection } from '../../protection'
 import { Steering } from '../../climbing'
 import { moves } from '../../../../tools/take.mjs'
 import { rock, station } from '../../../../tests/granite'
@@ -89,7 +90,7 @@ test('the folded cuffs stay hollow and follow the skin underneath both moving wr
   assert.ok(nearest > 0.032 && farthest < 0.078 && farthest - nearest > 0.012)
 })
 
-test('after a miss each shoulder rolls back, the wrist follows the forearm and the hand can reach again', () => {
+test('after a reach into open air each shoulder rolls back, the wrist follows the forearm and the hand can reach again', () => {
   for (const i of [0, 1] as const) {
     const sim = new Climb(rock, new Belay(rock.height, station))
     const steering = new Steering(sim),
@@ -119,7 +120,9 @@ test('after a miss each shoulder rolls back, the wrist follows the forearm and t
     run(60)
     const raised = shoulder(),
       prev = arm.tip.clone()
-    assert.ok(steering.grip())
+    steering.point(null)
+    assert.equal(steering.grip(), false)
+    sim.place(i)
     for (let frame = 0; frame < 105; frame++) {
       run(2)
       assert.ok(prev.distanceTo(arm.tip) < 0.085, 'hand jumped during the release')
@@ -161,7 +164,7 @@ test('after a miss each shoulder rolls back, the wrist follows the forearm and t
 test('skinned hands reach real rock without lengthening, including through the release and catch', () => {
   const sim = new Climb(rock, new Belay(rock.height, station))
   const hands = [-1, 1].map((side) => new Hand(side, source, rock.height))
-  const wall = new MeshBVH(rock.slab)
+  const wall = new MeshBVH(rock.slab, { indirect: true })
   const point = new Vector3()
   let drift = 0,
     gap = 0,
@@ -219,4 +222,118 @@ test('skinned hands reach real rock without lengthening, including through the r
   assert.ok(jump < 0.23, `finger jumped ${jump} radians in 1/60 s`)
   assert.ok(gap < 0.015, `closest skin was ${gap}m from the selected patch`)
   assert.ok(penetration < 0.006, `settled skin clipped ${penetration}m through rock`)
+})
+
+test('finger adjustments on the starting holds are brief, independent and separated by stillness', () => {
+  const sim = new Climb(rock, new Belay(rock.height, station))
+  for (let n = 0; n < 240; n++) sim.tick()
+  const gestures: number[][] = []
+  for (const i of [0, 1]) {
+    const hand = new Hand(i ? 1 : -1, source, rock.height)
+    const arm = sim.pose.limbs[i]
+    hand.update(arm, 0)
+    const still = hand.pads.map((v) => v.clone())
+    const starts: number[] = []
+    let active = 0,
+      last = -60
+    for (let frame = 1; frame <= 1200; frame++) {
+      hand.update(arm, 1 / 60, frame / 60)
+      const moved = hand.pads.filter((v, j) => v.distanceTo(still[j]) > 0.0005)
+      assert.ok(moved.length <= 1, 'several fingers lifted at once')
+      if (!moved.length) continue
+      if (frame - last > 30) starts.push(frame)
+      last = frame
+      active++
+    }
+    assert.ok(starts.length >= 2 && active < 160, JSON.stringify({ load: arm.load, starts, active }))
+    gestures.push(starts)
+  }
+  assert.notEqual(gestures[0][0], gestures[1][0])
+})
+
+test('a cam raised clear of the rock stays pinched between the thumb and curled fingers', () => {
+  const belay = new Belay(rock.height, station)
+  const sim = new Climb(rock, belay)
+  const gear = new Protection(sim, belay)
+  const hand = new Hand(1, source, () => -1)
+  const chain = sim.pose.limbs[1]
+  for (let n = 0; n < 150; n++) sim.tick()
+  assert.ok(gear.act('place', 1).ok)
+  for (let n = 0; n < 150; n++) {
+    sim.tick()
+    hand.update(chain, 1 / 120, sim.time)
+  }
+  assert.equal(chain.cam, 0)
+  const pinch = hand.pads[4].distanceTo(hand.pads[0])
+  const widths = hand.pads.slice(1, 4).map((v, i) => v.distanceTo(hand.pads[i]))
+  const metrics = JSON.stringify({ pinch, widths, pads: hand.pads })
+  assert.ok(pinch > 0.012 && pinch < 0.045, metrics)
+  assert.ok(
+    widths.every((w) => w > 0.013 && w < 0.034),
+    metrics,
+  )
+})
+
+test('steady loaded grip occasionally readjusts outer digits and cam carry closes into a pinch', () => {
+  const hand = new Hand(1, source, rock.height)
+  const sim = new Climb(rock, new Belay(rock.height, station))
+  const chain = sim.pose.limbs[1]
+  chain.cam = null
+  chain.strain = 0
+  chain.contact = true
+  chain.grip = 'ledge'
+  chain.hang = 0
+  chain.load = 540
+
+  let time = 0
+  for (let frame = 0; frame < 90; frame++) {
+    time += 1 / 60
+    hand.update(chain, frame ? 1 / 60 : 0, time)
+  }
+
+  const middle = hand.pads[1].clone()
+  let middleDrift = 0
+  const outerDrift = [0, 0, 0]
+  const baseline = [hand.pads[0].clone(), hand.pads[2].clone(), hand.pads[3].clone()]
+  for (let frame = 0; frame < 540; frame++) {
+    time += 1 / 60
+    hand.update(chain, 1 / 60, time)
+    middleDrift = Math.max(middleDrift, hand.pads[1].distanceTo(middle))
+    outerDrift[0] = Math.max(outerDrift[0], hand.pads[0].distanceTo(baseline[0]))
+    outerDrift[1] = Math.max(outerDrift[1], hand.pads[2].distanceTo(baseline[1]))
+    outerDrift[2] = Math.max(outerDrift[2], hand.pads[3].distanceTo(baseline[2]))
+  }
+  const readjustment = Math.max(...outerDrift)
+  assert.ok(
+    readjustment > 0.0015 && readjustment < 0.012,
+    `outer digits did not readjust naturally: ${readjustment}`,
+  )
+  assert.ok(middleDrift < readjustment * 0.7, `middle finger drifted with readjustment: ${middleDrift}`)
+
+  const curl = (k: number) =>
+    hand.mesh.skeleton.bones[k + 1].position
+      .clone()
+      .sub(hand.mesh.skeleton.bones[k].position)
+      .angleTo(hand.mesh.skeleton.bones[k + 2].position.clone().sub(hand.mesh.skeleton.bones[k + 1].position))
+
+  chain.contact = false
+  chain.hang = 1
+  chain.cam = null
+  for (let frame = 0; frame < 60; frame++) {
+    time += 1 / 60
+    hand.update(chain, 1 / 60, time)
+  }
+  const openCurl = curl(4) + curl(11) + curl(18)
+  const openPinch = hand.pads[4].distanceTo(hand.pads[0])
+
+  chain.cam = 0
+  for (let frame = 0; frame < 60; frame++) {
+    time += 1 / 60
+    hand.update(chain, 1 / 60, time)
+  }
+  const camCurl = curl(4) + curl(11) + curl(18)
+  const camPinch = hand.pads[4].distanceTo(hand.pads[0])
+
+  assert.ok(camCurl > openCurl + 0.25, `cam hold did not close the fingers enough: ${camCurl - openCurl}`)
+  assert.ok(camPinch < openPinch - 0.008, `cam hold did not form a pinch: ${openPinch - camPinch}`)
 })

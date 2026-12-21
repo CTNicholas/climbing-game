@@ -3,6 +3,8 @@ import { clamp, mix, ramp } from '../../core/math'
 
 import { limbs, Pose, side } from '../../core/rig'
 import type { Chain, Limb, RockHeight } from '../../core/rig'
+import type { Draw } from './draw'
+import { Gaze } from './gaze'
 
 const { max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]
@@ -40,6 +42,7 @@ export class Anatomy {
   readonly pose = new Pose()
   readonly com = new Vector3()
   readonly sway = new Vector3()
+  private readonly gaze = new Gaze()
   private readonly clavicles = [new Vector3(), new Vector3()]
   private sideBend = 0
   private readonly poles = limbs.map((i) => new Vector3(side(i), i < 2 ? -0.8 : 0, 0.06).normalize())
@@ -164,6 +167,7 @@ export class Anatomy {
       clamp((this.h(p.pelvis.x, p.pelvis.y + 0.44) - p.pelvis.z + 0.244) * 0.39, -0.098, 0.07) +
       0.15 * close * move
     const twist = clamp(0.08 + highFoot * 0.42 + highHand * 0.9 - centre * 0.71 * move, -0.54, 0.54)
+    const shift = move * (0.68 * sin(time * 0.75 + 0.31 * sin(time * 1.33)) + 0.32 * sin(time * 1.51))
     orient(
       p.pelvisQ,
       free ? 0.2 + this.sway.x : 0.064 + this.sway.x,
@@ -174,27 +178,17 @@ export class Anatomy {
     orient(
       p.chestQ,
       free ? -0.04 + this.sway.x : pitch,
-      twist + this.sway.y,
-      0.31 * highHand - lean + 0.021 * sin(time * 1.4) * p.effort,
+      twist + this.sway.y + 0.009 * shift,
+      0.31 * highHand - lean + (0.009 + 0.004 * p.effort) * shift,
       k,
     )
     p.chest
-      .set(0, 0.425 + 0.0035 * p.breath, 0)
+      .set(0, 0.425 + 0.00085 * p.breath, 0)
       .applyQuaternion(p.chestQ)
       .add(p.pelvis)
     this.sideBend = mix(this.sideBend, 0.121 * highHand, k)
     p.chest.x += this.sideBend
-    p.neck.set(0, 0.123, -0.018).applyQuaternion(p.chestQ).add(p.chest)
-    p.head.set(0, 0.122, -0.023).applyQuaternion(p.chestQ).add(p.neck)
-    p.head.z = max(this.h(p.head.x, p.head.y) + 0.152, p.head.z)
-    towards.subVectors(look, p.head)
-    orient(
-      p.headQ,
-      free ? clamp(0.22 * velocity.y - 0.25, -0.68, 0.48) : clamp(0.53 * towards.y - 0.13, -0.67, 0.5),
-      clamp(-towards.x * 1.23 + 0.18 * twist, -1.05, 1.05),
-      -0.086 * highHand + 0.17 * this.sway.z,
-      k,
-    )
+    this.gaze.update(p, look, velocity.y, this.h, dt)
     p.tie.set(0, 0.1, -0.16).applyQuaternion(p.pelvisQ).add(p.pelvis)
     for (const i of limbs) {
       if (i < 2) this.shoulder(i, dt)
@@ -253,7 +247,7 @@ export class Anatomy {
     return worst
   }
 
-  private swivel(i: Limb, radius: number, dt: number) {
+  private swivel(i: Limb, radius: number, dt: number, tremor: number) {
     const c = this.pose.limbs[i],
       memory = this.poles[i],
       arm = i < 2,
@@ -335,11 +329,13 @@ export class Anatomy {
         chosen = turn
       }
     }
+    if (tremor) position(chosen + (tremor * (arm ? 0.014 : 0.019)) / max(0.068, radius))
     memory.multiplyScalar(Math.cos(chosen)).addScaledVector(perpendicular, sin(chosen)).normalize()
-    c.bend.addScaledVector(memory, radius)
+    if (tremor && this.penetration(c, towards, arm) < 0.002) c.bend.copy(towards)
+    else c.bend.addScaledVector(memory, radius)
   }
 
-  solve(dt: number, time: number) {
+  solve(dt: number, time: number, draw?: Draw) {
     const p = this.pose
 
     this.com
@@ -353,14 +349,25 @@ export class Anatomy {
         s = side(i)
       const a = upper[i],
         b = lower[i]
+      const tremor = c.strain
+        ? c.strain * (0.7 * sin(time * (hand ? 45 : 34) + i * 2.1) + 0.3 * sin(time * 57 - i * 1.7))
+        : 0
       if (c.hang) {
         const w = this.wrists[i]
         c.end.z = max(c.end.z, this.h(c.end.x - w.x, c.end.y - w.y) + w.z + 0.012)
       } else this.joint(i, c.tip, c.end)
       if (hand && !c.hang) {
         const wrist = this.wrists[i]
-        wrist.lerp(offset.subVectors(c.end, c.tip), dt ? 1 - expDecay(dt, 65) : 1).setLength(handSpan)
+        offset.subVectors(c.end, c.tip)
+        if (draw?.hand === i && draw.atBelt) offset.lerp(palm.set(s * 0.11, 0.107, 0.032), draw.atBelt)
+        wrist.lerp(offset, dt ? 1 - expDecay(dt, 65) : 1).setLength(handSpan)
         c.end.copy(c.tip).add(wrist)
+      }
+      if (tremor) {
+        offset.subVectors(c.end, c.tip)
+        const span = offset.length()
+        offset.x += tremor * (hand ? 0.006 : 0.009)
+        c.end.copy(c.tip).add(offset.setLength(span))
       }
       axis.subVectors(c.end, c.root)
       const length = max(0.0001, axis.length())
@@ -375,8 +382,6 @@ export class Anatomy {
       const radius = sqrt(max(0, a * a - along * along))
       if (hand) {
         elbowPole(s)
-        const shake = c.fatigue * c.fatigue * (0.042 * sin(51 * time + i * 3) + 0.02 * sin(37 * time))
-        pole.z += shake
         if (c.hang) pole.set(s * 0.58, -0.89, 0.87)
         if (p.falling) pole.set(s * 0.72, -0.39, 0.88)
       } else {
@@ -390,7 +395,7 @@ export class Anatomy {
       if (pole.lengthSq() < 0.005) pole.copy(this.poles[i])
       pole.normalize()
       c.bend.copy(c.root).addScaledVector(axis, along)
-      this.swivel(i, radius, dt)
+      this.swivel(i, radius, dt, tremor)
       if (c.hang) {
         const wrist = this.wrists[i]
         offset.subVectors(c.bend, c.end).setLength(handSpan)

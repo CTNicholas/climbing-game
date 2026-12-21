@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import sharp from 'sharp'
-import { Ray, Vector3 } from 'three'
+import { DoubleSide, OrthographicCamera, Ray, Vector3 } from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
 import { rock } from '../../../../tests/granite'
 
 type Sample = { x: number; y: number; purchase: number; grip: string; point: Vector3 }
@@ -45,6 +46,59 @@ test('finite rays hit where expected and miss when too short', () => {
   assert.ok(hitWorst)
   const tooShortWorst = rock.ray(fromWorst, 0.05)
   assert.equal(tooShortWorst, null)
+})
+
+test('culling leaves every triangle intact and grazing rays find the first visible face across tile edges', () => {
+  const index = rock.slab.getIndex()!
+  let start = 0
+  assert.ok(rock.tiles.length > 1)
+  for (const tile of rock.tiles) {
+    assert.equal(tile.getIndex() === index, true)
+    assert.equal(tile.getAttribute('normal') === rock.slab.getAttribute('normal'), true)
+    assert.equal(tile.drawRange.start, start)
+    const sphere = tile.boundingSphere!
+    const v = new Vector3()
+    const position = tile.getAttribute('position')
+    start += tile.drawRange.count
+    for (let i = tile.drawRange.start; i < start; i++) {
+      v.fromBufferAttribute(position, index.getX(i))
+      assert.ok(sphere.containsPoint(v), 'culling could clip rock at the edge of a view')
+    }
+  }
+  assert.equal(start, index.count)
+  const slab = new MeshBVH(rock.slab, { indirect: true })
+  const flake = new MeshBVH(rock.flake, { indirect: true })
+  for (let k = 0; k < 160; k++) {
+    const target = new Vector3((k % 19) * 0.24 - 2.75, (k % 23) * 0.37 - 2, 0)
+    target.z = rock.height(target.x, target.y)
+    const origin = new Vector3(3.3 * Math.sin(k), 2 + 5.3 * Math.cos(k), k % 2 ? 0.25 : -0.19)
+    if (k % 5 === 0) origin.x = target.x
+    if (k % 7 === 0) origin.y = target.y
+    const ray = new Ray(origin, target.clone().sub(origin).normalize())
+    const hit = slab.raycastFirst(ray, DoubleSide, 0.001, 16)
+    const expected = flake.raycastFirst(ray, DoubleSide, 0.001, hit?.distance ?? 16) ?? hit
+    const actual = rock.ray(ray)
+    assert.ok(actual && expected && actual.point.distanceTo(expected.point) < 1e-5, `ray ${k}`)
+  }
+})
+
+test('tight views submit only the strip around the hand and a separate sun view restores the whole wall', () => {
+  const camera = new OrthographicCamera(-0.15, 0.15, 0.15, -0.15, 0.01, 10)
+  camera.position.set(0.225, 1.59, 1)
+  camera.updateMatrixWorld()
+  const sun = new OrthographicCamera(-1000, 1000, 1000, -1000, 0.01, 3000)
+  sun.position.z = 1000
+  sun.updateMatrixWorld()
+  let count = 0,
+    full = 0
+  for (const tile of rock.tiles) {
+    tile.frame(camera)
+    count += tile.drawRange.count
+    tile.frame(sun)
+    full += tile.drawRange.count
+  }
+  assert.ok(count > 0 && count < full / 10, `${count} of ${full} indices submitted for a hand`)
+  assert.equal(full, rock.slab.getIndex()!.count)
 })
 
 test('the exposed buttress turns away from the pitch while the climbing face stays continuous', () => {

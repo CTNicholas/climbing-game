@@ -3,16 +3,18 @@ import { globSync } from 'node:fs'
 import { build, createServer, preview } from 'vite'
 
 const [mode, stage, extra] = process.argv.slice(2)
+const diagnostics = mode === 'perf' || mode === 'profile'
+const exercise = diagnostics || mode === 'e2e'
 const port = Number(process.env.PORT ?? 0)
 if (
-  !['dev', 'preview', 'e2e'].includes(mode) ||
+  (!exercise && mode !== 'dev' && mode !== 'preview') ||
   (stage && stage !== 'serve') ||
   extra ||
   !Number.isInteger(port) ||
   port < 0 ||
   port > 65535
 ) {
-  console.error('Usage: [PORT=number] node scripts/local.mjs dev|preview|e2e')
+  console.error('Usage: [PORT=number] node scripts/local.mjs dev|preview|e2e|perf|profile')
   process.exit(2)
 }
 
@@ -47,26 +49,32 @@ if (stage !== 'serve') {
   }
   if (!process.env.LIVEBLOCKS_BASE_URL)
     throw Error('Run through npm run dev:local to start local Liveblocks.')
-  const options = { host: process.env.PITCH_HOST ?? '127.0.0.1', port, strictPort: !!port }
-  const config = mode === 'e2e' ? { build: { outDir: '.work/e2e-build' } } : {}
-  if (mode === 'e2e') await build(config)
+  const host = diagnostics ? '127.0.0.1' : (process.env.PITCH_HOST ?? '127.0.0.1')
+  const options = { host, port, strictPort: !!port }
+  const config = exercise ? { build: { outDir: `.work/${mode}-build` } } : {}
+  if (exercise) {
+    const plugins = mode === 'profile' ? [(await import('../tools/profile-browser.mjs')).profilePlugin()] : []
+    await build({ ...config, plugins })
+  }
   const server =
     mode === 'dev'
       ? await (await createServer({ server: options })).listen()
       : await preview({ ...config, preview: options })
   server.printUrls()
-  if (mode === 'e2e') {
+  if (exercise) {
     try {
       const env = {
         ...process.env,
         PITCH_URL: server.resolvedUrls.local[0],
-        EVIDENCE: process.env.EVIDENCE ?? '.work/e2e',
+        EVIDENCE: process.env.EVIDENCE ?? `.work/${mode}`,
       }
-      process.exitCode = await launch(
-        process.execPath,
-        ['--test', '--test-concurrency=1', ...globSync('tests/e2e/*.spec.mjs').sort()],
-        env,
-      )
+      const args = ['--test', '--test-concurrency=1']
+      if (mode === 'profile') process.exitCode = await launch(process.execPath, ['tools/profile.mjs'], env)
+      else {
+        const files =
+          mode === 'perf' ? ['tests/e2e/performance.spec.mjs'] : globSync('tests/e2e/*.spec.mjs').sort()
+        process.exitCode = await launch(process.execPath, [...args, ...files], env)
+      }
     } finally {
       await server.close()
     }

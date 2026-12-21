@@ -8,7 +8,7 @@ export default defineConfig(
   js.configs.recommended,
   { files: ['**/*.mjs'], languageOptions: { globals: globals.node } },
   {
-    files: ['tools/{playtest,views}.mjs', 'tests/e2e/**/*.mjs'],
+    files: ['tools/{playtest,views,profile,profile-browser}.mjs', 'tests/e2e/**/*.mjs'],
     languageOptions: { globals: globals.browser },
   },
   {

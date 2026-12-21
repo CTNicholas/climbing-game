@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Pose, RockHeight } from '../../core/rig'
+import { headOffset, neckBase, type Pose, type RockHeight } from '../../core/rig'
 import { Hand } from './alpinist/hands'
 import { head, neck } from './alpinist/head'
 import { finish, V } from './alpinist/surface'
@@ -11,6 +11,8 @@ export class Alpinist {
   private readonly skull: THREE.Group
   private readonly neck: THREE.Mesh
   private readonly axis = V()
+  private readonly along = V()
+  private readonly align = new THREE.Quaternion()
   private readonly hands: Hand[]
   readonly pads: THREE.Vector3[]
   readonly forearmAxes: THREE.Vector3[]
@@ -25,21 +27,19 @@ export class Alpinist {
     this.group.add(this.skull, this.neck, this.hands[0].mesh, this.hands[1].mesh)
   }
 
-  update(p: Pose, _time: number, dt: number, firstPerson: boolean): void {
+  update(p: Pose, time: number, dt: number, firstPerson: boolean): void {
     this.skull.visible = this.neck.visible = !firstPerson
     if (!firstPerson) {
       this.skull.position.copy(p.head)
       this.skull.quaternion.copy(p.headQ)
-      this.neck.position.set(0, -0.07, 0).applyQuaternion(p.chestQ).add(p.neck)
-      const axis = this.axis
-        .set(0, -0.047, 0.012)
-        .applyQuaternion(p.headQ)
-        .add(p.head)
-        .sub(this.neck.position)
+      neckBase(p, this.neck.position)
+      const axis = headOffset(p, this.axis).negate().add(p.head).sub(this.neck.position)
       this.neck.scale.set(0.001, axis.length() / 150, 0.001)
-      this.neck.quaternion.setFromUnitVectors(up, axis.normalize())
+      this.neck.quaternion.slerpQuaternions(p.chestQ, p.headQ, 0.22)
+      this.along.copy(up).applyQuaternion(this.neck.quaternion)
+      this.neck.quaternion.premultiply(this.align.setFromUnitVectors(this.along, axis.normalize()))
     }
-    this.hands[0].update(p.limbs[0], dt)
-    this.hands[1].update(p.limbs[1], dt)
+    this.hands[0].update(p.limbs[0], dt, time)
+    this.hands[1].update(p.limbs[1], dt, time)
   }
 }

@@ -68,6 +68,77 @@ test('selection and a distant click cannot launch a limb; grip and undo resolve 
   assert.ok(limbs[2].contact && limbs[2].tip.equals(from))
 })
 
+test('a hand or shoe can touch blank stone for several breaths without taking weight or scoring', () => {
+  for (const [i, x, y] of [
+    [0, 0.198, 1.66],
+    [3, 0.35, 0.4],
+  ] as const) {
+    const { game, input, run, limbs } = start()
+    const patch = rock.contact(x, y, i >= 2)
+    const original = game.supports[i].patch!
+    const c = limbs[i]
+    input.select(i)
+    input.point(patch)
+    run(70)
+    assert.equal(game.preview(i, patch), 'poor')
+    assert.ok(input.grip())
+    run(120)
+    for (let n = 0; n < 720; n++) {
+      run(1)
+      assert.ok(c.tip.distanceTo(patch.point) < 0.001, `limb ${i} moved off blank rock`)
+      assert.equal(c.load, 0)
+      assert.equal(c.hang, 0)
+      assert.ok(!c.contact && !game.supports[i].patch)
+    }
+    assert.equal(game.status, 'climbing')
+    assert.equal(game.moving, null)
+    assert.equal(game.moves, 0)
+    assert.ok(c.normal.equals(patch.normal))
+    input.select(i)
+    input.point(original)
+    run(70)
+    assert.ok(input.grip())
+    run(100)
+    assert.ok(c.contact && c.tip.equals(original.point) && c.load > 0)
+    assert.equal(game.moves, 1)
+  }
+})
+
+test('an unweighted touch survives cancel and undo but cannot support a rope rest or arrest a fall', () => {
+  const { game, input, run, limbs } = start()
+  const original = game.supports[0].patch!
+  const blank = rock.contact(0.198, 1.66, false)
+  const touch = () => {
+    input.select(0)
+    input.point(blank)
+    run(65)
+    assert.ok(input.grip())
+    run(95)
+    assert.ok(limbs[0].tip.equals(blank.point) && !limbs[0].contact)
+  }
+  touch()
+  assert.equal(game.sit(station), false)
+  input.select(0)
+  input.point(original)
+  run(28)
+  input.cancel()
+  run(120)
+  assert.ok(limbs[0].tip.equals(blank.point) && !limbs[0].contact)
+  input.cancel(true)
+  run(120)
+  assert.ok(limbs[0].tip.equals(original.point) && limbs[0].contact)
+  assert.equal(game.moves, 0)
+  touch()
+  game.letGo()
+  run(210)
+  assert.equal(game.status, 'caught')
+  assert.ok(limbs[0].tip.distanceTo(blank.point) > 0.3)
+  assert.ok(game.supports.every((s) => !s.touch))
+  game.reset()
+  run(90)
+  assert.ok(limbs.every((c) => c.contact))
+})
+
 test('shake-out unloads the tired hand, recovers and replaces it without scoring', () => {
   const { game, limbs, run } = start()
   const old = limbs[1].tip.clone()

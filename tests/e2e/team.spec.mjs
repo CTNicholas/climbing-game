@@ -5,6 +5,10 @@ import { browserRun } from '../../tools/views.mjs'
 const read = (page) => page.evaluate(() => window.pitch.read())
 const wait = (page, predicate) => page.waitForFunction(predicate, undefined, { timeout: 45000 })
 const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
+const raised = () => {
+  const { aim, tip, cam } = window.pitch.read().limbs[1]
+  return cam === 0 && aim && Math.hypot(tip[0] - aim[0], tip[1] - aim[1] + 0.035) < 0.025
+}
 
 function checkLine(state, other) {
   const partner = state.remote
@@ -94,6 +98,10 @@ test('a real invitation connects two independent climbers, routes both ends, sha
       assert.equal((await read(guest)).team.seat, 1)
       await host.bringToFront()
       await key('g')
+      await wait(guest, () => window.pitch.read().remote?.limbs[1].cam === 0)
+      await wait(host, raised)
+      assert.equal((await read(guest)).remote.gear.length, 0)
+      await key('g')
       await seconds(0.75)
       await key('g')
       await wait(guest, () => window.pitch.read().remote?.gear[0]?.clipped)
@@ -116,6 +124,10 @@ test('a real invitation connects two independent climbers, routes both ends, sha
       await key('b')
       await wait(guest, () => window.pitch.read().remote?.gear.length === 0)
       await guest.bringToFront()
+      await guest.keyboard.press('g')
+      await wait(host, () => window.pitch.read().remote?.limbs[1].cam === 0)
+      await wait(guest, raised)
+      assert.ok((await read(guest)).limbs[1].tip[1] > 1.49)
       await guest.keyboard.press('g')
       await wait(host, () => window.pitch.read().remote?.gear.length === 1)
       await guest.keyboard.press('g')

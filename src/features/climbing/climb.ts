@@ -3,7 +3,10 @@ import { Anatomy, reach } from './anatomy'
 import { clamp, mix, ramp } from '../../core/math'
 import { Granite, type Contact } from '../rock'
 import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
-import { Balance } from './support'
+import { Balance, takesWeight } from './support'
+import { Breathing } from './breath'
+import { Draw } from './draw'
+import { Seat } from './rest'
 
 export const step = 1 / 120
 export const finishHeight = 4.33
@@ -37,15 +40,8 @@ type Reach = {
   commit: boolean
   action: 'reach' | 'return' | 'undo' | 'shake' | 'gear'
   handling?: boolean
+  draw?: Draw
 }
-type Seat = {
-  home: Vector3
-  guide: Vector3
-  hands: [Contact, Contact]
-  weight: number
-  returning: boolean
-}
-
 const goal = new Vector3(),
   delta = new Vector3()
 const targetJoint = new Vector3(),
@@ -73,7 +69,7 @@ export class Climb {
   private noHands = 0
   private dynoTime = 0
   private topped = 0
-  private breathPhase = 0
+  private readonly breathing = new Breathing()
   private rattle = 0
   private hasCaught = false
   private seat: Seat | null = null
@@ -96,6 +92,10 @@ export class Climb {
   get moving() {
     return limbs.find((i) => this.movements[i]) ?? null
   }
+  get drawing() {
+    const i = this.moving
+    return i === null ? undefined : this.movements[i]?.draw
+  }
 
   reset(guest = false) {
     const p = this.pose
@@ -103,12 +103,12 @@ export class Climb {
     const x = guest ? -1.08 : -0.065,
       y = guest ? 0.91 : 0.715
     this.time = this.moves = this.falls = this.flight = this.noHands = this.dynoTime = this.charge = 0
-    this.topped = this.breathPhase = this.rattle = 0
+    this.topped = this.rattle = 0
     this.status = 'climbing'
     this.seat = null
     this.previous = null
     this.hasCaught = this.charging = p.falling = false
-    p.effort = p.breath = 0
+    p.effort = p.panic = 0
     this.body.sway.setScalar(0)
     this.lean.setScalar(0)
     this.angular.setScalar(0)
@@ -120,6 +120,7 @@ export class Climb {
       this.anchor(i, patch)
       p.limbs[i].fatigue = p.limbs[i].load = 0
     }
+    this.breathing.reset(p, guest)
     p.pelvis.set(x, y, this.body.clearance(x, y) + 0.079)
     this.look()
     this.body.torso(0, headLook, this.velocity, 0)
@@ -128,11 +129,15 @@ export class Climb {
   }
 
   private anchor(i: Limb, patch: Contact | null) {
-    this.supports[i].set(patch)
+    const support = this.supports[i]
+    support.set(patch)
     const c = this.pose.limbs[i]
-    c.contact = !!patch
+    c.contact = !!support.patch
+    c.cam = null
+    c.strain = 0
+    if (!c.contact) c.load = 0
     c.hang = 0
-    c.grip = patch?.grip ?? 'none'
+    c.grip = support.patch?.grip ?? 'none'
     if (patch) {
       this.swing[i].setScalar(0)
       c.tip.copy(patch.point)
@@ -169,7 +174,7 @@ export class Climb {
     const lower = i < 2 ? 0.158 : 0.279
     const extra = Math.max(0.096, Math.min(0.18, this.velocity.y * 0.18))
     if (range > reach[i] + extra || range < lower - 0.168) return 'out'
-    if (contact.grip === 'none' || contact.purchase < 0.16) return 'poor'
+    if (!takesWeight(contact)) return 'poor'
 
     return contact.purchase < (i < 2 ? 0.44 : 0.54) || range > reach[i] - 0.008 || range < lower + 0.01
       ? 'thin'
@@ -178,7 +183,7 @@ export class Climb {
 
   lift(i: Limb) {
     if (this.status === 'sent' || this.seat || this.moving !== null) return
-    const old = this.supports[i].patch
+    const old = this.supports[i].touch
     this.movements[i] = { old, target: old, age: 0, commit: false, released: 0, action: 'reach' }
   }
   aim(i: Limb, target: Contact | null) {
@@ -188,8 +193,13 @@ export class Climb {
   place(i: Limb, cancel = false) {
     const move = this.movements[i]
     if (!move || (move.commit && !cancel)) return
+    if (move.draw) {
+      if (!cancel) return
+      move.draw = undefined
+      this.pose.limbs[i].cam = null
+    }
     if (cancel) {
-      if (this.pose.limbs[i].contact || !move.old) {
+      if (this.supports[i].touch || !move.old) {
         this.supports[i].share = 1
         this.movements[i] = null
         return
@@ -212,7 +222,7 @@ export class Climb {
     if (!this.previous) return
     const { limb, from, to } = this.previous
     this.previous = null
-    if (this.supports[limb].patch !== to) return
+    if (this.supports[limb].touch !== to) return
     this.lift(limb)
     const move = this.movements[limb]!
     move.action = 'undo'
@@ -236,10 +246,20 @@ export class Climb {
     move.target = null
   }
 
+  drawCam(i: 0 | 1, slot: number, hook: Vector3, aim: Contact) {
+    if (this.moving === null) this.lift(i)
+    const move = this.movements[i]!
+    move.age = 0
+    move.draw = new Draw(i, slot, hook, this.pose)
+    move.target = aim
+  }
+
   handle(i: 0 | 1, point: Vector3) {
     if (this.moving === null) this.lift(i)
     const move = this.movements[i]
     if (!move || (move.commit && !move.handling)) return
+    move.draw = undefined
+    this.pose.limbs[i].cam = null
     move.handling = true
     move.commit = false
     move.released = 0
@@ -258,6 +278,8 @@ export class Climb {
       (hand !== null && !this.movements[hand]?.handling) ||
       !left ||
       !right ||
+      !takesWeight(left) ||
+      !takesWeight(right) ||
       !a.patch ||
       !b.patch ||
       this.velocity.lengthSq() > 0.095 ||
@@ -266,16 +288,14 @@ export class Climb {
       return false
     this.movements.fill(null)
     this.cancelInput()
-    this.seat = {
-      home: this.pose.pelvis.clone(),
-      hands: [left, right],
-      guide,
-      weight: 0,
-      returning: false,
-    }
+    const seat = new Seat(this.pose, guide, [left, right], this.wall, hand === 0 || hand === 1 ? hand : null)
+    this.seat = seat
+    seat.adjust(0, goal)
     this.status = 'resting'
-    this.anchor(0, null)
-    this.anchor(1, null)
+    this.anchor(seat.braced, seat.braces[seat.braced])
+    this.anchor(seat.loose, null)
+    for (const a of this.pose.limbs) a.strain = 0
+    this.pose.panic = 0
     this.noHands = this.dynoTime = this.topped = 0
     this.angular.setScalar(0)
     return true
@@ -285,28 +305,21 @@ export class Climb {
     const seat = this.seat
     if (!seat || seat.returning) return false
     seat.returning = true
-    for (const i of [0, 1] as const) {
-      this.movements[i] = {
-        old: null,
-        target: seat.hands[i],
-        age: 0,
-        commit: true,
-        released: 0,
-        action: 'return',
-      }
-      this.swing[i].setScalar(0)
-    }
+    this.returnHand(seat.loose, seat.hands[seat.loose])
     return true
+  }
+
+  private returnHand(i: 0 | 1, target: Contact) {
+    this.movements[i] = { old: null, target, age: 0, commit: true, released: 0, action: 'return' }
+    this.swing[i].setScalar(0)
   }
 
   private rest(dt: number, seat: Seat) {
     const p = this.pose
-    seat.weight = clamp(seat.weight + dt * (seat.returning ? -2.8 : 2))
-    const sit = ramp(0, 1, seat.weight)
-    goal.copy(seat.home)
-    goal.x += clamp(seat.guide.x - goal.x, -0.41, 0.41) * 0.24 * sit
-    goal.y -= 0.115 * sit
-    goal.z += 0.146 * sit
+    const sit = seat.adjust(dt, goal)
+    const { loose, braced } = seat
+    p.limbs[braced].tip.copy(seat.braces[braced].point)
+    if (seat.swapping && !this.movements[loose]) this.returnHand(loose, seat.braces[loose])
     this.body.project(goal)
     this.velocity.subVectors(goal, p.pelvis).multiplyScalar((1 - exp(-dt * 16)) / dt)
     p.pelvis.addScaledVector(this.velocity, dt)
@@ -318,14 +331,22 @@ export class Climb {
     for (const i of limbs) {
       const a = p.limbs[i]
       a.load = i < 2 ? 0 : max(0, 726 - force.y) * 0.5
-      a.fatigue = max(0, a.fatigue - dt * (i < 2 ? 0.19 : 0.09))
-      if (i < 2 && !a.contact) this.reachFor(i, dt)
+      a.fatigue = max(0, a.fatigue - dt * (i === loose ? 0.19 : i === braced ? 0.12 : 0.09))
+      if (i === loose && !a.contact) {
+        if (!this.movements[i]) seat.shake(this.swing[i], a.fatigue, dt)
+        this.reachFor(i, dt)
+      }
     }
-    this.body.solve(dt, this.time)
-    if (seat.returning && !seat.weight && this.moving === null) {
+    if (seat.swapping && this.supports[loose].touch) {
+      seat.loose = braced
+      seat.age = 0
+      this.anchor(braced, null)
+    } else if (seat.returning && !seat.weight && this.moving === null) {
+      this.anchor(braced, seat.hands[braced])
       this.status = 'climbing'
       this.seat = null
     }
+    this.body.solve(dt, this.time)
   }
 
   cancelInput() {
@@ -360,7 +381,8 @@ export class Climb {
     headLook.set(p.pelvis.x + 0.16, p.pelvis.y + 1.19, -0.04)
     for (const i of limbs) {
       const move = this.movements[i]
-      if (move?.target) headLook.copy(move.target.point)
+      if (move?.draw) headLook.copy(p.limbs[i].tip)
+      else if (move?.target) headLook.copy(move.target.point)
     }
   }
 
@@ -373,9 +395,9 @@ export class Climb {
         this.place(i, true)
       if (move.commit) move.released += dt
       const support = this.supports[i]
-      if (support.patch) {
+      if (support.touch) {
         support.share = 1 - ramp(0, 0.032, move.age)
-        if (!support.share) this.anchor(i, null)
+        if (!support.patch || !support.share) this.anchor(i, null)
       }
     }
   }
@@ -389,6 +411,10 @@ export class Climb {
       vel = this.swing[i],
       to = m?.target
 
+    if (m?.draw) {
+      if (m.draw.follow(p, m.age, dt, m.target, this.wall.height)) this.cue('gear', a.tip, 0.45)
+      return
+    }
     if (hand && !to && !a.hang && !p.falling) vel.z = max(vel.z, 0.86)
     a.hang = hand && !to ? min(1, a.hang + dt * 3.8) : max(0, a.hang - dt * 4.5)
     const point = a.hang ? a.end : a.tip
@@ -473,23 +499,29 @@ export class Climb {
       const candidate = this.preview(i, to)
       if (
         this.seat ||
-        ((candidate === 'good' || candidate === 'thin') &&
+        (candidate !== 'out' &&
+          (candidate !== 'poor' || !p.falling) &&
           a.root.distanceTo(targetJoint) <= reach[i] + 0.008 &&
           a.root.distanceTo(targetJoint) > (hand ? 0.158 : 0.279))
       ) {
         this.anchor(i, to)
         this.movements[i] = null
-        if (m.action === 'undo') this.moves = max(0, this.moves - 1)
-        if (m.action === 'reach' && (!m.old || m.old.point.distanceTo(to.point) > 0.013)) {
-          this.moves++
+        if (m.action === 'undo' && m.old && takesWeight(m.old)) this.moves = max(0, this.moves - 1)
+        if (
+          m.action === 'reach' &&
+          (!m.old || takesWeight(m.old) !== a.contact || m.old.point.distanceTo(to.point) > 0.013)
+        ) {
           this.previous = m.old ? { limb: i, from: m.old, to } : null
-          this.cue(hand ? 'hand' : 'foot', a.tip, clamp(0.42 + m.age * 0.58), i)
+          if (a.contact) {
+            this.moves++
+            this.cue(hand ? 'hand' : 'foot', a.tip, clamp(0.42 + m.age * 0.58), i)
+          } else this.cue('slip', a.tip, 0.34, i)
         }
         return
       }
     }
-    if (!to || (close && to.purchase < 0.16) || m.released > 0.72) {
-      this.cue('slip', a.tip, 0.49, i)
+    if (!to || (close && !takesWeight(to)) || m.released > 0.72) {
+      if (m.action === 'reach') this.cue('slip', a.tip, 0.49, i)
       this.movements[i] = null
     }
   }
@@ -508,7 +540,7 @@ export class Climb {
         m = this.movements[i]
 
       const patch = s.patch ?? (m?.action === 'return' || m?.action === 'undo' ? m.target : null)
-      if (!patch) continue
+      if (!patch || !takesWeight(patch)) continue
       const w = s.share,
         a = patch.point
       depth += w * a.z
@@ -536,16 +568,17 @@ export class Climb {
     goal.set(x + this.lean.x * 0.239, y + 0.25 * this.lean.y - 0.148 * this.charge, 0)
     for (const i of limbs) {
       const m = this.movements[i]
-      if (!m?.target) continue
+      const target = m?.target ?? (this.supports[i].patch ? null : this.supports[i].touch)
+      if (!target) continue
       const a = p.limbs[i]
-      this.body.joint(i, m.target.point, targetJoint)
+      this.body.joint(i, target.point, targetJoint)
       delta.subVectors(targetJoint, a.root)
       const d = delta.length()
       const inside = (i < 2 ? 0.193 : 0.324) - d
-      const f = ramp(0.02, 0.2, m.age)
+      const f = m ? (m.draw ? ramp(0.48, 0.95, m.age) : ramp(0.02, 0.2, m.age)) : 1
       if (i >= 2 && hands) {
-        const high = ramp(hy - 0.71, hy - 0.63, m.target.point.y)
-        const rise = min(hy - 0.53 + 0.028 * high, m.target.point.y + 0.2) - goal.y
+        const high = ramp(hy - 0.71, hy - 0.63, target.point.y)
+        const rise = min(hy - 0.53 + 0.028 * high, target.point.y + 0.2) - goal.y
         goal.y += max(0, rise) * f
       }
       if (i >= 2 && inside > 0) {
@@ -571,6 +604,7 @@ export class Climb {
     if (!supported && !p.falling) {
       this.previous = null
       this.movements.fill(null)
+      for (const a of p.limbs) a.cam = null
       this.status = 'falling'
       this.falls++
       this.flight = 0
@@ -632,9 +666,16 @@ export class Climb {
   tick(dt = step) {
     const p = this.pose
     this.time += dt
-    this.breathPhase += dt * (1.53 + p.effort * 2.48)
-    p.breath = sin(this.breathPhase)
-    if (this.status === 'sent') return
+    this.breathing.update(p, this.time, dt)
+    if (this.status === 'sent') {
+      p.effort *= exp(-dt)
+      p.panic = 0
+      for (const a of p.limbs) a.strain = 0
+      this.look()
+      this.body.torso(dt, headLook, this.velocity, this.time)
+      this.body.solve(dt, this.time)
+      return
+    }
     if (this.seat) return this.rest(dt, this.seat)
     if (this.charging) this.charge = min(1, this.charge + dt * 1.84)
     this.dynoTime = max(0, this.dynoTime - dt)
@@ -652,23 +693,36 @@ export class Climb {
     this.noHands = hands ? 0 : this.noHands + (dt * max(0, -this.balance.moment.x)) / 81
     this.look()
     this.body.torso(dt, headLook, this.velocity, this.time)
+    let danger = hands + feet > 0 ? 1 : 0
     for (const i of limbs) {
       const a = p.limbs[i],
         support = this.supports[i]
       if (!a.contact) {
+        if (support.touch) {
+          const at = support.touch.point
+          const length = this.body.joint(i, at, targetJoint).distanceTo(a.root)
+          if (
+            !p.falling &&
+            length <= reach[i] + 0.008 &&
+            length > (i < 2 ? 0.158 : 0.279) &&
+            (i < 2 || at.y <= this.body.maxToeHeight(i, at.x) + 0.004)
+          ) {
+            a.tip.copy(at)
+            continue
+          }
+          this.anchor(i, null)
+        }
         this.reachFor(i, dt)
         continue
       }
       const length = this.body.joint(i, a.tip, targetJoint).distanceTo(a.root)
-      if (
-        a.fatigue >= 1 ||
-        support.overload > 0.183 ||
-        length > reach[i] + 0.038 ||
-        (i > 1 && hands === 0 && this.noHands > 0.49)
-      )
-        this.lose(i)
+      const lost = support.warn(a, length - reach[i], i < 2 ? 0 : this.noHands, dt)
+      if (!hands || i < 2) danger = min(danger, support.slipping)
+      if (lost) this.lose(i)
     }
-    this.body.solve(dt, this.time)
+    p.panic = max(ramp(0.14, 0.86, danger), p.panic * exp(-dt * 8))
+    if (p.panic < 0.001) p.panic = 0
+    this.body.solve(dt, this.time, this.drawing)
 
     const stable =
       hands === 2 &&

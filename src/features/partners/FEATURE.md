@@ -4,11 +4,13 @@ Invite one friend to climb the same pitch on a shared rope.
 
 The host wears green. Opening the invitation starts a second climber in rust to the left. Each plays with independent holds, camera, stamina and rack. The harnesses share an upper station. The other end shows the actual pose, cam placements and strand, including weight on the rope. Joining never restarts the host. A guest can leave and free the second seat. Host departure retires the team.
 
+Both climbers see the other draw a cam, steer it before committing, clip and swap bracing hands on a rope rest. Pose packets include strain and the carried rack slot. Reject a cam held by two hands, a weight-bearing hand or a climber who has already placed that piece. The lighting clock is local to each view.
+
 No invite means no networking. `RopeTeam` accepts a `Connector` returning a `RopeLink`. The default dynamically imports the Liveblocks adapter. To change providers implement that contract, including admission, reconnection and stale-frame detection, and replace the server configuration. Keep simulation, room UI and drawing independent of the SDK.
 
 Send transient presence at most once per 33 ms and slower heartbeats while paused. Only the climber’s own load crosses the network. Validate finite, bounded packets before drawing, ease the joints and rope toward the latest sample, preserve knots and never extrapolate. A departure, reconnect, invalid snapshot or a second without new presence clears the partner and pull.
 
-The invite in `#team=` is separate from both the private room ID and a renewable seat ticket. The server keeps two short-lived seats in one process. An explicit leave releases a seat; leases expire after 90 seconds without renewal. Reload rotates a ticket. The server secret never belongs in browser code. See the [local and hosted setup](../../../README.md#climb-with-a-friend).
+The invite in `#team=` is separate from both the private room ID and a renewable seat ticket. The server keeps two short-lived seats in one process. An explicit leave releases a seat; leases expire after 90 seconds without renewal. Reload rotates a ticket. The server secret never belongs in browser code. A missing endpoint or HTML fallback directs the player to `npm run dev:local`; a full room or expired link keeps its specific error. See the [local and hosted setup](../../../README.md#climb-with-a-friend).
 
 ## Files
 

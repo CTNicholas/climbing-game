@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Pose, limbs, side } from '../rig'
+import { Vector3 } from 'three'
+import { Pose, limbs, side, neckBase, headOffset } from '../rig'
 
 test('pose starts with isolated limb chains and defaults', () => {
   const pose = new Pose()
@@ -10,6 +11,8 @@ test('pose starts with isolated limb chains and defaults', () => {
     [-1, 1, -1, 1],
   )
   assert.equal(pose.limbs.length, 4)
+  assert.equal(pose.breathRate, 12)
+  assert.equal(pose.panic, 0)
   const [a, b, c, d] = pose.limbs
   for (const limb of [a, b, c, d]) {
     assert.equal(limb.contact, true)
@@ -17,6 +20,8 @@ test('pose starts with isolated limb chains and defaults', () => {
     assert.equal(limb.load, 0)
     assert.equal(limb.fatigue, 0)
     assert.equal(limb.hang, 0)
+    assert.equal(limb.cam, null)
+    assert.equal(limb.strain, 0)
     assert.equal(limb.normal.z, 1)
   }
   assert.notEqual(a, b)
@@ -24,6 +29,18 @@ test('pose starts with isolated limb chains and defaults', () => {
   assert.notEqual(c, d)
   assert.notEqual(a.root, b.root)
   assert.notEqual(a.tip, d.tip)
+})
+
+test('the lower neck follows the collar while the skull turns about its own socket', () => {
+  const p = new Pose()
+  p.neck.set(1, 2, 3)
+  p.chestQ.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
+  const base = neckBase(p, new Vector3())
+  assert.ok(base.distanceTo(new Vector3(1.07, 2, 3)) < 1e-7)
+  p.headQ.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)
+  const offset = headOffset(p, new Vector3())
+  assert.ok(offset.distanceTo(new Vector3(-0.012, 0.047, 0)) < 1e-7)
+  assert.ok(neckBase(p, new Vector3()).equals(base))
 })
 
 test('mutating one limb does not leak into others', () => {

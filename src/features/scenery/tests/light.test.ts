@@ -1,16 +1,39 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DirectionalLight, Vector3 } from 'three'
-import { aimShadow, sunDirection } from '../light'
+import { aimShadow } from '../light'
+import { SunPath } from '../sun'
 
-test('a three-centimetre lip casts a distinct, short shadow down the wall throughout the sun cycle', () => {
-  const direction = new Vector3()
-  for (let t = 0; t <= 900; t += 15) {
-    sunDirection(t, direction)
-    const { x, y, z } = direction
+test('a three-centimetre lip casts a distinct, short shadow throughout daylight from dawn to dusk', () => {
+  const sun = new SunPath()
+  for (let t = 335; t < 1170; t += 5) {
+    sun.setTime(t)
+    const { x, y, z } = sun.direction
     const shadow = (0.03 * Math.hypot(x, y)) / z
-    assert.ok(y > 0 && shadow > 0.05 && shadow < 0.16, `${shadow} m at ${t} s`)
+    assert.ok(y > 0 && shadow > 0.05 && shadow < 0.16, `${shadow} m at ${t} minutes`)
   }
+})
+
+test('the low evening sun warms the wall and valley together; dawn, noon and night have distinct light', () => {
+  const sun = new SunPath()
+  assert.equal(sun.minutes, 19 * 60)
+  const start = sun.direction.clone()
+  assert.ok(start.x < -0.8 && start.y > 0.07 && start.y < 0.16)
+  assert.ok(sun.direct > 0.85 && sun.warm > 0.85 && sun.valley.r > sun.valley.b * 1.6)
+  sun.setTime(6 * 60)
+  assert.ok(sun.direction.x > 0.8 && Math.abs(start.y - sun.direction.y) < 1e-5)
+  sun.setTime(12 * 60 + 30)
+  assert.ok(sun.direction.y > 0.85 && sun.warm < 0.1 && sun.direct === 1)
+  const day = sun.valley.g
+  sun.setTime(0)
+  assert.ok(sun.direction.y < 0 && !sun.direct && sun.valley.g < day * 0.16)
+  const midnight = sun.direction.clone()
+  sun.setTime(24 * 60)
+  assert.ok(midnight.distanceTo(sun.direction) < 1e-6)
+  sun.setTime(-300)
+  assert.ok(start.distanceTo(sun.direction) < 1e-6)
+  sun.setTime(NaN)
+  assert.equal(sun.minutes, 19 * 60)
 })
 
 test('weight shifts move the sun shadow map by whole texels instead of shimmering over stationary stone', () => {

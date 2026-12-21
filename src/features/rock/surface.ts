@@ -1,4 +1,14 @@
-import { BufferAttribute, BufferGeometry } from 'three'
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  type Camera,
+  Frustum,
+  Matrix4,
+  type Ray,
+  Sphere,
+  Vector3,
+} from 'three'
 import type { RockHeight } from '../../core/rig'
 
 const { abs, min, max } = Math
@@ -53,7 +63,55 @@ function sector(
   return tip + (along < 0.5 ? a : b) * w + positions[mid * 3 + 2] * (1 - 2 * inward - w)
 }
 
-export function surfaceGrid(width: number, points: Float32Array, stone: Float32Array, sample?: RockHeight) {
+const view = new Frustum()
+const projection = new Matrix4()
+
+export class Strip extends BufferGeometry {
+  private readonly boxes: Box3[] = []
+
+  constructor(
+    source: BufferGeometry,
+    private readonly cuts: number[],
+  ) {
+    super()
+    for (const [name, data] of Object.entries(source.attributes)) this.setAttribute(name, data)
+    const index = source.getIndex()!
+    this.setIndex(index)
+    this.setDrawRange(cuts[0], cuts[cuts.length - 1] - cuts[0])
+    const bounds = new Box3()
+    const point = new Vector3()
+    const positions = source.getAttribute('position')
+    for (let n = 1; n < cuts.length; n++) {
+      const box = new Box3()
+      for (let i = cuts[n - 1]; i < cuts[n]; i++)
+        box.expandByPoint(point.fromBufferAttribute(positions, index.getX(i)))
+      this.boxes.push(box)
+      bounds.union(box)
+    }
+    this.boundingSphere = bounds.getBoundingSphere(new Sphere())
+    this.boundingSphere.radius += 1e-6
+  }
+
+  frame(camera: Camera) {
+    view.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    const { boxes, cuts } = this
+    let a = 0,
+      b = boxes.length
+    while (a < b && !view.intersectsBox(boxes[a])) a++
+    while (b > a && !view.intersectsBox(boxes[b - 1])) b--
+    this.setDrawRange(cuts[a], cuts[b] - cuts[a])
+  }
+}
+
+export function surfaceGrid(
+  width: number,
+  points: Float32Array,
+  stone: Float32Array,
+  sample?: RockHeight,
+  bands = [{ bottom: 0, top: points.length / (3 * width) - 1, columns: [0, width - 1] }],
+) {
   const count = points.length / 3
   const rows = count / width
   const { horizontal, vertical, centres, next } = refinements(width, points, !!sample)
@@ -62,6 +120,9 @@ export function surfaceGrid(width: number, points: Float32Array, stone: Float32A
   positions.set(points)
   geology.set(stone)
   const indices = new Uint32Array(((width - 1) * (rows - 1) + next - count) * 6)
+  const first = new Uint32Array(count)
+  const lengths = new Uint8Array(count)
+  const ranges: number[][] = []
   let cursor = 0
   const triangle = (a: number, b: number, c: number) => {
     indices[cursor++] = a
@@ -85,33 +146,75 @@ export function surfaceGrid(width: number, points: Float32Array, stone: Float32A
     } else triangle(centre, a, b)
   }
   const z = (id: number) => positions[3 * id + 2]
-  for (let y = 0; y < rows - 1; y++) {
-    for (let x = 0; x < width - 1; x++) {
-      const a = y * width + x,
-        b = a + 1,
-        c = a + width,
-        d = c + 1
-      const centre = centres[a]
-      if (centre) {
-        insert(centre, a, d)
-        insert(horizontal[a], a, b)
-        insert(vertical[a], a, c)
-        fan(centre, a, horizontal[a], b)
-        fan(centre, b, vertical[b], d)
-        fan(centre, d, horizontal[c], c)
-        fan(centre, c, vertical[a], a)
-      } else {
-        const rising = risingDiagonal(z(a), z(b), z(c), z(d))
-        triangle(a, b, rising ? d : c)
-        triangle(rising ? a : b, d, c)
+  for (const { bottom, top, columns } of bands) {
+    const cuts = [cursor]
+    for (let column = 1; column < columns.length; column++) {
+      for (let y = bottom; y < top; y++) {
+        for (let x = columns[column - 1]; x < columns[column]; x++) {
+          const a = y * width + x,
+            b = a + 1,
+            c = a + width,
+            d = c + 1
+          first[a] = cursor
+          const centre = centres[a]
+          if (centre) {
+            insert(centre, a, d)
+            insert(horizontal[a], a, b)
+            insert(vertical[a], a, c)
+            fan(centre, a, horizontal[a], b)
+            fan(centre, b, vertical[b], d)
+            fan(centre, d, horizontal[c], c)
+            fan(centre, c, vertical[a], a)
+          } else {
+            const rising = risingDiagonal(z(a), z(b), z(c), z(d))
+            triangle(a, b, rising ? d : c)
+            triangle(rising ? a : b, d, c)
+          }
+          lengths[a] = cursor - first[a]
+        }
       }
+      cuts.push(cursor)
     }
+    ranges.push(cuts)
   }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(positions, 3))
   geometry.setAttribute('stone', new BufferAttribute(geology, 3))
   geometry.setIndex(new BufferAttribute(indices, 1))
   geometry.computeVertexNormals()
+  const tiles = ranges.map((cuts) => new Strip(geometry, cuts))
+
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3(),
+    point = new Vector3()
+  const raycast = (ray: Ray, far: number, x: number, y: number) => {
+    const { origin, direction } = ray
+    const dx = Math.sign(direction.x),
+      dy = Math.sign(direction.y)
+    while (x >= 0 && x < width - 1 && y >= 0 && y < rows - 1) {
+      const cell = y * width + x
+      const end = first[cell] + lengths[cell]
+      let hit = false
+      for (let i = first[cell]; i < end; i += 3) {
+        a.fromArray(positions, indices[i] * 3)
+        b.fromArray(positions, indices[i + 1] * 3)
+        c.fromArray(positions, indices[i + 2] * 3)
+        if (!ray.intersectTriangle(a, b, c, false, point)) continue
+        const distance = point.distanceTo(origin)
+        if (distance < 0.001 || distance > far) continue
+        far = distance
+        hit = true
+      }
+      if (hit) return { distance: far, point: ray.at(far, new Vector3()) }
+      const tx = dx ? (positions[(dx > 0 ? cell + 1 : cell) * 3] - origin.x) / direction.x : Infinity
+      const ty = dy ? (positions[(dy > 0 ? cell + width : cell) * 3 + 1] - origin.y) / direction.y : Infinity
+      if (min(tx, ty) > far || (!dx && !dy)) break
+      if (tx <= ty) x += dx
+      if (ty <= tx) y += dy
+    }
+    return null
+  }
 
   const height = (i: number, u: number, v: number) => {
     const a = z(i),
@@ -131,5 +234,5 @@ export function surfaceGrid(width: number, points: Float32Array, stone: Float32A
       ? sector(centre, b, d, vertical[i + 1], v, 1 - u, positions)
       : sector(centre, c, d, horizontal[i + width], u, 1 - v, positions)
   }
-  return { geometry, height }
+  return { geometry, height, tiles, raycast }
 }

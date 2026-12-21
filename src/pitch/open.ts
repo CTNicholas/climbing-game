@@ -1,4 +1,4 @@
-import { DefaultLoadingManager, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import { Granite, Stone } from '../features/rock'
 import { Climb, step } from '../features/climbing'
 import { CameraRig } from '../features/camera'
@@ -31,26 +31,25 @@ async function openPitch() {
     return new Uint8Array(await response.arrayBuffer())
   })
   const day = new Daylight(canvas)
-  const wall = new Granite(await tile)
+  const data = await tile
+  const scans = Stone.loadScans()
+  const hand = loadHand()
+  const valley = new Valley(day.clock)
+  const wall = new Granite(data)
   const master = new Vector3(0.94, 4.81, wall.height(0.94, 4.81) + 0.248)
   const sound = new Foley()
-  const loaded = new Promise<void>((resolve, reject) => {
-    DefaultLoadingManager.onLoad = resolve
-    DefaultLoadingManager.onError = (path) => reject(new Error(`Missing local asset: ${path}`))
-  })
-  const stone = new Stone(wall),
-    valley = new Valley()
+  const stone = new Stone(wall, scans)
   const belay = new Belay(wall.height, master)
   const game = new Climb(wall, belay, (name, at, strength, i) => {
     sound.play(name, at, strength)
     if (name === 'hand') stone.deposit(at)
     if (name === 'hand' || name === 'slip' || name === 'foot')
-      stone.puff(at, strength * (i !== undefined && i > 1 ? 0.41 : 1))
+      stone.puff(at, strength * (i !== undefined && i > 1 ? 0.41 : 1), name === 'slip')
   })
   const gear = new Protection(game, belay)
   const rig = new CameraRig(wall, game.pose)
   const p = game.pose
-  const [model] = await Promise.all([loadHand(), loaded, valley.ready])
+  const [model] = await Promise.all([hand, stone.ready, valley.ready])
   const green = new Avatar(wall.height, model, false)
   day.scene.add(valley.group, stone.group, belay.group, green.group)
   const team = new RopeTeam()
@@ -68,8 +67,8 @@ async function openPitch() {
   let last = 0,
     accumulator = 0,
     previous = 0
-  const input = new Input(canvas, game, rig, sound, reset)
-  input.onGear = (action) => gear.act(action)
+  const input = new Input(canvas, game, rig, sound, reset, day.clock)
+  input.onGear = (action, hand) => gear.act(action, hand)
   function reset() {
     gear.reset()
     guest = team.seat === 1
@@ -84,7 +83,7 @@ async function openPitch() {
     day.resize()
     rig.resize()
 
-    if (input.paused) day.draw(rig.camera)
+    if (input.paused) day.draw(rig.camera, rig.wallFocus)
   })
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
@@ -103,13 +102,21 @@ async function openPitch() {
         read() {
           return {
             time: game.time,
+            minutes: day.clock.minutes,
+            sun: day.clock.direction.toArray(),
             status: game.status,
             moves: game.moves,
             falls: game.falls,
             first: rig.firstPerson,
             free: rig.free,
+            wallFocus: rig.wallFocus,
             paused: input.paused,
             hip: p.pelvis.toArray(),
+            head: p.head.toArray(),
+            neck: p.neck.toArray(),
+            chest: p.chest.toArray(),
+            breathRate: p.breathRate,
+            panic: p.panic,
             velocity: game.velocity.toArray(),
             selected: input.steering.selected,
             live: input.steering.live,
@@ -128,7 +135,7 @@ async function openPitch() {
               resting: remote.resting,
               gear: remote.sites.map(inspectCam),
               line: remote.line.map((v) => v.toArray()),
-              limbs: remote.pose.limbs.map((c) => ({ on: c.contact, tip: c.tip.toArray() })),
+              limbs: remote.pose.limbs.map((c) => ({ on: c.contact, tip: c.tip.toArray(), cam: c.cam })),
             },
             eye: rig.camera.position.toArray(),
             direction: rig.camera.getWorldDirection(new Vector3()).toArray(),
@@ -137,6 +144,9 @@ async function openPitch() {
               grip: c.grip,
               load: c.load,
               fatigue: c.fatigue,
+              strain: c.strain,
+              cam: c.cam,
+              touching: !!game.supports[i].touch,
               tip: c.tip.toArray(),
               pixel: rig.project(c.tip.clone().lerp(c.end, 0.3)).toArray(),
               root: c.root.toArray(),
@@ -183,7 +193,7 @@ async function openPitch() {
       accumulator -= step
     }
     const t = game.time
-    const wind = day.update(t, p.pelvis)
+    const wind = day.update(t, p.pelvis, rig.free ? 0 : p.panic)
     rig.update(p, dt)
     if ((guest || remote) && !rust) {
       rust = new Avatar(wall.height, model, true)
@@ -216,7 +226,7 @@ async function openPitch() {
     )
     sound.update(rig.camera, p, dt, wind, belay.tension)
     input.draw()
-    day.draw(rig.camera)
+    day.draw(rig.camera, rig.wallFocus)
     if (!started) {
       loading.classList.add('ready')
       started = true

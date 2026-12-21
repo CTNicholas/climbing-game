@@ -8,12 +8,12 @@ import {
   SkinnedMesh,
   Sphere,
   SRGBColorSpace,
-  TextureLoader,
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Chain, RockHeight } from '../../../core/rig'
 import { clamp, ramp } from '../../../core/math'
+import { loadTexture } from '../../../core/texture'
 
 const { cos, sin, min, max, exp } = Math
 const up = new Vector3(0, 1, 0)
@@ -22,18 +22,16 @@ const outward = new Vector3(0, 0, 1)
 export async function loadHand() {
   const url = `${import.meta.env.BASE_URL}hand/`
   const manager = new LoadingManager()
-  const textures = new TextureLoader(manager)
   const [model, map, bumpMap] = await Promise.all([
     new GLTFLoader(manager).loadAsync(url + 'climber.glb'),
-    textures.loadAsync(url + 'skin.webp'),
-    textures.loadAsync(url + 'relief.webp'),
+    loadTexture(url + 'skin.webp', false),
+    loadTexture(url + 'relief.webp', false),
   ])
   const hand = model.scene.getObjectByName('Hand')
   if (!(hand instanceof SkinnedMesh) || hand.skeleton.bones.length !== 37) {
     throw new Error('Unexpected hand rig')
   }
   map.colorSpace = SRGBColorSpace
-  map.flipY = bumpMap.flipY = false
   map.anisotropy = bumpMap.anisotropy = 8
   const material = new MeshStandardMaterial({ map, bumpMap, bumpScale: 0.58 })
   material.onBeforeCompile = (shader) => {
@@ -181,8 +179,17 @@ export class Hand {
   private readonly anchor = new Vector3()
   private readonly basis = new Matrix4()
   private readonly inverse = new Quaternion()
+  private readonly previousTip = new Vector3()
+  private readonly previousEnd = new Vector3()
+  private readonly previousBend = new Vector3()
   private hook = 0
   private lift = 0
+  private tracked = false
+  private readjustDigit = -1
+  private readjustStart = 0
+  private readjustDuration = 0
+  private readjustAmplitude = 0
+  private readjustNext = 0
 
   constructor(
     private side: number,
@@ -372,20 +379,58 @@ export class Hand {
     }
   }
 
-  update(chain: Chain, dt: number) {
+  private settle(chain: Chain, time: number) {
+    const moving =
+      this.tracked &&
+      (chain.tip.distanceToSquared(this.previousTip) > 0.000005 ||
+        chain.end.distanceToSquared(this.previousEnd) > 0.000004 ||
+        chain.bend.distanceToSquared(this.previousBend) > 0.000004)
+    this.previousTip.copy(chain.tip)
+    this.previousEnd.copy(chain.end)
+    this.previousBend.copy(chain.bend)
+    this.tracked = true
+    if (!time || !chain.contact || moving || chain.load < 48 || chain.strain >= 0.28 || chain.hang > 0.12) {
+      this.readjustDigit = -1
+      this.readjustNext = 0
+      return
+    }
+    if (!this.readjustNext) this.readjustNext = time + 3.2 + this.side * 0.92
+    if (time >= this.readjustStart + this.readjustDuration) this.readjustDigit = -1
+    if (time < this.readjustNext) return
+    const pick = sin(time * 2.39 + this.side * 0.91)
+    this.readjustDigit = pick < -0.04 ? 0 : pick < 0.58 ? 2 : 3
+    this.readjustStart = time
+    this.readjustDuration = 0.24 + 0.055 * sin(time * 4.61 + this.side * 0.41)
+    this.readjustAmplitude = 0.0032 + 0.0009 * sin(time * 6.13 - this.side * 0.57)
+    this.readjustNext = time + 4.8 + 1.5 * sin(time * 1.77 + this.side * 1.27 + chain.load * 0.0006)
+  }
+
+  update(chain: Chain, dt: number, time = 0) {
+    const { cam } = chain
     const grip =
       chain.grip === 'crimp' ? 0.91 : chain.grip === 'jam' ? 0.63 : chain.grip === 'ledge' ? 0.48 : 0.09
     const hook = chain.contact ? min(1, grip + chain.load / 2050) : 0.18
     this.hook += (hook - this.hook) * (dt ? 1 - exp(-25 * dt) : 1)
     this.wrist(chain, dt)
-    const air = chain.tip.z - this.height(chain.tip.x, chain.tip.y)
-    const free = chain.contact ? 0 : ramp(0.003, 0.069, air)
+    this.settle(chain, time)
+    const free =
+      chain.contact || cam !== null
+        ? 0
+        : ramp(0.003, 0.069, chain.tip.z - this.height(chain.tip.x, chain.tip.y))
     for (const [i, f] of this.fingers.entries()) {
       const thumb = f.start === 31
       const base = this.bones[f.start].position
-      const coupling = thumb ? 0.71 : 0.64 - 0.49 * this.hook
+      const coupling = cam !== null ? (thumb ? 0.67 : 0.46) : thumb ? 0.71 : 0.64 - 0.49 * this.hook
       const goal = this.point
-      if (free < 1) this.pad(f, base, thumb, coupling, chain.tip)
+      if (cam !== null) {
+        const stemY = 0.073 + 0.2 * this.anchor.y
+        const stemZ = -0.03 + 0.24 * this.anchor.z
+        if (thumb) goal.set(-0.006, stemY + 0.007, stemZ + 0.007)
+        else if (i === 0) goal.set(-0.002, stemY + 0.022, stemZ - 0.012)
+        else if (i === 1) goal.set(0.012, stemY + 0.011, stemZ - 0.02)
+        else if (i === 2) goal.set(0.022, stemY - 0.004, stemZ - 0.01)
+        else goal.set(0.035, stemY - 0.017, stemZ + 0.004)
+      } else if (free < 1) this.pad(f, base, thumb, coupling, chain.tip)
       if (free > 0) {
         const v = this.direction,
           rest = chain.hang
@@ -401,6 +446,16 @@ export class Hand {
           v.add(base)
         }
         goal.lerp(v, free)
+      }
+      if (this.readjustDigit === i && cam === null) {
+        const elapsed = (time - this.readjustStart) / max(0.0001, this.readjustDuration)
+        if (elapsed > 0 && elapsed < 1) {
+          const pulse = sin(elapsed * Math.PI)
+          const flex = sin(elapsed * Math.PI * 2)
+          goal.x += 0.25 * this.readjustAmplitude * flex
+          goal.y += this.readjustAmplitude * (0.74 * pulse + 0.16 * flex)
+          goal.z += this.readjustAmplitude * (0.5 * pulse - 0.24 * flex)
+        }
       }
       f.target.lerp(goal, dt ? 1 - exp(-(chain.contact ? 42 : 25) * dt) : 1)
       f.pose(this.bones, coupling, thumb, dt)

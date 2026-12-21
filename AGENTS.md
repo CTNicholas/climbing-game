@@ -9,11 +9,12 @@ Start with [FEATURE_MAP.md](FEATURE_MAP.md) to find ownership, then read the own
 - `src/main.ts`: app entry only.
 - `src/pitch/`: pitch and avatar composition only.
 - `src/features/<name>/`: feature code, tests, and `FEATURE.md`.
-- `src/core/{rig,math}.ts`: shared rig and scalar math only.
+- `src/core/{rig,math,texture}.ts`: shared rig, scalar math and texture decoding.
 - `src/core/tests/`: core-focused tests.
 - `tests/*.test.ts`: repo-level tests.
 - `tests/granite.ts`: granite test helpers/fixtures.
 - `tests/e2e/*.spec.mjs`: end-to-end user-flow tests.
+- `tools/profile*.mjs`: Chrome timing and render comparisons for a separate diagnostic build only.
 - Only `src/features/partners/` imports Liveblocks. Its server entry is never part of the browser bundle. `vite.config.ts` mounts `/api/partners` and, for local play only, the same-origin socket proxy.
 
 ## Dependency rules
@@ -39,22 +40,32 @@ Use `npm run structure`, `npm run graph [-- name]`, and `npm run owner -- <path>
 
 ## Verification
 
-| Command                                 | Proves                               | When                            |
-| --------------------------------------- | ------------------------------------ | ------------------------------- |
-| `npm run typecheck`                     | types hold across the project        | after each edit series          |
-| `npm run lint`                          | lint rules pass                      | after each edit series          |
-| `npm run format:check`                  | formatting is correct                | before done                     |
-| `npm test [-- name]`                    | targeted/default test pass           | while iterating                 |
-| `npm run test:baseline`                 | baseline test set remains valid      | before done                     |
-| `npm run check:feature -- <name\|path>` | scoped structural and quality checks | while iterating                 |
-| `npm run check`                         | full project checks                  | before done                     |
-| `npm run build`                         | production build succeeds            | before done                     |
-| `npm run e2e`                           | user flows pass locally              | after user-flow changes         |
-| `npm run check:all`                     | full check + e2e                     | multi-feature or release checks |
+| Command                                 | Proves                               | When                                     |
+| --------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| `npm run typecheck`                     | types hold across the project        | after each edit series                   |
+| `npm run lint`                          | lint rules pass                      | after each edit series                   |
+| `npm run format:check`                  | formatting is correct                | before done                              |
+| `npm test [-- name]`                    | targeted/default test pass           | while iterating                          |
+| `npm run test:baseline`                 | baseline test set remains valid      | before done                              |
+| `npm run check:feature -- <name\|path>` | scoped structural and quality checks | while iterating                          |
+| `npm run check`                         | full project checks                  | before done                              |
+| `npm run build`                         | production build succeeds            | before done                              |
+| `npm run e2e`                           | user flows pass locally              | after user-flow changes                  |
+| `npm run perf`                          | frame and scene budgets in Chrome    | before and after frame-path changes      |
+| `npm run profile`                       | which stages or passes cost time     | when changing performance-sensitive code |
+| `npm run check:all`                     | full check + e2e                     | multi-feature or release checks          |
 
 While iterating, use `npm run check:feature -- <name|path>` and narrow test targets.
 After an edit, Cursor and Claude format the changed file. Use `npm run fix [-- path]` to fix lint and formatting manually.
 Fix the first failing gate, rerun that command, then run `npm run check`. The baseline grows locally; commit `tests/baseline.json` with new tests. Restore missing cases instead of lowering it.
+
+## Frame performance
+
+Treat load time, first input and frame pacing as part of gameplay. For renderer, animation, simulation, input, audio, multiplayer or asset changes:
+
+1. Use `EVIDENCE=.work/before npm run perf` and a separate `EVIDENCE=.work/after` run on the same machine and browser. Run GPU work one job at a time. Compare follow, sustained drag, survey and eye views at the same drawing buffer, including p95 frame time and frames over 25 ms. Record any resolution drop.
+2. Use `npm run profile` to attribute costs before optimizing. Inspect first draw/uploads, first drag, slow frames and paired render timings. Check the new profile against the old one, then verify with the uninstrumented `perf` build. Keep probes out of normal play.
+3. Keep deterministic resolution, draw and triangle limits in `tests/e2e/performance.spec.mjs`. On a known device use `PERF_MIN_FPS=50 npm run perf` to also require sustained speed and no auto-downscale. Investigate regressions; don't hide them by losing close-up detail, lowering quality or widening budgets.
 
 ## Completeness
 
@@ -69,6 +80,7 @@ Fix the first failing gate, rerun that command, then run `npm run check`. The ba
       "Also called".
 - [ ] New public pieces are exported from the public surface; internals are not.
 - [ ] If a route, script or rule changed, AGENTS.md says so.
+- [ ] Frame-path changes have a before/after comparison and a profile, with any regression explained.
 - [ ] No test was deleted, skipped or weakened without a reason in the PR.
 - [ ] Every new suppression's reason holds up.
 

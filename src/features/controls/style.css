@@ -83,6 +83,7 @@ h1,
   pointer-events: none;
 }
 #hint,
+#selection,
 #readout,
 #notice,
 #help {
@@ -154,68 +155,77 @@ h1,
 #readout strong:empty {
   display: none;
 }
-#mark {
-  position: absolute;
-  top: 0;
-  left: 0;
+#selection {
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  font-weight: 500;
   pointer-events: none;
-  filter: drop-shadow(0 1px 2px #101411cc);
-  color: #fffef8;
 }
-#mark i {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-radius: 100%;
-  border: 1.5px solid;
-  left: -8px;
-  top: -8px;
+#selection:not([hidden]) ~ :is(#hint, #notice, #readout),
+#notice:not(.fade) ~ #hint {
+  visibility: hidden;
 }
-#mark span {
+#developer {
   position: absolute;
-  left: 15px;
-  top: -9px;
-  font-size: 12px;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: min(288px, calc(100% - 32px));
+  padding: 12px 18px 14px;
+  border: 1px solid #ffffff29;
+  border-radius: 12px;
+  background: #141b19f2;
+  box-shadow: 0 8px 32px #0410113b;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#developer div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#developer h2 {
+  margin: 0;
+}
+#dev-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  margin: -4px -8px 4px 0;
+  color: #c8cec9;
+}
+#dev-close:hover {
+  color: white;
+  background: #ffffff18;
+}
+#clock {
   font-weight: 600;
-  white-space: nowrap;
-  text-shadow: 0 0 4px #000d;
 }
-#mark[data-state='limb'] i {
-  width: 30px;
-  height: 30px;
-  left: -15px;
-  top: -15px;
-  opacity: 0.86;
-}
-#mark[data-state='limb'] span {
-  left: 21px;
-}
-#mark[data-state='good'] i::before {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  background: currentColor;
-  border-radius: 50%;
-}
-#mark[data-state='thin'] {
-  color: #ffda90;
-}
-#mark:is([data-state='poor'], [data-state='out']) i {
-  border: none;
-  transform: rotate(45deg);
-}
-#mark:is([data-state='poor'], [data-state='out']) i::before,
-#mark:is([data-state='poor'], [data-state='out']) i::after {
-  content: '';
-  position: absolute;
+#daytime {
+  accent-color: #ffcf94;
+  cursor: pointer;
   width: 100%;
-  height: 2px;
-  background-color: #ffdebf;
-  top: 7px;
-  left: 0;
+  margin: 4px 0 6px;
+  height: 26px;
 }
-#mark:is([data-state='poor'], [data-state='out']) i::after {
-  transform: rotate(90deg);
+#daytime:focus-visible {
+  outline: 2px solid #ffd194;
+  outline-offset: 3px;
+}
+#developer div:last-child {
+  border-top: 1px solid #ffffff23;
+  padding-top: 10px;
+  color: #c8cec9;
+}
+#golden {
+  color: #ffcf94;
+  padding: 4px 0;
+}
+#golden:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 dialog {
   width: min(458px, calc(100% - 32px));

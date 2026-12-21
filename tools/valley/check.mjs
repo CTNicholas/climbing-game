@@ -67,7 +67,7 @@ mock.method(THREE.FileLoader.prototype, 'loadAsync', async (name) => {
   return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
 })
 mock.method(THREE.TextureLoader.prototype, 'loadAsync', async (name) => {
-  await sharp(assets + name).metadata()
+  await sharp(assets + name.replace(/^\/valley\//, '')).metadata()
   return new THREE.Texture()
 })
 const valley = new Valley()
@@ -85,17 +85,44 @@ const view = new THREE.Frustum().setFromProjectionMatrix(
 let instances = 0,
   calls = 0,
   triangles = 0
+let first = 0
+const expected = Array.from(header.subarray(2)).flatMap((count) => {
+  const stand = trees.slice(first, first + count)
+  first += count
+  return stand
+    .reverse()
+    .filter(
+      ({ x, y, z, w, projected }) => Math.max(Math.abs(w) * 2, projected) >= Math.hypot(x, y, z) * 0.012,
+    )
+})
+let retained = 0
 for (const mesh of valley.group.children) {
   const g = mesh.geometry
   instances += g.instanceCount ?? 0
+  if (g.isInstancedBufferGeometry) {
+    assert.ok(mesh.material.transparent && !mesh.material.depthWrite)
+    const { treeRoot, dimensions, species } = g.attributes
+    for (let i = 0; i < g.instanceCount; i++) {
+      const tree = expected[retained++]
+      assert.ok(tree, 'extra crown')
+      assert.equal(treeRoot.getX(i) / 8, tree.x)
+      assert.equal(treeRoot.getZ(i) / 8, tree.z)
+      assert.equal(dimensions.getY(i) / 64, tree.w)
+      assert.equal(species.getX(i), tree.id)
+    }
+  }
   if (view.intersectsObject(mesh)) {
     calls++
     triangles += ((g.instanceCount ?? 1) * g.index.count) / 3
   }
 }
-assert.equal(instances, trees.length)
+assert.equal(instances, expected.length)
+assert.ok(
+  instances < trees.length * 0.8 && instances > trees.length / 2,
+  `${instances} of ${trees.length} crowns`,
+)
 assert.ok(calls > 0 && calls < valley.group.children.length)
-console.log({ defaultCameraDrawCalls: calls, submittedTriangles: triangles })
+console.log({ defaultCameraDrawCalls: calls, submittedTriangles: triangles, visibleScaleCrowns: instances })
 
 if (process.argv.includes('--proof')) {
   const width = 832,

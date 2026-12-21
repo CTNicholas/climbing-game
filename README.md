@@ -10,7 +10,9 @@ Use Node 24+, a desktop browser with WebGL 2 and hardware acceleration, and Bun 
 
 ## First moves
 
-Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. A solid dot means good purchase, a hollow ring is marginal, and a cross marks an unreachable or poor patch. Changing direction still works until you commit.
+Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. Change direction at any point before committing. Read the rock and the limb itself: there are no hold labels or targeting rings.
+
+A catch can stir a faint puff of chalk; a brush sends a few grains downwards. You can rest a palm or shoe on blank rock, but it won't hold your weight. If a loaded limb starts shaking, shift your weight or find a better hold. Faster breathing, a heartbeat and a brief change in peripheral light warn of an imminent slip. A deliberate drop is immediate.
 
 - **WASD** steers the suggested hand or foot. **Left click** grips at the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
@@ -20,17 +22,25 @@ Press **C** to face the wall squarely. The first suggested limb is the left foot
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
 
+The pitch opens at golden hour (19:00). **F2** or **backtick** toggles the developer menu. Move **Time of day** in five-minute steps, select **Golden hour** to reset the light, or check the climber's breathing rate. The setting is local and survives a climb restart. Use **P** first to change the light on a frozen pose. Turn out toward the valley in free flight or eye view to bring the distant trees into focus.
+
 On a standard gamepad, steer with the **left stick** and grip with **X / Square**. To choose a limb, hold **RB / R1** and tilt the **left stick** diagonally: up-left or up-right for hands, down-left or down-right for feet. Centre the stick before steering again. **B / Circle** cancels or undoes; hold to drop. **Y / Triangle** shakes out, **A / Cross** loads and pushes, **LB / L1** surveys and the **right stick** looks around. **Start** pauses and **Back** resets. Browser audio may need a click or key press.
 
 The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-design.md) link to the developer's explanation of limb selection and the published Cairn controls. The game uses its own reach, load, contact and cancellation logic.
 
 ## Cams and resting
 
-Press **G** at the starting stance to set a removable cam in a nearby crack. Or steer a hand towards a crack first. Press **G** again to clip the rope through the carabiner. **T** sits back on a high clip, unloads your hands and recovers fatigue. Press **T** again to regain your holds. **B** takes a nearby unloaded cam back onto your rack. You carry five. D-pad **up**, **down** and **left** control placement/clipping, resting and removal. D-pad **right** toggles free flight; the sticks steer and turn, up/down change altitude.
+Press **G** to draw one of five removable cams from the belt. You can select a hand first. Let the climber bring the piece up, aim it at a crack with the mouse or **WASD**, then **click** or press **G** to place it. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
+
+**T** sits back on a high clip. One palm stays on the wall while the other arm shakes out. The hands trade places on a longer rest. **T** again regains your holds. **B** retrieves a nearby unloaded cam.
+
+On a controller use **D-pad up** to draw, the **left stick** to aim, **X / Square** to place and **up** to clip. **Down** rests or resumes, **left** retrieves a piece and **right** toggles free flight. In flight the sticks move and turn, up/down change altitude.
 
 ## Climb with a friend
 
 Open **H → Invite a friend → Copy link**. The host climbs in green and the guest starts on the left in rust. Both can move independently. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load. Restart resets only your climb. Pausing or flying doesn't pause your friend. **Leave team** frees the guest seat or, for the host, closes the invite.
+
+If the game reports a solo server, start `npm run dev:local` and open the new address it prints. A tab still pointing at an old solo server cannot create a room.
 
 - **Same computer:** open the link in a second browser window. A `localhost` or `127.0.0.1` link only works here.
 - **Trusted local network:** after a build, run `PITCH_HOST=0.0.0.0 npm run preview:local`. Open the printed **Network** address yourself before creating the invite. Share the resulting link with one friend on that network. This exposes the preview to the LAN; stop the process when finished.
@@ -41,6 +51,12 @@ The client imports Liveblocks only when creating or joining a team. Poses, tensi
 ## Checks and recordings
 
 `npm run check` validates structure, formatting, lint, types and test counts. `npm run check:all` also builds and runs the browser suite against fresh, keyless local services. `npm run check:feature -- camera` scopes the fast checks. See [the project guide](AGENTS.md) and [feature map](FEATURE_MAP.md).
+
+### Tracking down dropped frames
+
+- `npm run perf` exercises the production game in Chrome at 1728 × 1080, DPR 2. `.work/perf/performance.json` records startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
+- `npm run profile` builds a separate instrumented game with resolution pinned. `.work/profile/profile.txt` and `profile.json` break down the slow frames by main-thread work and compare paired renders with one cost removed at a time. A slow draw submission alone does not measure GPU time. Compare the paired render timings; don't add them up.
+- Run one browser benchmark at a time. Set `EVIDENCE` to keep separate before and after reports. The first-drag measurement in `perf` includes browser automation; `profile` measures pointer-down to the first submitted drag frame.
 
 The [rope team playtest](docs/rope-team-verification.md) covers automatic framing, granite contacts, cams, two solo finishes, shared load and disconnects. To capture the same images and input log locally, run `EVIDENCE=evidence/rope-team npm run check:all`.
 

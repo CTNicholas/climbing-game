@@ -43,7 +43,11 @@ export async function connect(options: LinkOptions): Promise<RopeLink> {
   options.onState('connecting')
   try {
     const response = await request('POST', reloadTicket(), options.invite)
-    if (!response.ok) throw Error(await response.text())
+    const type = response.headers.get('content-type') ?? ''
+    const reason = response.ok ? '' : (await response.text()).trim()
+    if (type.includes('text/html') || (response.status === 404 && (!options.invite || !reason)))
+      throw Error('Solo server. For invites, run npm run dev:local and open the address it prints.')
+    if (!response.ok) throw Error(reason)
     return enter(await response.json(), options)
   } catch (error) {
     options.onFrame(null)

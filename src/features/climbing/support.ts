@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { clamp, ramp } from '../../core/math'
 import { type Contact } from '../rock'
-import { limbs, type Limb, type Pose } from '../../core/rig'
+import { limbs, type Chain, type Limb, type Pose } from '../../core/rig'
 
 const { min, max, abs, exp, hypot } = Math
 export const mass = 74,
@@ -10,20 +10,43 @@ const lever = new Vector3(),
   change = new Vector3(),
   t = new Vector3()
 
+export const takesWeight = (c: Contact) => c.grip !== 'none' && c.purchase >= 0.16
+
 export class Support {
+  touch: Contact | null = null
   patch: Contact | null = null
   force = new Vector3()
   share = 1
   capacity = 0
   fraction = 0
   overload = 0
+  slipping = 0
   private shelf = 0
 
   set(c: Contact | null) {
-    this.patch = c
+    this.touch = c
+    this.patch = c && takesWeight(c) ? c : null
     this.force.setScalar(0)
-    this.fraction = this.overload = 0
+    this.capacity = this.fraction = this.overload = this.slipping = 0
     this.share = 1
+  }
+
+  warn(a: Chain, overreach: number, tipping: number, dt: number) {
+    const weak = ramp(0.81, 0.32, this.patch!.purchase)
+    const pressure = ramp(0.77 - 0.44 * weak, 1 - 0.29 * weak, this.fraction)
+    const tiring = ramp(0.57, 1, a.fatigue) * ramp(0, 80, a.load)
+    const losing = a.fatigue >= 1 || this.overload > 0.183 || overreach > 0.038 || tipping > 0.49
+    this.slipping = clamp(this.slipping + dt * (losing ? 1 / 0.68 : -3.6))
+    const target = max(
+      pressure * (0.45 + weak * 0.25),
+      tiring,
+      ramp(0.12, 0.64, tipping),
+      ramp(0.012, 0.21, this.overload) * 0.76,
+      ramp(0, 0.55, this.slipping),
+    )
+    a.strain += (target - a.strain) * (1 - exp(-dt * (target > a.strain ? 14 : 7)))
+    if (a.strain < 0.001) a.strain = 0
+    return this.slipping >= 1
   }
 
   prepare(i: Limb, pose: Pose) {
@@ -137,7 +160,7 @@ export class Balance {
       const shear = hand ? 0 : max(0, hypot(s.force.x, s.force.y) - s.force.z * s.patch.friction)
       const saturated = s.fraction > 0.989 || (!hand && shear > 0 && s.patch.purchase < 0.57)
       const lost = saturated && deficit > 0.095 && s.share > 0.8
-      s.overload = max(0, s.overload + dt * (lost ? 0.35 + min(1, deficit) * 1.7 : -1.4))
+      s.overload = clamp(s.overload + dt * (lost ? 0.35 + min(1, deficit) * 1.7 : -1.4), 0, 0.24)
       effort = max(effort, (hand ? 0.88 : 0.55) * flex + 0.53 * a.fatigue)
     }
     p.effort += (clamp(effort + (0.17 * abs(accel.y)) / gravity) - p.effort) * (1 - exp(-dt * 2.8))

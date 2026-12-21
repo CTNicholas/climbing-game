@@ -4,18 +4,18 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Features
 
-| Feature                                          | What a user can do                                                                 | Also called                    |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------ |
-| [camera](src/features/camera/FEATURE.md)         | Follow the climb, turn the view, survey the route or fly freely.                   | lens, eye view, free camera    |
-| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock.    | hands, sleeves, shoes, helmet  |
-| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.             | IK, fatigue, high step, dyno   |
-| [controls](src/features/controls/FEATURE.md)     | Choose and move a limb with the mouse, keyboard or controller, and pause for help. | gamepad, bindings, invite menu |
-| [partners](src/features/partners/FEATURE.md)     | Invite one friend to climb the same pitch on a shared rope.                        | co-op, multiplayer, Liveblocks |
-| [protection](src/features/protection/FEATURE.md) | Place removable cams, clip in, rest and recover the gear.                          | rack, cleaning, harness, clip  |
-| [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.              | shelves, cracks, granite, jams |
-| [rope](src/features/rope/FEATURE.md)             | Feel the rope catch a fall and carry weight through clips to a partner.            | belay, brake, tension, anchor  |
-| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and the effects of wind, sunlight and shadow on the pitch.    | forest, lighting, exposure     |
-| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.           | Foley, mute, wind              |
+| Feature                                          | What a user can do                                                                  | Also called                                           |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [camera](src/features/camera/FEATURE.md)         | Follow the climb, turn the view, survey the route or fly freely.                    | lens, eye view, free camera, focus                    |
+| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock.     | hands, sleeves, shoes, helmet, idle motion            |
+| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.              | IK, fatigue, high step, dyno, wobble, breathing, gaze |
+| [controls](src/features/controls/FEATURE.md)     | Choose and move a limb with the mouse, keyboard or controller, and pause for help.  | gamepad, bindings, invite menu, dev menu              |
+| [partners](src/features/partners/FEATURE.md)     | Invite one friend to climb the same pitch on a shared rope.                         | co-op, multiplayer, Liveblocks                        |
+| [protection](src/features/protection/FEATURE.md) | Place removable cams, clip in, rest and recover the gear.                           | rack, cleaning, harness, clip, rope rest              |
+| [rock](src/features/rock/FEATURE.md)             | Read holds on a continuous granite face and leave chalk as you climb.               | shelves, cracks, granite, jams, chalk dust            |
+| [rope](src/features/rope/FEATURE.md)             | Feel the rope catch a fall and carry weight through clips to a partner.             | belay, brake, tension, anchor                         |
+| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and change the time of day, sunlight and shadows on the pitch. | forest, lighting, exposure, golden hour, panic        |
+| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.            | Foley, mute, wind, heartbeat                          |
 
 ## Composition
 
@@ -25,11 +25,14 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Shared code
 
-| Shared                   | Purpose                                                             |
-| ------------------------ | ------------------------------------------------------------------- |
-| [math](src/core/math.ts) | Clamp, interpolate and smoothly ramp quantities across simulations. |
-| [rig](src/core/rig.ts)   | Exchange poses, limb order, grip and sound cues in world units.     |
+| Shared                         | Purpose                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| [math](src/core/math.ts)       | Clamp, interpolate and smoothly ramp quantities across simulations.        |
+| [rig](src/core/rig.ts)         | Exchange poses, limb order, grip and sound cues in world units.            |
+| [texture](src/core/texture.ts) | Decode local textures with the correct orientation for meshes and atlases. |
 
 ## Across features
 
 World positions are metres, +Y up, +X right, +Z out of the cliff. Left hand, right hand, left foot and right foot keep that order. `tests/granite.ts` loads the production relief. `tools/` prepares optional assets and exercises real browser inputs; runtime assets are already in `public/`.
+
+For dropped frames, compare the real game with `npm run perf` and isolate the cost with `npm run profile`. See [performance checks](AGENTS.md#frame-performance).

@@ -2,13 +2,20 @@
 // Vite preview of the compiled game. Set CHROME_PATH for nonstandard installs.
 import { chromium } from 'playwright'
 
-export async function browserRun(width, height, fn, url = 'http://127.0.0.1:5173/') {
+export async function browserRun(
+  width,
+  height,
+  fn,
+  url = 'http://127.0.0.1:5173/',
+  deviceScaleFactor = 1,
+  init,
+) {
   const browser = await chromium.launch({
     ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
     headless: true,
   })
   try {
-    const page = await browser.newPage({ viewport: { width, height } })
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor })
     const errors = []
     const warnings = new Set()
     page.on('pageerror', (e) => {
@@ -23,6 +30,7 @@ export async function browserRun(width, height, fn, url = 'http://127.0.0.1:5173
     })
     const inspected = new URL(url)
     inspected.searchParams.set('inspect', '')
+    if (init) await page.addInitScript(init)
     await page.goto(inspected.href)
     await page.waitForFunction(() => window.pitch?.read().time > 0.77, {}, { timeout: 45000 })
     const state = () => page.evaluate(() => window.pitch.read())

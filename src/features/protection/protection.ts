@@ -3,11 +3,12 @@ import type { Climb } from '../climbing'
 import type { Belay } from '../rope'
 import type { CamSite } from './hardware'
 import { findCrack, nearHand } from './fit'
+import { rackHooks } from './rack'
 
 export type GearAction = 'place' | 'clean' | 'rest'
 const success = (message: string) => ({ ok: true, message })
 const reject = (message: string) => ({ ok: false, message })
-const slots = [0, 1, 2, 3, 4]
+const slots = rackHooks.map((_, i) => i)
 
 export class Protection {
   readonly sites: CamSite[] = []
@@ -41,8 +42,10 @@ export class Protection {
     return success('Resting on the rope')
   }
 
-  act(action: GearAction) {
+  act(action: GearAction, preferred?: 0 | 1) {
     const { game, sites } = this
+    const draw = game.drawing
+    if (draw && action !== 'place') return reject('Place the cam or cancel first')
     if (action === 'rest') return this.rest()
     if (game.status === 'resting') return reject('Stand back up before handling gear')
     if (game.status !== 'climbing' || game.pose.falling) return reject('Regain the wall first')
@@ -54,7 +57,7 @@ export class Protection {
     )
       return reject('Finish the move first')
     const [left, right] = game.pose.limbs
-    const hand = moving === 0 || moving === 1 ? moving : !left.contact ? 0 : !right.contact ? 1 : undefined
+    const hand = moving === 0 || moving === 1 ? moving : !left.contact ? 0 : !right.contact ? 1 : preferred
     const target = gesture?.action === 'reach' ? gesture.target?.point : undefined
     if (gesture?.action === 'reach' && !target) return reject('Aim for a crack within reach')
     if (
@@ -62,6 +65,30 @@ export class Protection {
       (hand !== undefined && !game.pose.limbs[1 - hand].contact)
     )
       return reject('Keep a hand and a foot on the wall')
+    const blocked = [...this.occupied, ...sites.map((s) => s.point)]
+    if (draw) {
+      const i = draw.hand
+      const arm = game.pose.limbs[i]
+      if (
+        !target ||
+        arm.cam === null ||
+        gesture!.age < 0.82 ||
+        Math.hypot(arm.tip.x - target.x, arm.tip.y + 0.035 - target.y) > 0.105
+      )
+        return reject('Bring the cam up to a crack')
+      const fit = findCrack(game.wall.height, game.pose, blocked, i, target)
+      if (!fit) return reject('Find an open crack within reach')
+      sites.push({
+        slot: draw.slot,
+        point: fit.point,
+        clip: fit.clip,
+        clipped: false,
+        horizontal: fit.horizontal,
+      })
+      game.handle(i, fit.point)
+      game.cue('gear', fit.point, 0.8)
+      return success('Cam placed')
+    }
     const clean = action === 'clean'
     const nearby = sites
       .filter((s) => clean || !s.clipped)
@@ -90,14 +117,14 @@ export class Protection {
       return success(s.clip.y >= game.pose.tie.y + 0.18 ? 'Rope clipped' : 'Rope clipped · too low to rest')
     }
     if (clean) return reject('No cam within reach')
-    const slot = slots.find((id) => !sites.some((s) => s.slot === id))
-    if (slot === undefined) return reject('No cams left on the rack')
-    const blocked = [...this.occupied, ...sites.map((s) => s.point)]
-    const fit = findCrack(game.wall.height, game.pose, blocked, hand, target)
-    if (!fit) return reject('Find an open crack within reach')
-    sites.push({ slot, point: fit.point, clip: fit.clip, clipped: false, horizontal: fit.horizontal })
-    game.handle(fit.hand, fit.point)
-    game.cue('gear', fit.point, 0.8)
-    return success('Cam placed')
+    if (gesture && gesture.action !== 'reach') return reject('Finish the move first')
+    const free = slots.filter((id) => !sites.some((s) => s.slot === id))
+    if (!free.length) return reject('No cams left on the rack')
+    const suggestion = target ? null : findCrack(game.wall.height, game.pose, blocked, hand)
+    const i = hand ?? suggestion?.hand ?? 1
+    const slot = free.find((id) => rackHooks[id].x > 0 === !!i) ?? free[0]
+    const at = target ?? suggestion?.point ?? game.pose.limbs[i].tip
+    game.drawCam(i, slot, rackHooks[slot], game.wall.contact(at.x, at.y, false))
+    return success('Cam in hand')
   }
 }

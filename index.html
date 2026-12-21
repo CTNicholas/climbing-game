@@ -15,7 +15,7 @@
         aria-label="Sunward Flake climbing game. Steer a limb with WASD and click to grip, or drag a hand or foot. Press H for controls."
         tabindex="0"
       ></canvas>
-      <div id="mark" hidden aria-hidden="true"><i></i><span></span></div>
+      <div id="selection" role="status" hidden></div>
       <div id="readout" role="status" hidden><strong></strong><span></span></div>
       <div id="notice" class="fade" role="status"></div>
       <div id="hint" hidden>
@@ -24,6 +24,25 @@
       <button id="help" type="button" aria-label="Pause and show controls" title="Controls (H)" hidden>
         ?
       </button>
+      <section id="developer" aria-label="Developer menu" hidden>
+        <div>
+          <h2 class="eyebrow">Developer</h2>
+          <button id="dev-close" aria-label="Close developer menu" type="button">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 3l10 10M3 13 13 3" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </svg>
+          </button>
+        </div>
+        <div>
+          <label for="daytime">Time of day</label>
+          <output for="daytime" id="clock"></output>
+        </div>
+        <input type="range" id="daytime" min="0" max="1435" step="5" />
+        <div>
+          <span id="breathing"></span>
+          <button id="golden" type="button">Golden hour</button>
+        </div>
+      </section>
       <dialog aria-labelledby="route">
         <p class="eyebrow">Above the Merced</p>
         <h1 id="route">Sunward Flake</h1>
@@ -56,8 +75,8 @@
             <dd>Arrows · hold &amp; release <kbd>F</kbd></dd>
           </div>
           <div>
-            <dt>Place cam · clip rope</dt>
-            <dd><kbd>G</kbd> then <kbd>G</kbd></dd>
+            <dt>Draw cam · place · clip</dt>
+            <dd><kbd>G</kbd> · aim &amp; click · <kbd>G</kbd></dd>
           </div>
           <div>
             <dt>Rest or resume · remove cam</dt>
@@ -98,8 +117,8 @@
             <dd>Hold &amp; release A / ×</dd>
           </div>
           <div>
-            <dt>Place cam · clip rope</dt>
-            <dd>D-pad ↑ then ↑</dd>
+            <dt>Draw cam · place · clip</dt>
+            <dd>D-pad ↑ · X / □ · ↑</dd>
           </div>
           <div>
             <dt>Rest or resume · remove cam</dt>
@@ -119,8 +138,8 @@
           </div>
         </dl>
         <p class="tip">
-          A dot means good grip, a ring means thin, and a cross means a miss. Aim a hand at a crack or let the
-          climber find one. Clip above your harness to rest.
+          On smooth rock, a hand or foot can rest without taking weight. Place a cam in a crack and clip above
+          your harness to rest on the rope.
         </p>
         <section id="team" aria-label="Rope team" hidden>
           <div>

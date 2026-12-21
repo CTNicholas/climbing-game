@@ -3,7 +3,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import type { Grip } from '../../core/rig'
 import { clamp, mix, ramp } from '../../core/math'
 import { shelves } from './shelves'
-import { surfaceGrid } from './surface'
+import { surfaceGrid, type Strip } from './surface'
 
 const { abs, min, max, floor, exp } = Math
 
@@ -275,7 +275,20 @@ function graniteSheet(tile: Uint8Array) {
       }
       geo[n] = clamp(exp(-0.79 * shade), 0.06, 1.06)
     }
-  return surfaceGrid(W, p, geo, (x, y) => relief(x, y, tile))
+  const x1 = xs.indexOf(maxX),
+    y1 = ys.indexOf(maxY)
+  const columns = []
+  for (let x = x0; x <= x1; x += density / 2) columns.push(x)
+  const bands = [
+    { bottom: 0, top: H - 1, columns: [0, x0] },
+    { bottom: 0, top: H - 1, columns: [x1, W - 1] },
+    { bottom: 0, top: y0, columns },
+    { bottom: y1, top: H - 1, columns },
+  ]
+  for (let bottom = y0; bottom < y1; bottom += density / 2) {
+    bands.push({ bottom, top: bottom + density / 2, columns })
+  }
+  return surfaceGrid(W, p, geo, (x, y) => relief(x, y, tile), bands)
 }
 
 function exfoliation(base: (x: number, y: number) => number, tile: Uint8Array) {
@@ -316,15 +329,16 @@ export type Contact = {
 
 export class Granite {
   readonly slab: BufferGeometry
+  readonly tiles: readonly Strip[]
   readonly flake: BufferGeometry
   private readonly field: ReturnType<typeof graniteSheet>
   private readonly peel: MeshBVH
   private readonly vertical = new Ray(new Vector3(), new Vector3(0, 0, -1))
-  private bvh?: MeshBVH
 
   constructor(tile: Uint8Array) {
     this.field = graniteSheet(tile)
     this.slab = this.field.geometry
+    this.tiles = this.field.tiles
     this.flake = exfoliation(this.base.bind(this), tile)
     this.peel = new MeshBVH(this.flake)
   }
@@ -346,8 +360,7 @@ export class Granite {
   }
 
   ray(ray: Ray, far = 16) {
-    this.bvh ??= new MeshBVH(this.slab, { targetLeafSize: 12 })
-    const a = this.bvh.raycastFirst(ray, DoubleSide, 0.001, far)
+    const a = this.field.raycast(ray, far, interval(xs, ray.origin.x), interval(ys, ray.origin.y))
     return this.peel.raycastFirst(ray, DoubleSide, 0.001, a?.distance ?? far) ?? a
   }
 
@@ -379,7 +392,9 @@ export class Granite {
         ? 'jam'
         : edge > 0.19
           ? 'edge'
-          : 'smear'
+          : purchase >= 0.455
+            ? 'smear'
+            : 'none'
       : jam > 0.49 && jam > edge
         ? 'jam'
         : slope > 0.028

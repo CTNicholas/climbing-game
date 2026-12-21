@@ -47,7 +47,7 @@ Focus on correctness and user-observable behavior first.
 ### Architecture and contract
 
 - Keep `src/main.ts` thin and `src/pitch/open.ts` as composition only.
-- No feature cycles; share second-use logic via `src/core/{rig,math}.ts`.
+- No feature cycles; share second-use logic via `src/core/{rig,math,texture}.ts`.
 - Features export public API through explicit `index.ts` (no star exports).
 - Feature `FEATURE.md` updates describe behavior and keep `## Files` accurate.
 - Gate changes (check scripts, CI, lint/format/type settings, test baselines, AGENTS/review docs) require explicit justification.
@@ -67,6 +67,7 @@ Focus on correctness and user-observable behavior first.
       "Also called".
 - [ ] New public pieces are exported from the public surface; internals are not.
 - [ ] If a route, script or rule changed, AGENTS.md says so.
+- [ ] Frame-path changes have a before/after comparison and a profile, with any regression explained.
 - [ ] No test was deleted, skipped or weakened without a reason in the PR.
 - [ ] Every new suppression's reason holds up.
 

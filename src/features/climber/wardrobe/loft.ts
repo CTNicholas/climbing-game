@@ -4,8 +4,6 @@ export type Station = [number, number, number, number?]
 
 export type Dart = [number, number, number, number, number, number]
 const tau = Math.PI * 2
-const scratch = new T.Vector3(),
-  dv = new T.Vector3()
 
 function subdivide(control: Station[], step: number) {
   const rows: Station[] = []
@@ -30,7 +28,12 @@ export class Loft {
   readonly sin: Float32Array
   readonly stride: number
   readonly size: number
+  readonly rowCount: number
   private readonly normals: T.BufferAttribute
+  private readonly positionArray: Float32Array
+  private readonly normalArray: Float32Array
+  private readonly rowBefore: Uint32Array
+  private readonly rowAfter: Uint32Array
   private readonly bounds = new T.Sphere(new T.Vector3(), 1.65)
 
   constructor(
@@ -49,6 +52,11 @@ export class Loft {
     const count = size * copies
     this.points = new T.BufferAttribute(new Float32Array(3 * count), 3).setUsage(T.DynamicDrawUsage)
     this.normals = new T.BufferAttribute(new Float32Array(3 * count), 3).setUsage(T.DynamicDrawUsage)
+    this.positionArray = this.points.array as Float32Array
+    this.normalArray = this.normals.array as Float32Array
+    this.rowCount = rows.length * copies
+    this.rowBefore = new Uint32Array(this.rowCount)
+    this.rowAfter = new Uint32Array(this.rowCount)
     this.drape = new Float32Array(count)
     this.cos = Float32Array.from({ length: stride }, (_, j) => Math.cos(((j % n) * tau) / n))
     this.sin = Float32Array.from({ length: stride }, (_, j) => Math.sin(((j % n) * tau) / n))
@@ -88,6 +96,16 @@ export class Loft {
         }
       }
     }
+    for (let copy = 0; copy < copies; copy++) {
+      const base = copy * size
+      const offset = copy * rows.length
+      for (let i = 0; i < rows.length; i++) {
+        const row = base + i * stride
+        const slot = offset + i
+        this.rowBefore[slot] = i ? row - stride : row
+        this.rowAfter[slot] = i + 1 < rows.length ? row + stride : row
+      }
+    }
     const g = new T.BufferGeometry()
     g.setIndex(index)
     g.setAttribute('position', this.points)
@@ -102,30 +120,48 @@ export class Loft {
   }
 
   finish(centre: T.Vector3) {
-    const { points, normals, stride, size, n } = this
+    const { points, normals, stride, n, rowBefore, rowAfter, positionArray, normalArray } = this
     this.bounds.center.copy(centre)
+    let rowSlot = 0
     for (let row = 0; row < points.count; row += stride) {
-      const before = row % size ? row - stride : row
-      const after = (row + stride) % size ? row + stride : row
+      const before = rowBefore[rowSlot]
+      const after = rowAfter[rowSlot]
+      rowSlot++
+      let prev = row + n - 1
+      let next = row + 1
       for (let j = 0; j < n; j++) {
-        const a = row + ((j + n - 1) % n),
-          b = row + ((j + 1) % n)
-        const c = before + j,
-          d = after + j
-        scratch.set(
-          points.getX(b) - points.getX(a),
-          points.getY(b) - points.getY(a),
-          points.getZ(b) - points.getZ(a),
-        )
-        dv.set(
-          points.getX(d) - points.getX(c),
-          points.getY(d) - points.getY(c),
-          points.getZ(d) - points.getZ(c),
-        )
-        scratch.cross(dv).normalize()
-        normals.setXYZ(row + j, scratch.x, scratch.y, scratch.z)
+        const a = prev * 3
+        const b = (next === row + n ? row : next) * 3
+        const c = (before + j) * 3
+        const d = (after + j) * 3
+        const tx = positionArray[b] - positionArray[a]
+        const ty = positionArray[b + 1] - positionArray[a + 1]
+        const tz = positionArray[b + 2] - positionArray[a + 2]
+        const vx = positionArray[d] - positionArray[c]
+        const vy = positionArray[d + 1] - positionArray[c + 1]
+        const vz = positionArray[d + 2] - positionArray[c + 2]
+        let nx = ty * vz - tz * vy
+        let ny = tz * vx - tx * vz
+        let nz = tx * vy - ty * vx
+        const lengthSq = nx * nx + ny * ny + nz * nz
+        if (lengthSq > 0) {
+          const inv = 1 / Math.sqrt(lengthSq)
+          nx *= inv
+          ny *= inv
+          nz *= inv
+        }
+        const id = (row + j) * 3
+        normalArray[id] = nx
+        normalArray[id + 1] = ny
+        normalArray[id + 2] = nz
+        prev = row + j
+        next = row + j + 2
       }
-      normals.copyAt(row + n, normals, row)
+      const seam = (row + n) * 3
+      const start = row * 3
+      normalArray[seam] = normalArray[start]
+      normalArray[seam + 1] = normalArray[start + 1]
+      normalArray[seam + 2] = normalArray[start + 2]
     }
     points.needsUpdate = normals.needsUpdate = true
   }

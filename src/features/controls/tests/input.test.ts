@@ -146,6 +146,36 @@ test('empty left drag, middle-button drag and plain wheel are inert', () => {
   dom.window.close()
 })
 
+test('only deliberate limb selection shows a name; grips, misses and releases have no targeting overlay', () => {
+  const { dom, input, game } = boot()
+  fireEvent.keyDown(document, { code: 'Space' })
+  fireEvent.keyDown(document, { code: 'KeyW' })
+  input.draw()
+  const selection = document.getElementById('selection')
+  assert.ok(selection && !selection.hidden && selection.textContent === 'Left hand')
+  fireEvent.keyUp(document, { code: 'KeyW' })
+  fireEvent.keyUp(document, { code: 'Space' })
+  for (const [x, y] of [
+    [0.225, 1.594],
+    [0.198, 1.66],
+    [1.75, 4.7],
+    [0.198, 1.66],
+  ]) {
+    input.steering.point(rock.contact(x, y, false))
+    for (let k = 0; k < 40; k++) game.tick()
+    input.draw()
+    assert.ok(selection.hidden)
+    assert.equal(document.querySelector('#mark, [data-state]'), null)
+    assert.ok(document.getElementById('notice')!.classList.contains('fade'))
+  }
+  assert.ok(input.steering.grip())
+  for (let k = 0; k < 100; k++) game.tick()
+  input.draw()
+  assert.ok(selection.hidden)
+  assert.equal(document.querySelector('#mark, [data-state]'), null)
+  dom.window.close()
+})
+
 test('free camera consumes walking input, Escape returns to climbing, and the pause panel can toggle it', () => {
   const { dom, input, game, rig } = boot()
   const press = (code: string, key = '') => fireEvent.keyDown(dom.window.document, { code, key })

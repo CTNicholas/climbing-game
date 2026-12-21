@@ -219,6 +219,29 @@ test('eye view filters breathing without allowing a wall collision', () => {
   }
 })
 
+test('focus eases off the trees only with rock in front of the eye or free camera, without zooming', () => {
+  const { game, rig } = setup()
+  assert.equal(rig.wallFocus, 1)
+  for (const free of [true, false]) {
+    rig.reset(game.pose)
+    if (free) rig.toggleFree()
+    else rig.pov(game.pose)
+    stepRig(game, rig, 90)
+    const field = rig.camera.fov
+    assert.ok(rig.wallFocus > 0.98)
+    rig.turn(Math.PI, 0.12)
+    stepRig(game, rig, 10)
+    assert.ok(rig.wallFocus > 0.35 && rig.wallFocus < 0.95)
+    stepRig(game, rig, 120)
+    assert.ok(rig.wallFocus < 0.01)
+    assert.equal(rig.camera.fov, field)
+    rig.turn(-Math.PI, -0.12)
+    stepRig(game, rig, 120)
+    assert.ok(rig.wallFocus > 0.98)
+    assert.equal(rig.camera.fov, field)
+  }
+})
+
 test('detaching from eye view clears the helmet and returns to the same look direction', () => {
   const { game, rig } = setup()
   const p = game.pose

@@ -14,6 +14,8 @@
     "test:baseline": "node scripts/baseline.mjs",
     "playtest": "node tools/playtest.mjs",
     "e2e": "node scripts/local.mjs e2e",
+    "perf": "node scripts/local.mjs perf",
+    "profile": "node scripts/local.mjs profile",
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",

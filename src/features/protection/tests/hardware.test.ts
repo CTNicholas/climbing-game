@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
+import { Pose } from '../../../core/rig'
 import { Hardware, type CamSite } from '../hardware'
 import { Rack } from '../rack'
 
@@ -24,6 +25,51 @@ test('rack.setUsed hides selected draws and restores on empty list', () => {
   for (const draw of draws) assert.equal(draw.visible, true)
   rack.setUsed([])
   for (const draw of draws) assert.equal(draw.visible, true)
+})
+
+test('the carried piece moves with the gripping hand and cannot also hang on the belt', () => {
+  const p = new Pose()
+  const rack = new Rack(),
+    gear = new Hardware()
+  const arm = p.limbs[1]
+  const draw = rack.group.getObjectByName('Draw 1')!
+  const held = gear.group.children[0]
+  arm.cam = 0
+  arm.contact = false
+  for (const y of [0.2, 1.4]) {
+    arm.tip.set(0.4, y, 0.1)
+    arm.end.set(0.32, y - 0.1, 0.19)
+    rack.update(p, 0, 1 / 60)
+    gear.update([], 1 / 60, p)
+    assert.ok(!draw.visible && held.visible)
+    assert.ok(held.position.distanceTo(arm.tip) < 0.085)
+    assert.ok(held.position.y > arm.tip.y)
+    assert.ok(held.children[3].getWorldPosition(new Vector3()).y < arm.end.y)
+  }
+  arm.cam = null
+  rack.update(p, 0, 1 / 60)
+  gear.update([], 1 / 60, p)
+  assert.ok(draw.visible && !held.visible)
+})
+
+test('the carried carabiner hangs clear of either wrist with the cam stem still in the fingers', () => {
+  const p = new Pose()
+  const hardware = new Hardware()
+  for (const i of [0, 1]) {
+    const arm = p.limbs[i]
+    const sign = i ? 1 : -1
+    arm.cam = i
+    arm.end.set(sign * 0.39, 1.2, 0.145)
+    arm.tip.set(sign * 0.4, 1.31, 0.055)
+    hardware.update([], 1 / 60, p)
+    const head = hardware.group.children[i]
+    const carabiner = head.children[3].getWorldPosition(new Vector3())
+    assert.ok((carabiner.x - arm.end.x) * sign > 0.067)
+    assert.ok(carabiner.y < arm.end.y && carabiner.distanceTo(head.position) < 0.24)
+    const stem = head.localToWorld(new Vector3(0, -0.072, 0.02))
+    assert.ok(stem.distanceTo(arm.tip) < 0.05)
+    arm.cam = null
+  }
 })
 
 test('hardware updates anchors, keeps pooled slots, and stays finite', () => {

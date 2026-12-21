@@ -78,12 +78,13 @@ export class Steering {
     this.travel += dt
     const step = (dt * (0.27 + 0.69 * ramp(0.035, 0.23, this.travel))) / Math.max(1, amount)
 
-    this.offset.set(aim.x - tip.x + x * step, aim.y - tip.y + y * step).clampLength(0, 0.075)
+    const origin = this.game.drawing ? aim : tip
+    this.offset.set(aim.x - origin.x + x * step, aim.y - origin.y + y * step).clampLength(0, 0.075)
     this.game.aim(
       i,
       this.game.wall.contact(
-        clamp(tip.x + this.offset.x, -1.78, 1.78),
-        clamp(tip.y + this.offset.y, -2.25, 5.6),
+        clamp(origin.x + this.offset.x, -1.78, 1.78),
+        clamp(origin.y + this.offset.y, -2.25, 5.6),
         i >= 2,
       ),
     )
@@ -91,7 +92,7 @@ export class Steering {
 
   grip() {
     const i = this.live
-    if (i === null) return false
+    if (i === null || this.game.drawing) return false
     const to = this.game.movements[i]!.target
     const tip = this.game.pose.limbs[i].tip
     if (

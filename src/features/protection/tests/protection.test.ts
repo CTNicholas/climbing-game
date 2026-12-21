@@ -15,9 +15,62 @@ function pitch(guest = false) {
   const advance = (seconds = 1) => {
     for (let i = 0; i < seconds * 120; i++) game.tick()
   }
+  const place = () => {
+    const drawn = gear.act('place')
+    if (!drawn.ok) return drawn
+    advance()
+    return gear.act('place')
+  }
   advance()
-  return { game, belay, gear, advance }
+  return { game, belay, gear, advance, place }
 }
+
+test('draw from the belt, aim freely, then fit only at the chosen crack or cancel without losing a cam', () => {
+  const { game, gear, advance } = pitch()
+  const hand = game.pose.limbs[1]
+  const hold = hand.tip.clone()
+  assert.ok(gear.act('place', 1).ok)
+  assert.equal(hand.cam, null)
+  assert.equal(gear.sites.length, 0)
+  assert.ok(!gear.act('place').ok, 'cannot place straight from the rack')
+  advance(0.48)
+  assert.equal(hand.cam, 0)
+  assert.ok(hand.tip.distanceTo(game.pose.pelvis) < 0.3 && hand.tip.z > game.pose.pelvis.z)
+  advance(0.65)
+  assert.ok(hand.tip.y > hand.root.y && !hand.contact)
+  assert.equal(gear.sites.length, 0)
+  game.aim(1, rock.contact(0.19, 1.55, false))
+  advance(0.3)
+  assert.ok(!gear.act('place').ok)
+  assert.equal(hand.cam, 0)
+  assert.ok(!gear.act('clean').ok && !gear.act('rest').ok)
+  game.cancelInput()
+  advance()
+  assert.equal(hand.cam, null)
+  assert.ok(hand.contact && hand.tip.equals(hold))
+  assert.ok(gear.act('place', 1).ok)
+  game.aim(1, rock.contact(0.39, 1.35, false))
+  advance()
+  assert.ok(gear.act('place').ok)
+  assert.equal(hand.cam, null)
+  assert.equal(gear.sites[0].slot, 0)
+  assert.ok(gear.sites[0].point.distanceTo(new Vector3(0.39, 1.35, -0.05)) < 0.06)
+  assert.ok(!gear.sites[0].clipped)
+  advance()
+  assert.ok(hand.contact && hand.tip.equals(hold))
+  assert.equal(game.moves + game.falls, 0)
+})
+
+test('a dropped climber never leaves an unplaced cam suspended in the air', () => {
+  const { game, gear, advance } = pitch()
+  assert.ok(gear.act('place').ok)
+  advance()
+  assert.ok(game.pose.limbs.some((c) => c.cam !== null))
+  game.letGo()
+  advance()
+  assert.ok(game.pose.limbs.every((c) => c.cam === null))
+  assert.equal(gear.sites.length, 0)
+})
 
 test('a cam needs opposing walls within real reach, not a painted hold or a single step', () => {
   const { game } = pitch()
@@ -47,14 +100,53 @@ test('a shallow horizontal break behind a flake can take a rotated cam; a bare s
 })
 
 for (const guest of [false, true]) {
+  test(`one palm stays on stone through a rope rest, arm swaps and standing ${guest ? 'west' : 'main'}`, () => {
+    const { game, gear, advance, place, belay } = pitch(guest)
+    const hands = game.pose.limbs.slice(0, 2)
+    const original = hands.map((hand) => hand.tip.clone())
+    assert.ok(place().ok)
+    advance()
+    assert.ok(gear.act('place').ok)
+    advance()
+    hands[0].fatigue = 0.8
+    assert.ok(gear.act('rest').ok)
+    const sides = new Set<number>()
+    let last = -1
+    let changes = 0
+    for (let k = 0; k < 16 * 120; k++) {
+      game.tick()
+      const braced = hands.findIndex(
+        ({ hang, tip }) => hang < 0.01 && Math.abs(tip.z - rock.height(tip.x, tip.y)) < 0.009,
+      )
+      assert.ok(braced !== -1, `both hands off at ${k / 120}s`)
+      assert.ok(hands.every((c) => !c.load && !c.strain && !c.contact))
+      if (k < 120) assert.equal(braced, 1, 'tired arm should rest first')
+      if (k > 120) assert.ok(belay.tension > 250)
+      const loose = hands[1 - braced]
+      if (loose.hang > 0.9) {
+        if (last !== -1 && last !== braced) changes++
+        last = braced
+        sides.add(braced)
+      }
+    }
+    assert.equal(sides.size, 2)
+    assert.equal(changes, 2)
+    assert.ok(hands[0].fatigue < 0.08)
+    assert.ok(gear.act('rest').ok)
+    advance(1.4)
+    assert.equal(game.status, 'climbing')
+    assert.ok(hands.every((c, i) => c.contact && c.tip.equals(original[i])))
+    assert.equal(game.moves + game.falls, 0)
+  })
+
   test(`place, clip, sit, regain both holds and reuse the piece from the ${guest ? 'west' : 'main'} stance`, () => {
-    const { game, belay, gear, advance } = pitch(guest)
+    const { game, belay, gear, advance, place } = pitch(guest)
     const { limbs, pelvis, tie } = game.pose
     const before = limbs.map((a) => a.tip.clone())
     const start = pelvis.clone()
     assert.equal(gear.act('rest').ok, false)
     assert.equal(gear.act('clean').ok, false)
-    assert.equal(gear.act('place').ok, true)
+    assert.equal(place().ok, true)
     const cam = gear.sites[0]
     assert.ok(!cam.clipped && cam.clip.y > tie.y + 0.18)
     assert.ok(game.moving !== null && game.moving < 2)
@@ -89,7 +181,7 @@ for (const guest of [false, true]) {
     assert.equal(gear.sites.length, 0)
     assert.ok(!belay.line().some((p) => p.equals(cam.clip)))
     advance()
-    assert.ok(gear.act('place').ok)
+    assert.ok(place().ok)
     assert.equal(gear.sites[0].slot, cam.slot)
     gear.reset()
     game.reset(guest)
@@ -103,8 +195,11 @@ test('steering a hand controls the fit and a partner already occupying the slot 
   const { game, gear, advance } = pitch()
   game.lift(0)
   game.aim(0, rock.contact(0.19, 1.55, false))
+  assert.ok(gear.act('place').ok)
+  advance()
   assert.ok(!gear.act('place').ok)
   game.aim(0, rock.contact(-0.245, 1.406, false))
+  advance(0.4)
   const occupied = new Vector3(-0.25, 1.4, -0.08)
   gear.occupied = [occupied]
   assert.ok(!gear.act('place').ok)
@@ -119,11 +214,11 @@ test('steering a hand controls the fit and a partner already occupying the slot 
 })
 
 test('a loaded piece cannot be cleaned and the climber still gets caught on it', () => {
-  const { game, gear, advance } = pitch()
-  for (let i = 0; i < 2; i++) {
-    assert.ok(gear.act('place').ok)
-    advance()
-  }
+  const { game, gear, advance, place } = pitch()
+  assert.ok(place().ok)
+  advance()
+  assert.ok(gear.act('place').ok)
+  advance()
   const start = game.pose.pelvis.y
   game.letGo()
   advance(1.5)
@@ -134,9 +229,9 @@ test('a loaded piece cannot be cleaned and the climber still gets caught on it',
 })
 
 test('quick inputs during the clip animation preserve the original handhold on return', () => {
-  const { game, gear, advance } = pitch()
+  const { game, gear, advance, place } = pitch()
   const initial = game.pose.limbs.map((l) => l.tip.clone())
-  assert.ok(gear.act('place').ok)
+  assert.ok(place().ok)
   advance(0.33)
   assert.ok(gear.act('place').ok)
   advance(0.11)
@@ -148,9 +243,9 @@ test('quick inputs during the clip animation preserve the original handhold on r
 })
 
 test('there are five placements, and cleaning returns a slot without erasing other guides', () => {
-  const { gear, advance, belay } = pitch()
+  const { gear, advance, belay, place } = pitch()
   for (let n = 0; n < 5; n++) {
-    assert.ok(gear.act('place').ok, `piece ${n + 1}`)
+    assert.ok(place().ok, `piece ${n + 1}`)
     advance()
     assert.ok(gear.act('place').ok)
     advance()

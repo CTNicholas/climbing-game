@@ -39,6 +39,9 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
     const air = p.breath * ramp(y, 0.16, 0.34) * (1 - ramp(y, 0.434, 0.516))
     const shoulder = ramp(y, 0.225, 0.45) * (1 - ramp(y, 0.48, 0.537))
     const blade = ramp(y, 0.245, 0.36) * (1 - ramp(y, 0.382, 0.493))
+    const chestPanel = ramp(y, 0.21, 0.34) * (1 - ramp(y, 0.445, 0.517))
+    const seatCurve = 1 - ramp(y, -0.048, 0.06)
+    const taper = seat ? ramp(y, -0.109, -0.09) : ramp(y, 0.11, 0.142) * (1 - ramp(y, 0.51, 0.534))
     frame.slerpQuaternions(p.pelvisQ, p.chestQ, chest)
     axis.set(1, 0, 0).applyQuaternion(frame)
     cross.set(0, 0, -1).applyQuaternion(frame)
@@ -60,19 +63,17 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
         z = cloth.sin[j]
       let r = cloth.drape[id]
       if (seat) {
-        const glute = (1 - ramp(y, -0.048, 0.06)) * Math.max(0, -z)
+        const glute = seatCurve * Math.max(0, -z)
         r += glute * (0.025 * Math.min(1, Math.abs(x) * 4.4) - 0.011)
-        r *= ramp(y, -0.109, -0.09)
       } else {
-        const chestPanel = ramp(y, 0.21, 0.34) * (1 - ramp(y, 0.445, 0.517))
         r += chestPanel * (0.039 * x * x * z * z - 0.005 * Math.max(0, 0.94 - Math.abs(x) * 4))
         if (z < 0) {
           const ridge = Math.abs(x) - 0.49 - 0.95 * (y - 0.35)
           r += blade * (0.011 / (1 + 36 * ridge * ridge) - 0.004 / (1 + 48 * x * x))
-        }
-        r += bag * (wind * x * 0.0017 + x * z * 0.004) + air * (0.002 + z * z * 0.002)
-        r *= ramp(y, 0.11, 0.142) * (1 - ramp(y, 0.51, 0.534))
+        } else r += air * z * z * 0.00155
+        r += bag * (wind * x * 0.0017 + x * z * 0.004)
       }
+      r *= taper
       point
         .copy(centre)
         .addScaledVector(axis, x * (width + r))
@@ -113,6 +114,8 @@ function limb(
     .applyQuaternion(rotation)
     .applyQuaternion(frame)
   cross.crossVectors(up, axis)
+  const bendX = axis.dot(down),
+    bendY = cross.dot(down)
   if (chest) {
     frame.setFromUnitVectors(up, outward)
     seamX.copy(axis).applyQuaternion(frame)
@@ -166,6 +169,7 @@ function limb(
     const to = d > joint ? d : joint * t * t
     const bow = (2 * t * (1 - t) * cosHalf) / (1 + cosHalf)
     const tension = Math.min(1, (run - Math.abs(d)) / Math.max(0.01, run - joint))
+    const slack = 0.71 * Math.max(0, run - joint)
     const seam = 1 - ramp(v, 0, 0.111)
     const loose = ramp(v, 0.11, 0.23) * (1 - ramp(v, 0.8, 0.9))
     const flex = 1 - ramp(Math.abs(d), 0.04, 0.21)
@@ -180,14 +184,14 @@ function limb(
       const id = (side === 1 ? cloth.size : 0) + i * cloth.stride + j
       const x = cloth.cos[j],
         y = cloth.sin[j]
-      const pressure = x * axis.dot(down) + y * cross.dot(down)
+      const pressure = x * bendX + y * bendY
       const r = cloth.drape[id] * (1 + 0.69 * pressure * flex) + y * ripple
       radial
         .copy(axis)
         .multiplyScalar(x * (width + r))
         .addScaledVector(cross, y * (depth + r))
       const shift = radial.dot(down) * inv
-      const compress = Math.min(0.71 * Math.max(0, run - joint), Math.max(0, shift)) * tension
+      const compress = Math.min(slack, Math.max(0, shift)) * tension
       const arc = Math.min(0, shift) * bow
       point
         .copy(centre)

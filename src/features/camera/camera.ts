@@ -54,6 +54,7 @@ export class CameraRig {
   private partnerTrack?: Vector3
   private eye = false
   private wide = 0
+  wallFocus = 1
   partner: Vector3 | null = null
   scoping = false
   get firstPerson() {
@@ -155,8 +156,21 @@ export class CameraRig {
       18,
     )
   }
+  private focusLens(dt: number) {
+    let near = 1
+    if (this.free || this.firstPerson) {
+      sight.origin.copy(this.camera.position)
+      this.camera.getWorldDirection(sight.direction)
+      near = Number(!!this.wall.ray(sight, 14))
+    }
+    this.wallFocus += (near - this.wallFocus) * (dt ? 1 - exp(-6.5 * dt) : 1)
+  }
   update(p: Pose, dt: number) {
-    if (this.free) return this.roaming.update(p)
+    if (this.free) {
+      this.roaming.update(p)
+      this.focusLens(dt)
+      return
+    }
     const overview = Number(this.scoping)
     if (this.locked && !overview && this.wide < 0.001) return
     const camera = this.camera
@@ -282,6 +296,7 @@ export class CameraRig {
       camera.lookAt(look)
     }
     camera.updateMatrixWorld()
+    this.focusLens(dt)
   }
   pick(x: number, y: number) {
     this.pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2)
