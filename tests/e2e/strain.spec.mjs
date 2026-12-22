@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { browserRun } from '../../tools/views.mjs'
+import { browserRun, wallURL } from '../../tools/views.mjs'
 
 async function reach(page, state, index, x, y) {
   const limb = (await state()).limbs[index]
@@ -67,7 +67,7 @@ test('three bars briefly show hold quality after landing, with all three empty o
         assert.equal(await marks.isVisible(), false)
       }
     },
-    process.env.PITCH_URL,
+    wallURL('sunward'),
   )
 })
 
@@ -95,7 +95,7 @@ test('one release at the edge of reach leaves a resting hand and frees the point
       assert.ok(settled.limbs[1].touching)
       assert.deepEqual(settled.limbs[1].tip, hand.tip)
     },
-    process.env.PITCH_URL,
+    wallURL('sunward'),
   )
 })
 
@@ -153,6 +153,6 @@ test('the peripheral warning leaves time to regrip, then an unanswered slip ends
       const caught = await state()
       assert.ok(caught.status === 'caught' && caught.panic < 0.01)
     },
-    process.env.PITCH_URL,
+    wallURL('sunward'),
   )
 })

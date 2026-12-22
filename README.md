@@ -1,6 +1,6 @@
 # Above the Merced
 
-Climb solo or with a friend on **Sunward Flake**, **Split Pillar** or **Copper Rift**. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the lowest starting grips.
+Climb **Copper Rift** solo or with a friend. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the lowest starting grips.
 
 ## Run
 
@@ -28,10 +28,11 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
 
-**F2** or **backtick** opens the developer menu. Pick a rock face and a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
+**F2** or **backtick** opens the developer menu. Pick a rock face and a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL. The default is Copper Rift, lower right. Choose the setup before inviting a friend.
 
-- **Split Pillar** has a deep cleft and sharp-edged overlapping wedges. Try `?wall=pillar&start=upper-left` to start near the overhang.
 - **Copper Rift** (`?wall=rift`) has a leaning fin and two lines. From the right, step up twice and reach for the lip of the dark knob above your hands. From the left, start on the low stone bridge and work up the broken shelves. The rusty streaks mark water paths, not holds.
+- **Split Pillar** has a deep cleft and sharp-edged overlapping wedges. Try `?wall=pillar&start=upper-left` to start near the overhang.
+- **Sunward Flake** (`?wall=sunward`) is the original slab with a curling flake and a horizontal cam slot.
 
 Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles without restarting. Choose **Alpine knit** for the diamond pattern across the chest and upper back, cut to the curved sleeve seams. Your choices stay in this tab when you restart or switch faces. They do not change your partner's view.
 
@@ -89,7 +90,7 @@ The first ascent used **Space** to choose each limb, mouse movement to steer and
 
 - `npm test` exercises steering, gamepad mapping, climbing, rope forces, audio and hand deformation. The hand checks load the shipped mesh, measure finger proportions, check that the cuffs stay open around moving wrists and compare the posed skin with the rock through an ascent. The pitch test repeats the climb at 30, 60 and 144 Hz display schedules.
 - `node tools/valley/check.mjs` checks the terrain assets, camera clearance and default view.
-- With a server running, `npm run playtest -- http://127.0.0.1:4173/` drives a fresh Chrome page using mouse and keyboard. Use `CHROME_PATH` to select another Chromium executable. The default output is `.work/playtest/`. Add `--record` for a WebM of the canvas and game audio. Browser screenshots include the interface. The `?inspect` page exposes observations and screen projections only. The input choices in `tools/take.mjs` are not loaded by the game.
+- With a server running, `npm run playtest -- http://127.0.0.1:4173/` repeats the Sunward Flake checkpoint in a fresh Chrome page using mouse and keyboard. Use `CHROME_PATH` to select another Chromium executable. The default output is `.work/playtest/`. Add `--record` for a WebM of the canvas and game audio. Browser screenshots include the interface. The `?inspect` page exposes observations and screen projections only. The input choices in `tools/take.mjs` are not loaded by the game.
 
 These are short, original climbing lines, not a reconstruction of a complete El Capitan route. The walls combine modelled holds and scanned surface detail. The 120 Hz simulation approximates joint constraints, grip, fatigue, body torque, rope slack and elastic arrest. Finger poses follow each hand's physical contact patch; a finger can bridge a crack, and soft tissue can intersect a sharp lip slightly. It is not a climbing safety model. See [pitch notes](docs/pitch.md) and [terrain provenance](docs/valley.md).
 

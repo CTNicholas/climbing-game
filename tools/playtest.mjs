@@ -2,7 +2,7 @@
 // inspect interface supplies projections and observations, never commands.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { browserRun } from './views.mjs'
+import { browserRun, wallURL } from './views.mjs'
 import { moves } from './take.mjs'
 
 const url = process.argv.slice(2).find((arg) => arg.startsWith('http')) ?? 'http://127.0.0.1:5173/'
@@ -367,5 +367,5 @@ await browserRun(
     await writeFile(`${out}/playtest.json`, JSON.stringify(report, null, 2) + '\n')
     console.log(`Verified final reset. Evidence: ${out}`)
   },
-  url,
+  wallURL('sunward', url),
 )

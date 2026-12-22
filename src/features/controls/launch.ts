@@ -4,7 +4,7 @@ import type { Granite } from '../rock'
 type Choice = { wall: Granite['face']; start: Start }
 
 function face(value: string | null): Choice['wall'] {
-  return value === 'pillar' || value === 'rift' ? value : 'sunward'
+  return value === 'sunward' || value === 'pillar' ? value : 'rift'
 }
 
 export function pitchChoice(): Choice {
@@ -18,8 +18,7 @@ export function pitchChoice(): Choice {
 
 export function pitchURL(url: URL, { wall, start }: Choice) {
   const params = url.searchParams
-  if (wall === 'sunward') params.delete('wall')
-  else params.set('wall', wall)
+  params.set('wall', wall)
   if (start === 'lower-right') params.delete('start')
   else params.set('start', start)
   return url

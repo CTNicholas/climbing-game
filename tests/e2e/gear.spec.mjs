@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { browserRun } from '../../tools/views.mjs'
+import { browserRun, wallURL } from '../../tools/views.mjs'
 
 async function slotLight(samples) {
   await new Promise(requestAnimationFrame)
@@ -133,13 +133,11 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
       assert.equal(reset.falls, 0)
       assert.ok(reset.limbs.every((l) => l.on))
     },
-    process.env.PITCH_URL,
+    wallURL('sunward'),
   )
 })
 
 test('the Split Pillar crack stands out as soon as the cam is up and accepts placement on the glow', async () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'pillar')
   await browserRun(
     1536,
     900,
@@ -161,13 +159,11 @@ test('the Split Pillar crack stands out as soon as the cam is up and accepts pla
       assert.equal(gear.length, 1)
       assert.ok(Math.hypot(gear[0].point[0] - slot[0], gear[0].point[1] - slot[1]) < 0.04)
     },
-    url.href,
+    wallURL('pillar'),
   )
 })
 
 test('the left-hand cam reveals a vertical slot behind the climber until it is placed', async () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'pillar')
   await browserRun(
     1536,
     900,
@@ -196,6 +192,6 @@ test('the left-hand cam reveals a vertical slot behind the climber until it is p
       assert.ok(Math.hypot(gear[0].point[0] - behind[0], gear[0].point[1] - behind[1]) < 0.04)
       assert.ok(bright(await page.evaluate(slotLight, samples), 0) < 50, 'clear the trace after placement')
     },
-    url.href,
+    wallURL('pillar'),
   )
 })

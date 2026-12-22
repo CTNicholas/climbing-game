@@ -14,7 +14,7 @@ Start with [FEATURE_MAP.md](FEATURE_MAP.md) to find ownership, then read the own
 - `tests/*.test.ts`: repo-level tests.
 - `tests/granite.ts`: granite test helpers/fixtures.
 - `tests/e2e/*.spec.mjs`: end-to-end user-flow tests.
-- `tools/playtest.mjs`: scripted Chrome climbs. Start direct drags at the projected fingertip or toe; grabbing elsewhere preserves the cursor offset.
+- `tools/playtest.mjs`: scripted Chrome climbs on the Sunward Flake fixture. Use `wallURL` in `tools/views.mjs` for face-specific browser fixtures. Start direct drags at the projected fingertip or toe; grabbing elsewhere preserves the cursor offset.
 - `tools/profile*.mjs`: Chrome timing and render comparisons for a separate diagnostic build only.
 - Only `src/features/partners/` imports Liveblocks. Its server entry is never part of the browser bundle. `vite.config.ts` mounts `/api/partners` and, for local play only, the same-origin socket proxy.
 
@@ -94,7 +94,7 @@ Treat load time, first input and frame pacing as part of gameplay. For renderer,
 - Local server path: Bun >= 1.3 for `npm run dev:local` (or `npm run preview:local` after build).
 - Browser: Chrome installed or `CHROME_PATH` set.
 - Isolation: each independent checkout uses its own build directory, free ports and ephemeral Liveblocks server. Set `PORT` for a stable address. Default to loopback; expose `PITCH_HOST` only by request.
-- Launch: `/` starts on Sunward Flake, lower right. `?wall=pillar&start=upper-left` selects Split Pillar, upper left. `?wall=rift` selects Copper Rift. F2 lists all six positions on each face. Invite links carry the chosen face and start; the guest takes the opposite side.
+- Launch: `/` starts on Copper Rift, lower right. Treat unspecified wall changes as Copper Rift only. Keep the older Sunward Flake (`?wall=sunward`) and Split Pillar (`?wall=pillar&start=upper-left`) available. F2 lists all six positions on each face. Invite links name the face explicitly, including `?wall=rift`, and retain the start; the guest takes the opposite side.
 - Split Pillar and Copper Rift ship with separate bakes. Run `blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py` or `blender --background --factory-startup --python-exit-code 1 --python tools/rift.py` from the repo root in a separate process (Blender 5.3, two CC0 displacement scans cached in `.work/scans/`). Keep `rift.bin` and `rift-weather.webp` from the same bake; the deposit map depends on the exposed surfaces.
 - Browser checks run against the production bundle. Set `EVIDENCE` for a separate output directory. `npm run test:coverage -- <feature>` reports unexercised lines without a global percentage gate.
 - Test data is local and keyless. For a hosted-service smoke test, supply `LIVEBLOCKS_SECRET_KEY` in the server environment, run `npm run dev`, and invite a second browser. Never put this key in a `VITE_` variable. Hosted access and public deployment are not verified by local checks.

@@ -2,6 +2,12 @@
 // Vite preview of the compiled game. Set CHROME_PATH for nonstandard installs.
 import { chromium } from 'playwright'
 
+export function wallURL(face, base = process.env.PITCH_URL ?? 'http://127.0.0.1:5173/') {
+  const url = new URL(base)
+  url.searchParams.set('wall', face)
+  return url.href
+}
+
 export async function browserRun(
   width,
   height,

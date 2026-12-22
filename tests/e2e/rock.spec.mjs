@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import sharp from 'sharp'
-import { browserRun } from '../../tools/views.mjs'
+import { browserRun, wallURL } from '../../tools/views.mjs'
 
 test('F2 loads Copper Rift on its own, with a sunlit fin and detail in the sheltered rock', async () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'pillar')
   await browserRun(
     1440,
     900,
@@ -100,13 +98,11 @@ test('F2 loads Copper Rift on its own, with a sunlit fin and detail in the shelt
       await key('h')
       assert.ok(await page.getByRole('dialog', { name: 'Copper Rift' }).isVisible())
     },
-    url.href,
+    wallURL('pillar'),
   )
 })
 
 test('two steps put the dark knob on Copper Rift within reach of a mouse drag', async () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'rift')
   await browserRun(
     1440,
     900,
@@ -135,13 +131,11 @@ test('two steps put the dark knob on Copper Rift within reach of a mouse drag', 
       assert.equal((await state()).moves, 4)
       await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/rift-knob`)
     },
-    url.href,
+    process.env.PITCH_URL,
   )
 })
 
 test('fine crystals read at playing distance across sunlit and shaded pieces of Split Pillar', async () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'pillar')
   await browserRun(
     1440,
     900,
@@ -179,11 +173,11 @@ test('fine crystals read at playing distance across sunlit and shaded pieces of 
       await seconds(0.3)
       await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/pillar-front`)
     },
-    url.href,
+    wallURL('pillar'),
   )
 })
 
-test('the opening granite retains grain and a darker split in golden light and reads grey by day', async () => {
+test('Sunward Flake retains grain and a darker split in golden light and reads grey by day', async () => {
   await browserRun(
     1440,
     900,
@@ -213,6 +207,6 @@ test('the opening granite retains grain and a darker split in golden light and r
         assert.ok(split.light < faces[0].light * 0.82, report)
       }
     },
-    process.env.PITCH_URL,
+    wallURL('sunward'),
   )
 })

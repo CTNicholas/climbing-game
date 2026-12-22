@@ -14,9 +14,15 @@ test('choose a start, restart there and climb a different face without adding an
       const upper = panel.getByRole('radio', { name: 'Upper left' })
       const middle = panel.getByRole('radio', { name: 'Middle right' })
       const initial = await state()
+      assert.equal(await page.locator('#route').textContent(), 'Copper Rift')
+      assert.ok(
+        await page.evaluate(() =>
+          performance.getEntriesByType('resource').some((r) => r.name.endsWith('/rift.bin')),
+        ),
+      )
       await key('F2')
       assert.ok(await panel.getByRole('radio', { name: 'Lower right' }).isChecked({ timeout: 2000 }))
-      assert.equal(await wall.inputValue(), 'sunward')
+      assert.equal(await wall.inputValue(), 'rift')
       await panel.getByRole('slider').fill('840')
       await upper.check()
       await shot(`${path}/choose-start`)
@@ -41,6 +47,16 @@ test('choose a start, restart there and climb a different face without adding an
       )
       await key('F2')
       assert.ok(await upper.isChecked())
+      await wall.selectOption('sunward')
+      await panel.getByRole('radio', { name: 'Lower right' }).check()
+      await start.click()
+      await page.waitForURL((url) => url.searchParams.get('wall') === 'sunward')
+      await page.waitForFunction(() => window.pitch?.read().time > 0.8)
+      const sunward = await state()
+      assert.equal(await page.locator('#route').textContent(), 'Sunward Flake')
+      assert.ok(sunward.limbs.every((c) => c.on) && initial.hip[2] > sunward.hip[2] + 0.13)
+      await key('F2')
+      assert.equal(await wall.inputValue(), 'sunward')
       await wall.selectOption('pillar')
       await middle.check()
       await start.click()
@@ -65,7 +81,7 @@ test('choose a start, restart there and climb a different face without adding an
       await seconds(0.8)
       const base = await state()
       assert.ok(base.limbs.every((c) => c.on))
-      assert.ok(base.hip[1] < 1 && base.hip[2] > initial.hip[2] + 0.13)
+      assert.ok(base.hip[1] < 1 && base.hip[2] > sunward.hip[2] + 0.13)
       const { tip, pixel } = base.limbs[2]
       const [toeX, toeY] = await page.evaluate((p) => window.pitch.project(...p), tip)
       const [u, v] = await page.evaluate(() => window.pitch.project(-0.4, 0.47))
@@ -103,7 +119,7 @@ test('the developer clock changes the light live without advancing a frozen clim
       assert.equal(await clock.inputValue(), '1140')
       assert.match(await panel.innerText(), /1[12] breaths\/min/)
       await shot(`${path}/clock`)
-      const light = async (x = 0.35, y = 0.64) =>
+      const light = async (x = 0.58, y = 0.7) =>
         page.evaluate(
           async ([x, y]) => {
             const gl = document.querySelector('canvas').getContext('webgl2')

@@ -1,4 +1,4 @@
-# Above the Merced — Sunward Flake
+# Above the Merced — Copper Rift
 
 1. **Fantasy:** Find a way up a broken sheet of granite, 600 m above the valley floor.
 2. **Decision:** Trust an open smear, move weight onto a small edge, or place a cam and clip the rope.

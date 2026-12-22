@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import test from 'node:test'
-import { browserRun } from '../../tools/views.mjs'
+import { browserRun, wallURL } from '../../tools/views.mjs'
 
 async function measure() {
   const start = window.pitch.read()
@@ -82,17 +82,11 @@ async function budget(url, name) {
   )
 }
 
-test('high-density desktop frame budget while following, steering, surveying and checking a hand', () =>
-  budget(process.env.PITCH_URL, 'performance'))
+test('Sunward Flake frame budget while following, steering, surveying and checking a hand', () =>
+  budget(wallURL('sunward'), 'performance'))
 
-test('Split Pillar stays within the same desktop frame and scene budgets', () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'pillar')
-  return budget(url.href, 'performance-pillar')
-})
+test('Split Pillar stays within the same desktop frame and scene budgets', () =>
+  budget(wallURL('pillar'), 'performance-pillar'))
 
-test('Copper Rift keeps the full desktop buffer and the same draw and triangle budgets', () => {
-  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
-  url.searchParams.set('wall', 'rift')
-  return budget(url.href, 'performance-rift')
-})
+test('Copper Rift keeps the full desktop buffer and the same draw and triangle budgets', () =>
+  budget(wallURL('rift'), 'performance-rift'))

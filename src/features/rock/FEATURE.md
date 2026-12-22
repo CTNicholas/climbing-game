@@ -2,13 +2,13 @@
 
 Read holds on three granite faces and leave chalk as you climb.
 
-Sunward Flake is the default slab with sharp shelves, a curling flake and a horizontal cam slot. Split Pillar has a deep cleft, an overhanging blade and two climbing lines over uneven granite. The blade and smaller wedges have sides, backs and undercuts. Look up from below to see daylight through the breaks. Only this face loads `public/stone/pillar.bin`, the Blender bake of the blade and the broad relief from two rock scans.
-
-On Split Pillar the broad planes meet in sharp corners. The bake weathers the scans before intersecting the planes, and the smaller flakes turn over millimetre-wide bevels. Steep rims and the sides of the blade catch light independently. The broad faces of the flakes stay smooth across their internal triangles. Only the render mesh separates these normals; the drawn triangles still match the closed solids used for contact.
-
-Copper Rift is a separate climb built from the same scans. A leaning fin overhangs the right line, with daylight under the lip. Follow the thin shelves onto a sloping rail, or climb the opposite bank from the low bridge. Dark diorite knobs stand proud of the granite; the top of a knob takes weight, not the colour itself. In survey and side views the rock folds back around both banks.
+Copper Rift is the default climb. A leaning fin overhangs the right line, with daylight under the lip. Follow the thin shelves onto a sloping rail, or climb the opposite bank from the low bridge. Dark diorite knobs stand proud of the granite; the top of a knob takes weight, not the colour itself. In survey and side views the rock folds back around both banks.
 
 Only Copper Rift loads `public/stone/rift.bin` and `public/stone/rift-weather.webp`. The bake traces the exposed faces of the fin and slab and carries iron stains downhill from breaks. The map holds iron, mineral variation and sheltered areas in place of the usual quartz scan. It contains no sunlight. The time of day still lights each facet, catches the crystals and casts shadows into the cracks. Lichen favours damp recesses; the exposed rims stay pale.
+
+Sunward Flake is the original slab with sharp shelves, a curling flake and a horizontal cam slot. Split Pillar has a deep cleft, an overhanging blade and two climbing lines over uneven granite. The blade and smaller wedges have sides, backs and undercuts. Look up from below to see daylight through the breaks. Only this face loads `public/stone/pillar.bin`, the Blender bake of the blade and the broad relief from two rock scans.
+
+On Split Pillar the broad planes meet in sharp corners. The bake weathers the scans before intersecting the planes, and the smaller flakes turn over millimetre-wide bevels. Steep rims and the sides of the blade catch light independently. The broad faces of the flakes stay smooth across their internal triangles. Only the render mesh separates these normals; the drawn triangles still match the closed solids used for contact.
 
 The foremost triangle is the hold. On open faces the mesh follows the shallower diagonal. Steep changes get extra samples along the rim and inside each affected cell so that a slanting break keeps its edge without turning into a staircase. Picking, finger purchase, shoe friction and cam fitting all use those same triangles. Blank granite can take a resting palm or shoe without supporting weight.
 

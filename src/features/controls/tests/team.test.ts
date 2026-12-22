@@ -3,6 +3,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { RopeTeam, type LinkOptions } from '../../partners'
+import { pitchChoice } from '../launch'
 import { bindOutfit } from '../outfit'
 import { bindTeam } from '../team'
 
@@ -43,7 +44,8 @@ test('solo never connects; sharing omits debug parameters and selects a copyable
   assert.equal(requests[0].invite, undefined)
   assert.equal(team.seat, 0)
   assert.match(status.textContent, /this computer/i)
-  assert.equal(field.value, `http://localhost:5301/pitch/#team=${invite}`)
+  assert.deepEqual(pitchChoice(), { wall: 'rift', start: 'lower-right' })
+  assert.equal(field.value, `http://localhost:5301/pitch/?wall=rift#team=${invite}`)
   assert.ok(!field.hidden && field.readOnly && !leave.hidden)
   inviteButton.click()
   await Promise.resolve()
@@ -70,11 +72,21 @@ test('invites retain only the chosen face and starting zone; the wall stays fixe
   dom.window.close()
 })
 
-test('unknown walls and invalid start coordinates fall back to the normal pitch in an invitation', async () => {
+test('unknown walls and invalid start coordinates fall back to Copper Rift in an invitation', async () => {
   const { dom, inviteButton, field } = boot('&wall=unknown&start=9,32')
   inviteButton.click()
   await Promise.resolve()
-  assert.equal(field.value, `http://localhost:5301/pitch/#team=${invite}`)
+  assert.deepEqual(pitchChoice(), { wall: 'rift', start: 'lower-right' })
+  assert.equal(field.value, `http://localhost:5301/pitch/?wall=rift#team=${invite}`)
+  dom.window.close()
+})
+
+test('selecting the old Sunward Flake explicitly keeps both players on that slab', async () => {
+  const { dom, inviteButton, field } = boot('&wall=sunward&start=lower-left')
+  assert.deepEqual(pitchChoice(), { wall: 'sunward', start: 'lower-left' })
+  inviteButton.click()
+  await Promise.resolve()
+  assert.equal(field.value, `http://localhost:5301/pitch/?wall=sunward&start=lower-left#team=${invite}`)
   dom.window.close()
 })
 
@@ -116,7 +128,7 @@ test('a local clothing preview stays available while paired and never changes th
   top.dispatchEvent(new dom.window.Event('change'))
   assert.equal(outfit.top, 'team')
   assert.match(status.textContent, /green/i)
-  assert.equal(field.value, `http://localhost:5301/pitch/#team=${invite}`)
+  assert.equal(field.value, `http://localhost:5301/pitch/?wall=rift#team=${invite}`)
   assert.equal(requests.length, 1)
   dom.window.close()
 })
