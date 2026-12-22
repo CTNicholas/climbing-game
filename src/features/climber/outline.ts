@@ -18,6 +18,7 @@ import {
   type Vector3,
 } from 'three'
 import { ramp } from '../../core/math'
+import type { Wardrobe } from './wardrobe'
 
 const fadeIn = 0.18
 const empty: readonly Vector3[] = []
@@ -28,7 +29,7 @@ function silhouette(expand: number, light: number) {
     vertexShader: `
       #include <skinning_pars_vertex>
       uniform float expand;
-      varying float wrist;
+      varying float coverage;
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
@@ -37,14 +38,18 @@ function silhouette(expand: number, light: number) {
         #include <skinning_vertex>
         transformed += expand * normalize(objectNormal);
         #include <project_vertex>
-        wrist = smoothstep(-.008, .021, position.y);
+        #ifdef USE_SKINNING
+          coverage = smoothstep(-.008, .021, position.y);
+        #else
+          coverage = 1.;
+        #endif
       }`,
     fragmentShader: `
-      varying float wrist;
+      varying float coverage;
       uniform float light;
       void main() {
-        if (wrist <= 0.) discard;
-        gl_FragColor = vec4(vec3(1., .86, .66) * light * wrist, 1.);
+        if (coverage <= 0.) discard;
+        gl_FragColor = vec4(vec3(1., .86, .66) * light * coverage, 1.);
       }`,
     transparent: true,
     depthWrite: false,
@@ -55,6 +60,14 @@ function silhouette(expand: number, light: number) {
     blendSrcAlpha: OneFactor,
     blendDstAlpha: ZeroFactor,
   })
+}
+
+function contour(part: Mesh, material: Material) {
+  if (!(part instanceof SkinnedMesh)) return new Mesh(part.geometry, material)
+  const mesh = new SkinnedMesh(part.geometry, material)
+  mesh.bind(part.skeleton, part.bindMatrix)
+  mesh.boundingSphere = part.boundingSphere
+  return mesh
 }
 
 function coveredSlots() {
@@ -95,20 +108,20 @@ function coveredSlots() {
   return trace
 }
 
-export class HandOutline {
+export class LimbOutline {
   private readonly covers = new Set<Material>()
-  private readonly layers: { mesh: SkinnedMesh; bit: number }[] = []
+  private readonly layers: { mesh: Mesh; bit: number }[] = []
   private readonly trace = coveredSlots()
   private slots = empty
   private active = 0
   private age = 0
 
-  constructor(climber: Group, clothing: Group) {
+  constructor(climber: Group, clothing: Wardrobe, harness: Group) {
     const hands: SkinnedMesh[] = []
-    for (const group of [climber, clothing]) {
+    for (const group of [climber, clothing.group, harness]) {
       group.traverse((part) => {
         if (part instanceof SkinnedMesh) hands.push(part)
-        else if (part instanceof Mesh) {
+        else if (part instanceof Mesh && !clothing.footwear.includes(part)) {
           const materials = Array.isArray(part.material) ? part.material : [part.material]
           for (const material of materials) if (!material.transparent) this.covers.add(material)
         }
@@ -116,15 +129,13 @@ export class HandOutline {
     }
     for (const material of this.covers) material.blending = NoBlending
     climber.add(this.trace)
-    const layers = [silhouette(0, 0.019), silhouette(0.005, 0.266)]
-    for (const [i, hand] of hands.entries()) {
+    const layers = [silhouette(0, 0.019), silhouette(0.0055, 0.34)]
+    for (const [i, part] of [...hands, ...clothing.footwear].entries()) {
       for (const [index, material] of layers.entries()) {
-        const mesh = new SkinnedMesh(hand.geometry, material)
-        mesh.bind(hand.skeleton, hand.bindMatrix)
-        mesh.boundingSphere = hand.boundingSphere
+        const mesh = contour(part, material)
         mesh.visible = false
         mesh.renderOrder = 10 + index
-        hand.add(mesh)
+        part.add(mesh)
         this.layers.push({ mesh, bit: 1 << i })
       }
     }

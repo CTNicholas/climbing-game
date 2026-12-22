@@ -49,7 +49,7 @@ async function openPitch() {
   const p = game.pose
   const player = hand.then(async (model) => {
     const avatar = new Avatar(wall.height, model, false)
-    await day.prepare(avatar.climber.group, rig.camera)
+    await day.prepare(avatar.group, rig.camera)
     return avatar
   })
   const [model, green] = await Promise.all([hand, player, stone.ready, valley.ready])
@@ -70,7 +70,7 @@ async function openPitch() {
     accumulator = 0,
     previous = 0
   const input = new Input(canvas, game, rig, sound, reset, day.clock)
-  const view: LocalView = { firstPerson: false, handMask: 0, outfit: bindOutfit(), openings: [] }
+  const view: LocalView = { firstPerson: false, outlineMask: 0, outfit: bindOutfit(), openings: [] }
   input.onGear = (action, hand) => gear.act(action, hand)
   function reset() {
     gear.reset()
@@ -183,7 +183,7 @@ async function openPitch() {
     rig.partner = remote?.pose.pelvis ?? null
     belay.partnerLoad = remote?.load ?? 0
     gear.occupied = remote?.sites.map((s) => s.point) ?? []
-    if (input.paused && !view.handMask && !view.openings.length && !remote && !strand?.visible) {
+    if (input.paused && !view.outlineMask && !view.openings.length && !remote && !strand?.visible) {
       accumulator = 0
       team.publish(now, snapshot, true)
       requestAnimationFrame(frame)
@@ -209,7 +209,7 @@ async function openPitch() {
     const local = guest ? rust! : green
     const other = guest ? green : rust
     view.firstPerson = rig.firstPerson
-    view.handMask = input.handMask
+    view.outlineMask = input.outlineMask
     view.openings = gear.openCracks()
     local.update(p, gear.sites, t, dt, view)
     if (remote && other && strand) {

@@ -8,7 +8,7 @@ Each long sleeve is sewn into a curved opening in the jumper. The two panels sha
 
 Mix team wool, Alpine knit, glacier fleece, oatmeal rib or ochre stripes with indigo twill, sand or lichen canvas or a graphite shell. The host wears fir green and the guest wears rust by default. The Alpine colours follow the seat. Its diamond band crosses the chest and upper back, rising slightly to meet the curved seams without spilling onto the sleeves. The oatmeal ribs fade before the sleeve changes direction. Cuffs, collar and forearms follow the top, and knee panels and hems follow the trousers. A change recolours just those panels on the local climber, using the original fit, folds and shared relief. The partner keeps their own colours.
 
-Hover over your climber to see the hidden parts of your hands through your body. A fine warm contour fades in over 0.18 seconds, follows the posed fingers and tapers at the wrist. It never paints over exposed skin on the hands, granite or the other climber. During hover the local body marks its pixels in the scene target's unused alpha channel without changing the garment's blend mode. Each potentially covered hand uses two depth-tested silhouettes sharing the existing skin and bones, shading the interior slightly on light fabrics before lighting the edge. These draws turn off immediately when the pointer leaves or a grab starts.
+Hover over your climber to see hidden hands and shoes through your body and harness. A warm contour fades in over 0.18 seconds, tapering at the wrist but following the whole shoe down to the sole. Only the occluded parts light up. Exposed fingers, shoes, granite and the other climber stay unmarked. The local body marks its pixels in the scene target's unused alpha channel. Each potentially covered hand or foot uses two depth-tested silhouettes sharing its mesh and pose: a little shading inside the outline on light fabrics, then a brighter edge. These draws turn off immediately when the pointer leaves or a grab starts.
 
 With a cam in hand, the same body mask lets the usable sections of a crack show through your own climber. One point draw traces the hidden interior first and then its faint gold edge, using the remaining mask so that overlapping samples never stack up to a bright patch. It reuses the buffer while the openings stay the same and turns off when there are no openings.
 
@@ -22,7 +22,7 @@ On a steady hold a single finger occasionally readjusts by a few millimetres. St
 - `src/features/climber/alpinist/helmet.ts`: Build the vented shell and straps.
 - `src/features/climber/alpinist/surface.ts`: Share skin shading and mesh construction.
 - `src/features/climber/index.ts`: Public entry points for other features and the pitch.
-- `src/features/climber/outline.ts`: Trace occluded fingers and open cam slots only on pixels covered by the local climber.
+- `src/features/climber/outline.ts`: Trace occluded fingers, shoes and open cam slots only on pixels covered by the local climber.
 - `src/features/climber/tests/hands.test.ts`: Verify finger spans, palm contact, load response, cam pinch, shoulder drops and cuff fit.
 - `src/features/climber/tests/sleeves.test.ts`: Check each armhole edge, seam length, shading and skin coverage in motion.
 - `src/features/climber/tests/wardrobe.test.ts`: Check breathing displacement, seam normals, shoulder continuity and independent garment changes.

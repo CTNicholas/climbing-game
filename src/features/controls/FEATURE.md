@@ -6,7 +6,7 @@ All devices share the same steering state. Select without releasing, move, then 
 
 There is no aiming marker or grip label. Only deliberate selection shows a limb name. Release a drag, click to confirm a reach or press the gamepad grip button once. Steering ends even if the limb is still catching up or has reached its limit. A held key or stick must return to neutral before the next reach. On rock beyond reach the limb tries to rest where it can touch the wall. Releasing off the wall lets that limb hang.
 
-Hover over your climber with a free pointer and a faint outline of any hidden fingers fades in over 0.18 seconds. Pick or drag a hand through the body just like an exposed hand. The outline leaves with the pointer and is off during selection, dragging, pause, rope rest, survey, free flight and eye view. The camera checks each palm against the posed body first so that clearly exposed hands need no extra draws.
+Hover over your climber with a free pointer and an outline of hidden fingers and shoes fades in over 0.18 seconds. Pick or drag a hand or foot through the body just like an exposed one. The outline leaves with the pointer and is off during selection, dragging, pause, rope rest, survey, free flight and eye view. The camera checks the sight line to each palm and shoe against the posed body first so clearly exposed limbs need no extra draws.
 
 Press anywhere on a hand or shoe and the fingertips or toe keep their original screen offset from the pointer. This works both when dragging and when clicking once to select and again to place. Choosing with Space or aiming a cam uses the cursor itself.
 
@@ -32,7 +32,7 @@ Choose Sunward Flake, Split Pillar or Copper Rift and one of six positions in th
 - `src/features/controls/fingertips.ts`: Sample the visible stone closest to the screen aim within a fingertip's width.
 - `src/features/controls/gamepad.ts`: Map stick axes, button edges and holds to actions.
 - `src/features/controls/hold-marks.ts`: Position and fade the local hold quality strokes beside a planted hand or shoe.
-- `src/features/controls/hover.ts`: Test pointer hits and possible hand occlusion against the local pose without scanning garment triangles.
+- `src/features/controls/hover.ts`: Test pointer hits and possible hand and shoe occlusion against the local pose without scanning garment triangles.
 - `src/features/controls/index.ts`: Public entry points for other features and the pitch.
 - `src/features/controls/input.ts`: Handle DOM input, action state, prompts and pause.
 - `src/features/controls/launch.ts`: Validate and apply the wall and starting position in the menu and URL.

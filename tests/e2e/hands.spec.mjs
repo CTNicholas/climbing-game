@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { browserRun } from '../../tools/views.mjs'
 
-async function handLight(onEntry = false) {
+async function limbLight(onEntry = false) {
   if (onEntry) {
     document.querySelector('canvas').addEventListener(
       'pointermove',
       () => {
-        window.firstReveal = handLight()
+        window.firstReveal = limbLight()
       },
       { once: true },
     )
@@ -15,22 +15,43 @@ async function handLight(onEntry = false) {
   }
   await new Promise(requestAnimationFrame)
   const gl = document.querySelector('canvas').getContext('webgl2')
-  return window.pitch
-    .read()
-    .limbs.slice(0, 2)
-    .map(({ pixel: [x, y] }) => {
-      const pixels = new Uint8Array(56 * 56 * 4)
-      gl.readPixels(
-        Math.round(x) - 28,
-        innerHeight - Math.round(y) - 28,
-        56,
-        56,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        pixels,
-      )
-      return Array.from(pixels.filter((_, i) => i % 4 === 1))
-    })
+  return window.pitch.read().limbs.map(({ pixel: [x, y] }) => {
+    const pixels = new Uint8Array(56 * 56 * 4)
+    gl.readPixels(
+      Math.round(x) - 28,
+      innerHeight - Math.round(y) - 28,
+      56,
+      56,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      pixels,
+    )
+    return Array.from(pixels.filter((_, i) => i % 4 === 1))
+  })
+}
+
+async function reveal(page, seconds, x, y) {
+  const off = await page.evaluate(limbLight)
+  await page.evaluate(() => {
+    const gl = document.querySelector('canvas').getContext('webgl2')
+    window.hoverWork = []
+    for (const name of ['compileShader', 'getProgramInfoLog']) {
+      const original = gl[name]
+      gl[name] = (arg) => {
+        window.hoverWork.push(name)
+        return original.call(gl, arg)
+      }
+    }
+  })
+  await page.evaluate(limbLight, true)
+  await page.mouse.move(x, y)
+  const first = await page.evaluate(() => window.firstReveal)
+  await seconds(0.23)
+  const on = await page.evaluate(limbLight)
+  assert.deepEqual(await page.evaluate(() => window.hoverWork), [], 'no shader setup during first reveal')
+  const brighter = (i, rise = 18, frame = on, baseline = off) =>
+    frame[i].filter((light, k) => light - baseline[i][k] > rise).length
+  return { first, brighter }
 }
 
 test('hovering over the climber traces only the hidden hand and it can be dragged through the jumper', async () => {
@@ -41,7 +62,7 @@ test('hovering over the climber traces only the hidden hand and it can be dragge
       const start = await state()
       await page.mouse.move(...start.limbs[2].pixel)
       await seconds(0.15)
-      assert.equal((await state()).calls, start.calls, 'no extra draws with both hands exposed')
+      assert.equal((await state()).calls, start.calls, 'no extra draws with hands and shoes exposed')
       await key('c')
       await seconds(0.9)
       const {
@@ -60,46 +81,28 @@ test('hovering over the climber traces only the hidden hand and it can be dragge
       await seconds(1.2)
       const tucked = await state()
       assert.ok(tucked.limbs[0].touching && Math.abs(tucked.limbs[0].tip[0] - 0.061) < 0.005)
-      const off = await page.evaluate(handLight)
-      await page.evaluate(() => {
-        const gl = document.querySelector('canvas').getContext('webgl2')
-        window.hoverWork = []
-        for (const name of ['compileShader', 'getProgramInfoLog']) {
-          const original = gl[name]
-          gl[name] = (arg) => {
-            window.hoverWork.push(name)
-            return original.call(gl, arg)
-          }
-        }
-      })
       const [hx, hy] = tucked.limbs[0].pixel
-      await page.evaluate(handLight, true)
-      await page.mouse.move(hx + 8, hy + 60)
-      const first = await page.evaluate(() => window.firstReveal)
-      await seconds(0.23)
-      const on = await page.evaluate(handLight)
-      assert.deepEqual(await page.evaluate(() => window.hoverWork), [], 'no shader setup during first reveal')
+      const { brighter, first } = await reveal(page, seconds, hx + 8, hy + 60)
       assert.equal((await state()).calls, tucked.calls + 2, 'trace only the tucked hand')
-      const brighter = (i, baseline, frame = on) =>
-        frame[i].filter((light, k) => light - baseline[i][k] > 18).length
-      const hidden = brighter(0, off)
-      const visible = brighter(1, off)
+      const hidden = brighter(0)
+      const visible = brighter(1)
       assert.ok(hidden > 45 && hidden < 500 && visible < 25, JSON.stringify({ hidden, visible }))
-      assert.ok(brighter(0, off, first) < hidden * 0.35, 'the outline should fade in, not pop in on entry')
+      assert.ok(brighter(0, 50) > 15, 'a distinct warm rim over dark wool')
+      assert.ok(brighter(0, 18, first) < hidden * 0.35, 'the outline should fade in, not pop in on entry')
       await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/hidden-hand`)
       await page.mouse.move(80, 120)
       await seconds(0.12)
       assert.equal((await state()).calls, tucked.calls, 'stop tracing on exit')
-      assert.ok(brighter(0, await page.evaluate(handLight)) > 45)
+      assert.ok(brighter(0, 18, undefined, await page.evaluate(limbLight)) > 45)
       await key('F2')
       await page.getByRole('combobox', { name: 'Top' }).selectOption('oat')
       await key('Escape')
       await seconds(0.18)
-      const pale = await page.evaluate(handLight)
+      const pale = await page.evaluate(limbLight)
       await page.mouse.move(hx, hy)
       await page.locator('canvas[data-limb]').waitFor({ timeout: 1500 })
       await seconds(0.23)
-      const highlighted = await page.evaluate(handLight)
+      const highlighted = await page.evaluate(limbLight)
       const contrast = (i) => highlighted[i].filter((value, k) => Math.abs(value - pale[i][k]) > 15).length
       assert.ok(
         contrast(0) > 90 && contrast(1) < 25,
@@ -120,6 +123,36 @@ test('hovering over the climber traces only the hidden hand and it can be dragge
       assert.equal(restored.live, null)
       assert.ok(restored.limbs[0].on && Math.abs(restored.limbs[0].tip[1] - tip[1]) < 0.005)
       assert.deepEqual(restored.limbs[1].tip, tucked.limbs[1].tip)
+    },
+    process.env.PITCH_URL,
+  )
+})
+
+test('a shoe behind the climber fades into view and can be picked up without lighting the exposed shoe', async () => {
+  await browserRun(
+    1280,
+    800,
+    async ({ page, state, drag, seconds, shot }) => {
+      await drag(470, 220, 210, 110)
+      await page.mouse.move(20, 65)
+      await seconds(0.8)
+      const tucked = await state()
+      const [x, y] = tucked.limbs[3].pixel
+      const { brighter, first } = await reveal(page, seconds, x, y)
+      const hidden = brighter(3)
+      const visible = brighter(2)
+      assert.ok(hidden > 110 && hidden < 500 && visible < 25, JSON.stringify({ hidden, visible }))
+      assert.ok(brighter(3, 45) > 48, 'the shoe rim stays visible across the harness')
+      assert.ok(brighter(3, 18, first) < hidden * 0.35, 'the shoe outline fades in')
+      assert.equal((await state()).calls, tucked.calls + 2, 'trace only the covered shoe')
+      await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/hidden-shoe`)
+      await page.mouse.down()
+      await page.mouse.move(x + 6, y)
+      await seconds(0.05)
+      const dragging = await state()
+      assert.equal(dragging.live, 3)
+      assert.equal(dragging.calls, tucked.calls)
+      await page.mouse.up()
     },
     process.env.PITCH_URL,
   )

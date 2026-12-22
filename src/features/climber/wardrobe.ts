@@ -461,6 +461,10 @@ export class Wardrobe {
   )
   private readonly shoes = new Shoes(this.group)
 
+  get footwear(): readonly T.Mesh[] {
+    return this.shoes.pair
+  }
+
   constructor(private readonly guest = false) {
     this.group.name = 'Wardrobe'
     this.sweater = this.knitBody(guest)

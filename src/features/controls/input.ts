@@ -6,7 +6,7 @@ import { ClimbingPad } from './gamepad'
 import { DeveloperMenu, type Clock } from './developer'
 import { nearFingertips } from './fingertips'
 import { HoldMarks } from './hold-marks'
-import { coveredHands, overClimber } from './hover'
+import { coveredLimbs, overClimber } from './hover'
 import { Steering, type Climb, type HoldQuality } from '../climbing'
 import type { CameraRig } from '../camera'
 import type { GearAction } from '../protection'
@@ -58,7 +58,7 @@ export class Input {
   get paused() {
     return this.dialog.open || this.suspended
   }
-  get showHands() {
+  get showOutlines() {
     return (
       this.pointerInside &&
       !this.active &&
@@ -73,8 +73,8 @@ export class Input {
       overClimber(this.game.pose, this.rig.camera, this.cursor)
     )
   }
-  get handMask() {
-    return this.showHands ? coveredHands(this.game.pose, this.rig.camera) : 0
+  get outlineMask() {
+    return this.showOutlines ? coveredLimbs(this.game.pose, this.rig.camera) : 0
   }
   constructor(
     private canvas: HTMLCanvasElement,

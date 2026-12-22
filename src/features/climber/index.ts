@@ -1,5 +1,5 @@
 export { Alpinist } from './alpinist'
 export { loadHand } from './alpinist/hands'
-export { HandOutline } from './outline'
+export { LimbOutline } from './outline'
 export { Wardrobe } from './wardrobe'
 export { tops, trousers, type Outfit } from './wardrobe/outfits'

@@ -147,7 +147,7 @@ function build() {
 }
 
 export class Shoes {
-  private readonly pair: T.Mesh[] = []
+  readonly pair: T.Mesh[] = []
 
   constructor(group: T.Group) {
     const last = build()

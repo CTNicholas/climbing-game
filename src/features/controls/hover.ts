@@ -3,10 +3,10 @@ import type { Pose } from '../../core/rig'
 
 const view = new Raycaster()
 const pointer = new Vector2()
-const palm = new Vector3()
-const forearm = new Vector3()
+const centre = new Vector3()
+const shortened = new Vector3()
 
-function hitsBody(pose: Pose, margin = 0, hand = -1) {
+function hitsBody(pose: Pose, margin = 0, limb = -1) {
   const { ray } = view
   const { head, pelvis, chest, limbs } = pose
   if (
@@ -17,11 +17,11 @@ function hitsBody(pose: Pose, margin = 0, hand = -1) {
     return true
   for (let i = 0; i < limbs.length; i++) {
     const { root, bend, end, tip } = limbs[i]
-    const sleeve = i === hand ? forearm.lerpVectors(bend, end, 0.55) : end
+    const cuff = i === limb ? shortened.lerpVectors(bend, end, 0.55) : end
     if (
       ray.distanceSqToSegment(root, bend) < (margin + (i < 2 ? 0.066 : 0.089)) ** 2 ||
-      ray.distanceSqToSegment(bend, sleeve) < (margin + (i < 2 ? 0.052 : 0.06)) ** 2 ||
-      (i !== hand && ray.distanceSqToSegment(end, tip) < (margin + 0.042) ** 2)
+      ray.distanceSqToSegment(bend, cuff) < (margin + (i < 2 ? 0.052 : 0.06)) ** 2 ||
+      (i !== limb && ray.distanceSqToSegment(end, tip) < (margin + 0.042) ** 2)
     )
       return true
   }
@@ -34,13 +34,13 @@ export function overClimber(pose: Pose, camera: PerspectiveCamera, cursor: Vecto
   return hitsBody(pose)
 }
 
-export function coveredHands(pose: Pose, camera: PerspectiveCamera) {
+export function coveredLimbs(pose: Pose, camera: PerspectiveCamera) {
   view.ray.origin.copy(camera.position)
   let mask = 0
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < pose.limbs.length; i++) {
     const { tip, end } = pose.limbs[i]
-    view.ray.lookAt(palm.lerpVectors(tip, end, 0.4))
-    if (hitsBody(pose, 0.1, i)) mask |= 1 << i
+    view.ray.lookAt(centre.lerpVectors(tip, end, i < 2 ? 0.4 : 0.6))
+    if (hitsBody(pose, i < 2 ? 0.1 : 0.045, i)) mask |= 1 << i
   }
   return mask
 }

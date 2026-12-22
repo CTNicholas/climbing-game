@@ -20,7 +20,7 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 
 - **WASD** steers the suggested hand or foot. **Left click** confirms the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again. One release is enough, even if the limb is still catching up. If the target is too far away, the limb tries to rest on nearby rock. You can start the next drag while the first is landing.
 - **Grab anywhere on a hand or shoe.** The fingertips or toe keep their original offset from the cursor whether you drag or click twice.
-- **Hover over your climber** and a faint outline fades in where the body hides a hand. Grab the outline as you would a visible hand.
+- **Hover over your climber** to reveal a warm outline where the body hides a hand or shoe. Grab the outline as you would a visible limb.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
 - **Right click** cancels an active reach or undoes the last placement. Hold it still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
