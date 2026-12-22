@@ -254,6 +254,59 @@ test('a hand a couple of pixels off a good lip settles onto the actual lip only 
   }
 })
 
+test('a poor hand can catch the nearest medium lip when no good lip is within reach', () => {
+  for (const [wall, x, y, distance] of [
+    [rock, 0.28, 1.33, Math.SQRT2],
+    [splitPillar(), 0.26, 1.23, 2],
+  ] as const) {
+    const { dom, canvas, game, rig, tick, at } = onWall(wall)
+    rig.front()
+    tick(150)
+    const hand = game.pose.limbs[1]
+    const weak = wall.contact(x, y, false)
+    assert.ok(weak.purchase >= 0.16 && weak.purchase < 0.44)
+    const aim = at(weak.point)
+    fireEvent.pointerDown(canvas, at(hand.tip))
+    fireEvent.pointerMove(canvas, aim)
+    tick(8)
+    assert.ok(game.movements[1]!.target!.point.distanceTo(weak.point) < 0.0001)
+    fireEvent.pointerUp(canvas, aim)
+    const lip = game.movements[1]!.target!
+    assert.ok(lip.purchase >= 0.44 && lip.purchase < 0.81, `${wall.face}: ${lip.purchase}`)
+    const end = at(lip.point)
+    const pixels = Math.hypot(end.clientX - aim.clientX, end.clientY - aim.clientY)
+    assert.ok(Math.abs(pixels - distance) < 0.01, `${wall.face}: corrected ${pixels} px`)
+    assert.ok(lip.point.distanceTo(weak.point) <= 0.02)
+    tick(110)
+    assert.ok(hand.contact && hand.tip.equals(lip.point))
+    assert.equal(game.moves, 1)
+    dom.window.close()
+  }
+})
+
+test('a nearby medium edge leaves an exact medium grip and a resting palm where they landed', () => {
+  for (const [x, y, loaded] of [
+    [0.31, 1.3, true],
+    [0.49, 1.52, false],
+  ] as const) {
+    const { dom, canvas, game, rig, tick, at } = onWall()
+    rig.front()
+    tick(150)
+    const hand = game.pose.limbs[1]
+    const target = rock.contact(x, y, false)
+    assert.ok(loaded ? target.purchase >= 0.44 && target.purchase < 0.81 : target.purchase < 0.16)
+    const aim = at(target.point)
+    fireEvent.pointerDown(canvas, at(hand.tip))
+    fireEvent.pointerMove(canvas, aim)
+    fireEvent.pointerUp(canvas, aim)
+    tick(110)
+    assert.ok(hand.tip.distanceTo(target.point) < 0.0001)
+    assert.equal(hand.contact, loaded)
+    assert.equal(game.moves, Number(loaded))
+    dom.window.close()
+  }
+})
+
 test('a precise good grip and a miss four pixels above it both stay where the fingers aimed', () => {
   for (const dy of [2, -2]) {
     const { dom, canvas, game, rig, tick, at } = onWall()

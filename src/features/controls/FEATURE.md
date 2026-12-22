@@ -10,13 +10,13 @@ Hover over your climber with a free pointer and a faint outline of any hidden fi
 
 Press anywhere on a hand and the fingertips keep their original screen offset from the pointer, for a drag or a click followed by a second click to place. Choosing with Space, aiming a cam and moving shoes still use the cursor itself.
 
-At placement only, the fingers can catch a good lip within three screen pixels and two centimetres of the aim. Search from nearest to farthest on the visible rock. This never changes a good grip, steers a moving hand, or upgrades the grade of a flat spot. It moves the final contact onto a reachable lip or leaves it alone.
+At placement only, the fingers can catch a lip within three screen pixels and two centimetres of the aim. The nearest good grip takes priority. If none is available, a poor grip can catch the nearest medium edge in the same area. This never changes a good grip, steers a moving hand or upgrades the grade of a flat spot. It moves the final contact onto a reachable lip or leaves it alone.
 
 If a shoe drag crosses the visible underside of a projecting lip, use the nearby exposed rim when possible. This keeps the foot aimed at the ledge without pulling it onto a distant surface.
 
 Drag a second limb while the first is still landing and the next reach starts as soon as the first finishes. The second release counts even if it happens before the first landing. Escape clears a queued reach.
 
-Once a hand or shoe takes a new hold, three small bars appear beside it. Three empty coral outlines mean poor, two filled amber bars mean medium and three filled mint bars mean good. The marks track the contact as the camera turns and fade away within 0.9 seconds. A new reach, loss of contact, reset, pause or free flight clears them. Blank granite, cancelled moves, undo and the other climber's moves show no marks.
+Once a hand or shoe takes a new hold, three small bars appear beside it. Three empty coral outlines mean poor, two filled yellow bars mean medium and three filled mint bars mean good. The marks track the contact as the camera turns and fade away within 0.9 seconds. A new reach, loss of contact, reset, pause or free flight clears them. Blank granite, cancelled moves, undo and the other climber's moves show no marks.
 
 G or D-pad up draws a cam. Steer with the mouse, WASD or left stick; click, press G or use X / Square to set the piece. Cancel to return it. G or D-pad up clips an existing piece. T rests or resumes and B cleans; D-pad down and left do the same. P, D-pad right or the pause button switches between climbing and flying. Losing focus clears held inputs. The pause panel hosts invitations, restart instructions and sound settings. Invitations use a copyable link with a manual selection fallback.
 
@@ -40,6 +40,6 @@ Choose Sunward Flake or Split Pillar and one of six positions in the left/right 
 - `src/features/controls/style.css`: Style the viewport, temporary prompts, developer panel and pause overlay.
 - `src/features/controls/team.ts`: Bind the invitation panel, link sharing, joining and local team feedback.
 - `src/features/controls/tests/gamepad.test.ts`: Verify dead zones, selection, holds and reconnection.
-- `src/features/controls/tests/input.test.ts`: Exercise off-centre grabs, hover, near misses, shoe targeting, releases, hold feedback, pause, visibility, sound, gear and camera via the DOM.
+- `src/features/controls/tests/input.test.ts`: Exercise off-centre grabs, hover, good and medium catches, shoe targeting, releases, hold feedback, pause, visibility, sound, gear and camera via the DOM.
 - `src/features/controls/tests/outfit.test.ts`: Check saved and unavailable clothing choices with and without storage access.
 - `src/features/controls/tests/team.test.ts`: Check invitation settings, setup locking, local clothing, clipboard fallback, guest status and leave.

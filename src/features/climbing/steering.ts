@@ -4,7 +4,7 @@ import { clamp, ramp } from '../../core/math'
 import { type Contact } from '../rock'
 import { limbs, side, type Limb } from '../../core/rig'
 import { shoeSpeed } from './anatomy'
-import { holdQuality } from './support'
+import { holdQuality, takesWeight } from './support'
 import { nearbyTouch } from './touch'
 
 export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number) {
@@ -126,12 +126,18 @@ export class Steering {
     ) {
       return false
     }
-    if (i < 2 && this.nearby && holdQuality(i, to) !== 'good') {
+    const grade = holdQuality(i, to)
+    if (i < 2 && this.nearby && grade !== 'good') {
+      const allowMedium = grade === 'poor' && takesWeight(to)
+      let best: Contact | undefined
       for (const lip of this.nearby(to)) {
-        if (holdQuality(i, lip) !== 'good' || this.game.preview(i, lip) !== 'good') continue
-        this.game.aim(i, lip)
-        break
+        const quality = holdQuality(i, lip)
+        if (quality === 'poor' || (quality === 'medium' && (!allowMedium || best))) continue
+        if (this.game.preview(i, lip) !== 'good') continue
+        best = lip
+        if (quality === 'good') break
       }
+      if (best) this.game.aim(i, best)
     }
     return this.commit(i)
   }

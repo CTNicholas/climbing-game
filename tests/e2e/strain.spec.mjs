@@ -20,7 +20,8 @@ test('three bars briefly show hold quality after landing, with all three empty o
     async ({ page, state, key, seconds, shot }) => {
       const marks = page.getByRole('img', { name: /hold/i })
       for (const [i, x, y, quality, count] of [
-        [1, 0.47, 1.44, 'poor', 0],
+        [1, 0.28, 1.29, 'poor', 0],
+        [1, 0.47, 1.44, 'medium', 2],
         [0, 0.48, 1.54, 'medium', 2],
         [1, 0.56, 1.323, 'good', 3],
         [0, -0.222, 1.525, 'good', 3],
@@ -41,6 +42,7 @@ test('three bars briefly show hold quality after landing, with all three empty o
           const box = el.getBoundingClientRect()
           const bars = [...el.children].map((bar) => getComputedStyle(bar))
           return {
+            colour: bars[0].backgroundColor.match(/\d+/g).map(Number),
             lit: bars.filter((bar) => bar.backgroundColor !== 'rgba(0, 0, 0, 0)' && Number(bar.opacity) > 0.7)
               .length,
             hollow: bars.filter(
@@ -54,7 +56,11 @@ test('three bars briefly show hold quality after landing, with all three empty o
           }
         }, i)
         assert.equal(cue.lit, count)
-        if (quality === 'poor') assert.equal(cue.hollow, 3)
+        assert.equal(cue.hollow, 3 - count)
+        if (quality === 'medium') {
+          const [red, green, blue] = cue.colour
+          assert.ok(red >= 235 && green >= 215 && blue < 120, `expected yellow, got ${cue.colour}`)
+        }
         assert.ok(cue.distance > 18 && cue.distance < 58 && cue.opacity > 0.8, JSON.stringify(cue))
         await shot(`${path}/hold-${quality}`)
         await seconds(0.85)

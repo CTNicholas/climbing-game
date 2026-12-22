@@ -8,7 +8,9 @@ On blank stone the climber plants an open palm or rests the shoe. If the aim is 
 
 Return and shake-out never advance the move count. Push off with a charged move; plant both hands by the upper station to finish.
 
-Each scored placement reports the quality of the rock at contact, independent of aim time and current fatigue. Purchase below 0.44 for a hand or 0.54 for a shoe is poor. At 0.81 or above the hold is good. The range in between is medium. On release, a hand that just missed can finish its reach on the nearest good contact offered by the view, provided the arm can comfortably reach it. Shoes, cam placement, cancellation and returns use their original targets. Balance, reach and load still determine whether the limb can stay there.
+Each scored placement reports the quality of the rock at contact, independent of aim time and current fatigue. Purchase below 0.44 for a hand or 0.54 for a shoe is poor. At 0.81 or above the hold is good. The range in between is medium. Balance, reach and load still determine whether the limb can stay there.
+
+On release, the fingers catch the nearest good contact offered by the view that the arm can comfortably reach. If there is no such lip, a poor weight-bearing hand can catch the nearest reachable medium edge instead. The hand lands on that actual edge and uses its purchase for both support and the grade. A medium edge never pulls a resting palm off blank rock or nudges an already medium grip. Shoes, cam placement, cancellation and returns use their original targets.
 
 When a hip lifts, that foot gains height as the leg opens sideways. For example, leaning left onto both hands lets the right shoe reach higher out to the right. The same rule applies on the other side. On a high step the knee opens to the side, clear of the elbow, and the heel turns out of projecting rock. Holding up follows the visible shoe, easing it out of a deep recess at full stretch.
 
@@ -36,7 +38,7 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/index.ts`: Public entry points for other features and the pitch.
 - `src/features/climbing/rest.ts`: Track rope-seat position, bracing palm, hand swaps and shake-outs.
 - `src/features/climbing/starts.ts`: Pair stable four-limb stances for each starting level and side.
-- `src/features/climbing/steering.ts`: Select a limb, limit reach speed and resolve releases, nearby grips and queued drags.
+- `src/features/climbing/steering.ts`: Select a limb, limit reach speed and resolve queued drags and nearby good or medium grips on release.
 - `src/features/climbing/support.ts`: Distinguish touch from support, grade purchase and calculate loads, tremor and slip risk.
 - `src/features/climbing/touch.ts`: Check unloaded contact range and find a nearby resting point on the actual wall.
 - `src/features/climbing/tests/climb.test.ts`: Exercise balance, contact limits, falls and recovery.
