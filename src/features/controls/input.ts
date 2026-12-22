@@ -226,9 +226,17 @@ export class Input {
     this.rig.locked = this.pointing = this.armed = false
     this.waitForNeutral = true
   }
-  private back() {
-    this.steering.cancel(true)
-    this.rig.locked = this.pointing = this.armed = false
+  private offsetFrom(point: Vector3) {
+    this.rig.project(point, screen)
+    this.grabOffset.set(screen.x, screen.y).sub(this.cursor)
+  }
+  private back(mouse = false) {
+    const aim = mouse && this.steering.reopenHand(this.closest())
+    if (aim) {
+      this.offsetFrom(aim)
+      this.interacted = true
+    } else this.steering.cancel(true)
+    this.rig.locked = this.pointing = this.armed = !!aim
     this.waitForNeutral = true
     this.backTime = 0
   }
@@ -381,8 +389,7 @@ export class Input {
     else if (e.shiftKey) this.active = 'lean'
     else if (this.pointing || this.steering.live !== null) this.active = 'grip'
     else if ((this.touch = this.closest()) !== null) {
-      this.rig.project(this.game.pose.limbs[this.touch].tip, screen)
-      this.grabOffset.set(screen.x, screen.y).sub(this.down)
+      this.offsetFrom(this.game.pose.limbs[this.touch].tip)
       this.active = 'limb'
       this.interacted = true
     } else this.active = 'look'
@@ -398,10 +405,15 @@ export class Input {
     this.pointerInside = true
     const dx = e.clientX - this.cursor.x,
       dy = e.clientY - this.cursor.y
+    if (!this.active && this.pointing && !this.rig.locked && !this.game.drawing) {
+      const target = this.game.movements[this.steering.selected]?.target
+      if (target) this.offsetFrom(target.point)
+    }
     this.cursor.set(e.clientX, e.clientY)
     if (!dx && !dy) return
     if (this.active === 'back' && this.cursor.distanceTo(this.down) > 5) {
       this.active = 'turn'
+      this.rig.locked = false
       this.backTime = 0
     }
     if (this.active === 'turn') {
@@ -428,7 +440,7 @@ export class Input {
   private end(e: PointerEvent) {
     if (e.pointerId !== this.id) return
     this.move(e)
-    if (this.active === 'back') this.back()
+    if (this.active === 'back') this.back(true)
     else if (this.active === 'grip' || (this.active === 'limb' && this.pointing)) this.finish()
     else if (this.active === 'limb' && this.touch !== null) this.choose(this.touch, 'grab')
     this.touch = this.active = null

@@ -105,6 +105,64 @@ test('selection and a distant click cannot launch a limb; grip and undo resolve 
   assert.ok(limbs[2].contact && limbs[2].tip.equals(from))
 })
 
+test('adjusting a landed grip replaces a single move and never replays a grade on cancel, regrip or undo', () => {
+  const grades: string[] = []
+  const { game, input, run, limbs } = start((_name, _point, _strength, _i, grade) => {
+    if (grade) grades.push(grade)
+  })
+  const hand = limbs[1]
+  const original = hand.tip.clone()
+  const good = rock.contact(0.335, 1.338, false)
+  const poor = rock.contact(0.56, 1.323, false)
+  input.select(1)
+  input.point(good)
+  input.release(true)
+  run(95)
+  for (const regrip of [false, true]) {
+    assert.ok(input.reopenHand(null)?.equals(good.point))
+    run(35)
+    if (regrip) assert.ok(input.release(true))
+    else input.cancel()
+    run(90)
+    assert.ok(hand.contact && hand.tip.equals(good.point))
+    assert.equal(game.moves, 1)
+    assert.deepEqual(grades, ['good'])
+  }
+  assert.ok(input.reopenHand(null))
+  input.point(poor)
+  input.release(true)
+  run(100)
+  assert.ok(hand.contact && hand.tip.equals(poor.point))
+  assert.equal(game.moves, 1)
+  assert.ok(input.reopenHand(null))
+  input.cancel(true)
+  run(100)
+  assert.ok(hand.contact && hand.tip.equals(original))
+  assert.equal(game.moves, 0)
+  assert.deepEqual(grades, ['good', 'poor'])
+})
+
+test('a just-released hand can hover before landing and a quick second cancel restores the old grip', () => {
+  for (const wait of [0, 55]) {
+    const { game, input, run, limbs } = start()
+    const original = limbs[0].tip.clone()
+    const aim = rock.contact(-0.222, 1.525, false)
+    input.select(0)
+    input.point(aim)
+    run(7)
+    input.release(true)
+    assert.ok(!limbs[0].contact && input.live === null)
+    assert.ok(input.reopenHand(null)?.equals(aim.point))
+    run(wait)
+    assert.equal(input.live, 0)
+    if (wait) assert.ok(!limbs[0].contact && limbs[0].tip.distanceTo(aim.point) < 0.04)
+    input.cancel(true)
+    run(115)
+    assert.ok(limbs[0].contact && limbs[0].tip.equals(original))
+    assert.equal(game.moves + game.falls, 0)
+  }
+})
+
 test('only landing on a new weight-bearing hold reports its quality, even after an early release', () => {
   for (const [i, x, y, quality] of [
     [1, 0.56, 1.323, 'poor'],

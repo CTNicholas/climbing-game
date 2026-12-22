@@ -110,6 +110,7 @@ test('two steps put the dark knob on Copper Rift within reach of a mouse drag', 
       const project = (x, y) => page.evaluate(([x, y]) => window.pitch.project(x, y), [x, y])
       await key('c')
       await seconds(0.85)
+      const original = (await state()).limbs[1].tip
       for (const [i, x, y] of [
         [2, -0.35, 0.46],
         [3, 0.51, 0.65],
@@ -128,8 +129,24 @@ test('two steps put the dark knob on Copper Rift within reach of a mouse drag', 
         const { on, tip } = (await state()).limbs[i]
         assert.ok(on && Math.hypot(tip[0] - x, tip[1] - y) < 0.02, `limb ${i} missed ${x}, ${y} at ${tip}`)
       }
-      assert.equal((await state()).moves, 4)
+      const landed = await state()
+      assert.equal(landed.moves, 4)
       await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/rift-knob`)
+      const [x, y, z] = landed.limbs[1].tip
+      const [u, v] = await project(x, y)
+      await page.mouse.click(u, v, { button: 'right' })
+      await seconds(0.45)
+      const { live, limbs } = await state()
+      assert.equal(live, 1)
+      const hand = limbs[1]
+      assert.ok(!hand.on && !hand.touching && !hand.load)
+      assert.ok(Math.hypot(hand.tip[0] - x, hand.tip[1] - y) < 0.005 && hand.tip[2] > z + 0.012)
+      await page.mouse.click(u, v, { button: 'right' })
+      await seconds(0.85)
+      const undone = await state()
+      assert.ok(undone.limbs[1].on && undone.live === null && undone.moves === 3)
+      assert.deepEqual(undone.limbs[1].tip, original)
+      assert.equal(await page.getByRole('img', { name: /hold/i }).isVisible(), false)
     },
     process.env.PITCH_URL,
   )

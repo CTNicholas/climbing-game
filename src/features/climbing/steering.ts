@@ -61,6 +61,15 @@ export class Steering {
     this.travel = 0
   }
 
+  reopenHand(picked: Limb | null) {
+    if (this.pending || this.game.drawing || this.live !== null) return null
+    const i = this.game.moving ?? this.manual ?? (picked === 0 || picked === 1 ? picked : this.last)
+    if (i !== 0 && i !== 1) return null
+    const aim = this.game.reopenHand(i)
+    if (aim) this.select(i)
+    return aim
+  }
+
   private begin() {
     if (this.game.status === 'sent' || this.game.status === 'falling') return null
     if (this.game.moving === null) this.game.lift(this.selected)
@@ -127,7 +136,7 @@ export class Steering {
       return false
     }
     const grade = holdQuality(i, to)
-    if (i < 2 && this.nearby && grade !== 'good') {
+    if (i < 2 && this.nearby && grade !== 'good' && to !== this.game.movements[i]!.old) {
       const allowMedium = grade === 'poor' && takesWeight(to)
       let best: Contact | undefined
       for (const lip of this.nearby(to)) {
@@ -171,7 +180,7 @@ export class Steering {
 
   cancel(undo = false) {
     if (undo && this.manual === null && this.live === null) this.game.undo()
-    else this.game.cancelInput()
+    else this.game.cancelInput(undo)
     this.manual = null
     this.pending = null
     this.travel = 0

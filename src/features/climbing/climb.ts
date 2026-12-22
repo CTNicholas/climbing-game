@@ -36,6 +36,7 @@ type Reach = {
   released: number
   commit: boolean
   action: 'reach' | 'return' | 'undo' | 'shake' | 'gear'
+  replacing?: Contact
   bracing?: boolean
   handling?: boolean
   draw?: Draw
@@ -48,6 +49,10 @@ const targetJoint = new Vector3(),
 const next = new Vector3(),
   wish = new Vector3(),
   rot = new Vector3()
+
+function sameHold(from: Contact, to: Contact) {
+  return takesWeight(from) === takesWeight(to) && from.point.distanceToSquared(to.point) <= 0.013 ** 2
+}
 
 export class Climb {
   readonly body: Anatomy
@@ -187,6 +192,22 @@ export class Climb {
     const old = this.supports[i].touch
     this.movements[i] = { old, target: old, age: 0, commit: false, released: 0, action: 'reach' }
   }
+  reopenHand(i: 0 | 1) {
+    if (this.status !== 'climbing') return null
+    const move = this.movements[i]
+    if (move) {
+      if (!move.commit || move.action !== 'reach' || !move.target) return null
+      move.commit = move.bracing = false
+      move.released = 0
+      return move.target.point
+    }
+    const hold = this.supports[i].touch
+    if (this.moving !== null || !hold) return null
+    this.lift(i)
+    if (this.previous?.limb === i && this.previous.to === hold)
+      this.movements[i]!.replacing = this.previous.from
+    return hold.point
+  }
   aim(i: Limb, target: Contact | null) {
     const move = this.movements[i]
     if (move?.action === 'reach' && !move.commit) move.target = target
@@ -223,9 +244,13 @@ export class Climb {
     }
     if (!this.previous) return
     const { limb, from, to } = this.previous
-    this.previous = null
     if (this.supports[limb].touch !== to) return
     this.lift(limb)
+    this.undoPlacement(limb, from)
+  }
+
+  private undoPlacement(limb: Limb, from: Contact) {
+    this.previous = null
     const move = this.movements[limb]!
     move.action = 'undo'
     move.target = from
@@ -351,9 +376,15 @@ export class Climb {
     this.body.solve(dt, this.time, this.supports)
   }
 
-  cancelInput() {
+  cancelInput(undoAdjustment = false) {
     const i = this.moving
-    if (i !== null && !this.movements[i]!.commit && !this.movements[i]!.handling) this.place(i, true)
+    if (i !== null) {
+      const move = this.movements[i]!
+      if (!move.commit && !move.handling) {
+        if (undoAdjustment && move.replacing && !move.draw) this.undoPlacement(i, move.replacing)
+        else this.place(i, true)
+      }
+    }
     this.lean.setScalar(0)
     this.charge = 0
     this.charging = false
@@ -402,6 +433,31 @@ export class Climb {
         if (!support.patch || !support.share) this.anchor(i, null)
       }
     }
+  }
+
+  private landed(i: Limb, move: Reach, to: Contact) {
+    this.anchor(i, to)
+    this.movements[i] = null
+    if (move.action === 'undo') {
+      if (move.old && takesWeight(move.old)) this.moves = max(0, this.moves - 1)
+      return
+    }
+    if (move.action !== 'reach') return
+    if (move.old && sameHold(move.old, to)) {
+      if (this.previous?.to === move.old) this.previous.to = to
+      return
+    }
+    const from = move.replacing ?? move.old
+    if (move.replacing) {
+      this.previous = null
+      if (move.old && takesWeight(move.old)) this.moves--
+      if (sameHold(move.replacing, to)) return
+    }
+    this.previous = from ? { limb: i, from, to } : null
+    if (this.pose.limbs[i].contact) {
+      this.moves++
+      this.cue(i < 2 ? 'hand' : 'foot', to.point, clamp(0.42 + move.age * 0.58), i, holdQuality(i, to))
+    } else this.cue('slip', to.point, 0.34, i)
   }
 
   private reachFor(i: Limb, dt: number) {
@@ -505,19 +561,7 @@ export class Climb {
           (m.bracing || a.root.distanceTo(targetJoint) <= reach[i] + 0.008) &&
           a.root.distanceTo(targetJoint) > (hand ? 0.158 : 0.279))
       ) {
-        this.anchor(i, to)
-        this.movements[i] = null
-        if (m.action === 'undo' && m.old && takesWeight(m.old)) this.moves = max(0, this.moves - 1)
-        if (
-          m.action === 'reach' &&
-          (!m.old || takesWeight(m.old) !== a.contact || m.old.point.distanceTo(to.point) > 0.013)
-        ) {
-          this.previous = m.old ? { limb: i, from: m.old, to } : null
-          if (a.contact) {
-            this.moves++
-            this.cue(hand ? 'hand' : 'foot', a.tip, clamp(0.42 + m.age * 0.58), i, holdQuality(i, to))
-          } else this.cue('slip', a.tip, 0.34, i)
-        }
+        this.landed(i, m, to)
         return
       }
     }

@@ -22,7 +22,7 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 - **Grab anywhere on a hand or shoe.** The fingertips or toe keep their original offset from the cursor whether you drag or click twice.
 - **Hover over your climber** to reveal a warm outline where the body hides a hand or shoe. Grab the outline as you would a visible limb.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
-- **Right click** cancels an active reach or undoes the last placement. Hold it still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
+- **Right-click** after placing a hand to lift it just off the rock. Move the pointer to adjust and left-click to grip, or right-click again to return to the previous hold. You can also right-click a specific hand. An ordinary reach or a foot placement still cancels or undoes in one click. Hold still on the right button for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
 - **Right-drag** or **IJKL** turns the camera. **C** recenters a turn, then toggles a straight-on view. Hold **Tab** to survey. **V** toggles eye view. The follow camera ignores small shifts of weight. Middle-click and plain scrolling have no camera action.
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.

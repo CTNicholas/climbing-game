@@ -10,7 +10,7 @@ import { CameraRig } from '../../camera'
 import { Climb } from '../../climbing'
 import { Foley } from '../../sound'
 import { Input } from '../input'
-import { rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
 
 function boot(wall = rock) {
   const htmlPath = fileURLToPath(new URL('../../../../index.html', import.meta.url))
@@ -221,6 +221,79 @@ test('choosing by keyboard after a wrist click aims at the cursor without reusin
   const goal = rock.contact(0.335, 1.338, false).point
   fireEvent.pointerMove(canvas, at(goal))
   assert.ok(game.movements[1]!.target!.point.distanceTo(goal) < 0.001)
+  dom.window.close()
+})
+
+test('right click lifts the last hand in place, lets the cursor steer from there, then returns to its earlier hold', () => {
+  const wall = copperRift()
+  const { dom, canvas, input, game, rig, tick, at } = onWall(wall)
+  rig.front()
+  tick(120)
+  const hand = game.pose.limbs[1]
+  const original = hand.tip.clone()
+  const placed = wall.contact(0.335, 1.338, false).point
+  fireEvent.pointerDown(canvas, at(original))
+  fireEvent.pointerMove(canvas, at(placed))
+  fireEvent.pointerUp(canvas, at(placed))
+  tick(95)
+  assert.ok(hand.contact && hand.tip.distanceTo(placed) < 0.001)
+  assert.equal(game.moves, 1)
+  const click = { pointerId: 1, clientX: 180, clientY: 260, button: 2 }
+  fireEvent.pointerDown(canvas, click)
+  fireEvent.pointerUp(canvas, click)
+  tick(70)
+  assert.equal(input.steering.live, 1)
+  assert.ok(!hand.contact && !game.supports[1].touch && !hand.hang && !hand.load)
+  assert.ok(Math.hypot(hand.tip.x - placed.x, hand.tip.y - placed.y) < 0.003)
+  assert.ok(hand.tip.z - placed.z > 0.015 && hand.tip.z - placed.z < 0.04)
+  const nudge = { ...click, clientX: 189, clientY: 255 }
+  fireEvent.pointerMove(canvas, nudge)
+  const aim = at(game.movements[1]!.target!.point)
+  const before = at(placed)
+  assert.ok(Math.hypot(aim.clientX - before.clientX - 9, aim.clientY - before.clientY + 5) < 0.1)
+  tick(40)
+  fireEvent.pointerDown(canvas, nudge)
+  fireEvent.pointerUp(canvas, nudge)
+  assert.equal(input.steering.live, null)
+  assert.ok(!rig.locked)
+  tick(110)
+  assert.ok(hand.contact && hand.tip.equals(original))
+  assert.equal(game.moves + game.falls, 0)
+  dom.window.close()
+})
+
+test('a right click on either starting hand lifts just that hand; turning, cancelling and holding stay distinct', () => {
+  const { dom, canvas, input, game, rig, tick, at } = onWall()
+  for (const i of [0, 1] as const) {
+    const origin = game.pose.limbs[i].tip.clone()
+    const pointer = { ...at(origin), button: 2 }
+    fireEvent.pointerDown(canvas, pointer)
+    fireEvent.pointerUp(canvas, pointer)
+    tick(50)
+    assert.equal(input.steering.live, i)
+    assert.ok(!game.pose.limbs[i].contact && game.pose.limbs[1 - i].contact)
+    const eye = rig.camera.position.clone()
+    const turned = { ...pointer, clientX: pointer.clientX + 45 }
+    fireEvent.pointerDown(canvas, pointer)
+    fireEvent.pointerMove(canvas, turned)
+    fireEvent.pointerUp(canvas, turned)
+    tick(75)
+    assert.ok(rig.camera.position.distanceTo(eye) > 0.25)
+    assert.equal(input.steering.live, i)
+    const aim = at(origin)
+    fireEvent.pointerMove(canvas, { ...turned, clientX: turned.clientX + 6 })
+    assert.ok(Math.abs(at(game.movements[i]!.target!.point).clientX - aim.clientX - 6) < 0.2)
+    fireEvent.pointerDown(canvas, turned)
+    fireEvent.pointerUp(canvas, turned)
+    tick(100)
+    assert.ok(game.pose.limbs[i].tip.equals(origin) && game.pose.limbs[i].contact)
+    assert.equal(game.moves, 0)
+  }
+  const hold = { ...at(game.pose.limbs[1].tip), button: 2 }
+  fireEvent.pointerDown(canvas, hold)
+  tick(79)
+  fireEvent.pointerUp(canvas, hold)
+  assert.ok(game.pose.falling && game.falls === 1 && input.steering.live === null)
   dom.window.close()
 })
 

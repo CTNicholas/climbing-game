@@ -2,7 +2,9 @@
 
 Steer limbs, see hold quality, pause for help and choose a wall, start and outfit.
 
-All devices share the same steering state. Select without releasing, move, then commit or cancel. Stick selection needs a neutral crossing. Right click cancels or undoes the last move; a stationary hold lets go. Right drag instead turns the camera without either action. Space plus wheel selects a limb. Wheel alone and middle drag do nothing.
+All devices share the same steering state. Select without releasing, move, then commit or cancel. Stick selection needs a neutral crossing. Space plus wheel selects a limb. Wheel alone and middle drag do nothing.
+
+Right-click a planted hand or right-click after a hand placement to lift it just clear of the same point, even if it was still arriving. The pointer steers from there without centring the fingers on the cursor. Left-click to regrip or right-click again to return to the hold before that move. Escape abandons the adjustment. Right-click still cancels an ordinary live reach or a cam and undoes a foot placement in one step. Hold the button still for 0.6 seconds to let go. Right-drag turns the view without lifting, undoing or dropping.
 
 There is no aiming marker or grip label. Only deliberate selection shows a limb name. Release a drag, click to confirm a reach or press the gamepad grip button once. Steering ends even if the limb is still catching up or has reached its limit. A held key or stick must return to neutral before the next reach. On rock beyond reach the limb tries to rest where it can touch the wall. Releasing off the wall lets that limb hang.
 
@@ -40,6 +42,6 @@ Copper Rift opens at the lower right by default. Missing or unknown wall names c
 - `src/features/controls/style.css`: Style the viewport, temporary prompts, developer panel and pause overlay.
 - `src/features/controls/team.ts`: Bind the invitation panel, link sharing, joining and local team feedback.
 - `src/features/controls/tests/gamepad.test.ts`: Verify dead zones, selection, holds and reconnection.
-- `src/features/controls/tests/input.test.ts`: Exercise off-centre grabs, hover, good and medium catches, shoe targeting, releases, hold feedback, pause, visibility, sound, gear and camera via the DOM.
+- `src/features/controls/tests/input.test.ts`: Exercise off-centre grabs, hover, two-click hand adjustments, good and medium catches, shoe targeting, releases, hold feedback, pause, visibility, sound, gear and camera via the DOM.
 - `src/features/controls/tests/outfit.test.ts`: Check saved and unavailable clothing choices with and without storage access.
 - `src/features/controls/tests/team.test.ts`: Check invitation settings, setup locking, local clothing, clipboard fallback, guest status and leave.

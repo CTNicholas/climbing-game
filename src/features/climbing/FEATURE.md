@@ -6,6 +6,8 @@ The 120 Hz simulation resolves balance and loads against the actual rock. Select
 
 On blank stone the climber plants an open palm or rests the shoe. If the aim is beyond reach or a ridge blocks the landing, the limb tries to settle on nearby reachable stone. This touch takes no weight, earns no move or grade and cannot stop a fall. A change of stance must keep the contact out of reach for about 0.9 seconds before it slips away. With both feet planted, a resting palm gives the other hand up to 2.5 seconds to finish a reach before tipping builds. Releasing into open air lets the limb hang.
 
+Right-click a hand or right-click after placing one to lift it just clear of that point. Adjust and re-grip to replace the move, right-click again to return to the previous hold, or cancel the adjustment to keep the newer grip. Re-grips in place, cancellations and returns do not replay the grade. Ordinary reaches still cancel and foot placements undo in one click.
+
 Return and shake-out never advance the move count. Push off with a charged move; plant both hands by the upper station to finish.
 
 Each scored placement reports the quality of the rock at contact, independent of aim time and current fatigue. Purchase below 0.44 for a hand or 0.54 for a shoe is poor. At 0.81 or above the hold is good. The range in between is medium. Balance, reach and load still determine whether the limb can stay there.
@@ -46,6 +48,6 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/tests/gaze.test.ts`: Check breathing, quiet weight shifts and neck motion through a climb.
 - `src/features/climbing/tests/pitch.test.ts`: Climb all three faces to the belay, including both Copper Rift lines, and replay Sunward Flake at several frame rates.
 - `src/features/climbing/tests/starts.test.ts`: Check every starting stance on each wall for both seats.
-- `src/features/climbing/tests/steering.test.ts`: Exercise reach, graded landings, resting palms, shake-out, undo and high-step limits.
+- `src/features/climbing/tests/steering.test.ts`: Exercise reach, graded landings, resting palms, shake-out, adjustments, undo and high-step limits.
 - `src/features/climbing/tests/steps.test.ts`: Check standing height, hip rotation, shoe clearance and knee motion across ledges, high steps and crossovers.
 - `src/features/climbing/tests/strain.test.ts`: Check tremor, warning time, late hand and foot rescues, weight shifts and deliberate releases.
