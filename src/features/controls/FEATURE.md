@@ -8,7 +8,7 @@ There is no aiming marker or grip label. Only deliberate selection shows a limb 
 
 Hover over your climber with a free pointer and a faint outline of any hidden fingers fades in over 0.18 seconds. Pick or drag a hand through the body just like an exposed hand. The outline leaves with the pointer and is off during selection, dragging, pause, rope rest, survey, free flight and eye view. The camera checks each palm against the posed body first so that clearly exposed hands need no extra draws.
 
-Press anywhere on a hand and the fingertips keep their original screen offset from the pointer, for a drag or a click followed by a second click to place. Choosing with Space, aiming a cam and moving shoes still use the cursor itself.
+Press anywhere on a hand or shoe and the fingertips or toe keep their original screen offset from the pointer. This works both when dragging and when clicking once to select and again to place. Choosing with Space or aiming a cam uses the cursor itself.
 
 At placement only, the fingers can catch a lip within three screen pixels and two centimetres of the aim. The nearest good grip takes priority. If none is available, a poor grip can catch the nearest medium edge in the same area. This never changes a good grip, steers a moving hand or upgrades the grade of a flat spot. It moves the final contact onto a reachable lip or leaves it alone.
 

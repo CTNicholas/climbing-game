@@ -213,7 +213,7 @@ export class Input {
   private choose(i: Limb, source: 'keys' | 'grab' | 'pad' = 'keys') {
     if (this.game.drawing) return
     this.steering.select(i)
-    if (source !== 'grab' || i >= 2) this.grabOffset.set(0, 0)
+    if (source !== 'grab') this.grabOffset.set(0, 0)
     this.armed = source !== 'pad'
     this.pointing = false
 
@@ -381,10 +381,8 @@ export class Input {
     else if (e.shiftKey) this.active = 'lean'
     else if (this.pointing || this.steering.live !== null) this.active = 'grip'
     else if ((this.touch = this.closest()) !== null) {
-      if (this.touch < 2) {
-        this.rig.project(this.game.pose.limbs[this.touch].tip, screen)
-        this.grabOffset.set(screen.x, screen.y).sub(this.down)
-      }
+      this.rig.project(this.game.pose.limbs[this.touch].tip, screen)
+      this.grabOffset.set(screen.x, screen.y).sub(this.down)
       this.active = 'limb'
       this.interacted = true
     } else this.active = 'look'

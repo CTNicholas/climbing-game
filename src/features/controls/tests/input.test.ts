@@ -164,21 +164,24 @@ function onWall(wall = rock) {
   return { dom, canvas, input, game, rig, tick, at }
 }
 
-test('a drag or a click near the wrist moves the fingertips by the pointer delta from the first pixel', () => {
+test('a drag or click near a wrist or heel moves the fingers or toes by the pointer delta from the first pixel', () => {
   for (const [i, click, x, y] of [
     [0, false, 0.198, 1.66],
     [1, true, 0.335, 1.338],
+    [2, false, -0.4, 0.47],
+    [3, true, 0.47, 0.32],
   ] as const) {
     const { dom, canvas, game, tick, at } = onWall()
     const { tip, end } = game.pose.limbs[i]
     const from = at(tip)
-    const grab = at(tip.clone().lerp(end, 0.8))
+    const grab = at(i < 2 ? tip.clone().lerp(end, 0.8) : end)
     const shift = (dx: number, dy: number) => ({
       ...grab,
       clientX: grab.clientX + dx,
       clientY: grab.clientY + dy,
     })
-    assert.ok(Math.hypot(grab.clientX - from.clientX, grab.clientY - from.clientY) > 20)
+    const offset = Math.hypot(grab.clientX - from.clientX, grab.clientY - from.clientY)
+    assert.ok(offset > (i < 2 ? 20 : 5), `limb ${i} has only ${offset} px of offset`)
     fireEvent.pointerDown(canvas, grab)
     if (click) fireEvent.pointerUp(canvas, grab)
     else fireEvent.pointerMove(canvas, shift(2, 0))
@@ -190,17 +193,18 @@ test('a drag or a click near the wrist moves the fingertips by the pointer delta
       fireEvent.pointerMove(canvas, shift(dx, dy))
       const aim = at(game.movements[i]!.target!.point)
       const error = Math.hypot(aim.clientX - from.clientX - dx, aim.clientY - from.clientY - dy)
-      assert.ok(error < 0.1, `hand ${i} jumped ${error} px`)
+      assert.ok(error < 0.1, `limb ${i} jumped ${error} px`)
       tick(24)
     }
-    const goal = rock.contact(x, y, false).point
+    const goal = rock.contact(x, y, i >= 2).point
     const destination = at(goal)
     const place = shift(destination.clientX - from.clientX, destination.clientY - from.clientY)
     fireEvent.pointerMove(canvas, place)
     if (click) fireEvent.pointerDown(canvas, place)
     fireEvent.pointerUp(canvas, place)
     tick(100)
-    assert.ok(game.supports[i].touch && tip.distanceTo(goal) < 0.001)
+    assert.ok(i < 2 ? game.supports[i].touch : game.pose.limbs[i].contact, `limb ${i} did not land`)
+    assert.ok(tip.distanceTo(goal) < 0.001, `limb ${i} landed at ${tip.toArray()}`)
     dom.window.close()
   }
 })

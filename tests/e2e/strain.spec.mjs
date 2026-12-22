@@ -6,7 +6,7 @@ async function reach(page, state, index, x, y) {
   const limb = (await state()).limbs[index]
   const project = (p) => page.evaluate(([x, y]) => window.pitch.project(x, y), p)
   const [u, v] = await project([x, y])
-  const [fromX, fromY] = index < 2 ? await project(limb.tip) : limb.pixel
+  const [fromX, fromY] = await project(limb.tip)
   await page.mouse.move(fromX, fromY)
   await page.mouse.down()
   await page.mouse.move(u, v, { steps: 3 })

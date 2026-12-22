@@ -121,7 +121,7 @@ test('two steps put the dark knob on Copper Rift within reach of a mouse drag', 
         [1, 0.31, 2.145],
       ]) {
         const limb = (await state()).limbs[i]
-        const [fromX, fromY] = i < 2 ? await project(...limb.tip) : limb.pixel
+        const [fromX, fromY] = await project(...limb.tip)
         const [toX, toY] = await project(x, y)
         await page.mouse.move(fromX, fromY)
         await page.mouse.down()

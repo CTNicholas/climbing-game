@@ -14,7 +14,7 @@ Start with [FEATURE_MAP.md](FEATURE_MAP.md) to find ownership, then read the own
 - `tests/*.test.ts`: repo-level tests.
 - `tests/granite.ts`: granite test helpers/fixtures.
 - `tests/e2e/*.spec.mjs`: end-to-end user-flow tests.
-- `tools/playtest.mjs`: scripted Chrome climbs. Start direct hand drags at the projected fingertip; grabbing elsewhere preserves the cursor offset.
+- `tools/playtest.mjs`: scripted Chrome climbs. Start direct drags at the projected fingertip or toe; grabbing elsewhere preserves the cursor offset.
 - `tools/profile*.mjs`: Chrome timing and render comparisons for a separate diagnostic build only.
 - Only `src/features/partners/` imports Liveblocks. Its server entry is never part of the browser bundle. `vite.config.ts` mounts `/api/partners` and, for local play only, the same-origin socket proxy.
 

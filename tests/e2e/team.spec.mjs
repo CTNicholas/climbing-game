@@ -25,8 +25,9 @@ function checkLine(state, other) {
 async function stepAndReset(climber, partner, x, y) {
   await climber.bringToFront()
   const before = await read(climber)
-  const [sx, sy] = before.limbs[2].pixel
-  const [px, py] = await climber.evaluate(([x, y]) => window.pitch.project(x, y), [x, y])
+  const project = (point) => climber.evaluate(([x, y]) => window.pitch.project(x, y), point)
+  const [sx, sy] = await project(before.limbs[2].tip)
+  const [px, py] = await project([x, y])
   await climber.mouse.move(sx, sy)
   await climber.mouse.down()
   await climber.mouse.move(px, py, { steps: 14 })

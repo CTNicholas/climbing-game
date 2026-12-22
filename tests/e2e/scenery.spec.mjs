@@ -66,15 +66,19 @@ test('choose a start, restart there and climb a different face without adding an
       const base = await state()
       assert.ok(base.limbs.every((c) => c.on))
       assert.ok(base.hip[1] < 1 && base.hip[2] > initial.hip[2] + 0.13)
-      const [x, y] = base.limbs[2].pixel
+      const { tip, pixel } = base.limbs[2]
+      const [toeX, toeY] = await page.evaluate((p) => window.pitch.project(...p), tip)
       const [u, v] = await page.evaluate(() => window.pitch.project(-0.4, 0.47))
+      const x = pixel[0] + 9
+      const y = pixel[1] - 7
       await page.mouse.move(x, y)
       await page.mouse.down()
-      await page.mouse.move(u, v, { steps: 6 })
+      await page.mouse.move(x + u - toeX, y + v - toeY, { steps: 6 })
       await page.mouse.up()
       await seconds(0.75)
       const step = await state()
-      assert.ok(step.limbs[2].on && Math.abs(step.limbs[2].tip[1] - 0.47) < 0.015)
+      const [placedX, placedY] = step.limbs[2].tip
+      assert.ok(step.limbs[2].on && Math.hypot(placedX + 0.4, placedY - 0.47) < 0.015)
       assert.equal(step.moves, 1)
     },
     process.env.PITCH_URL,
