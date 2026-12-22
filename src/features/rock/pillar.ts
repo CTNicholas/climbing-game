@@ -6,12 +6,14 @@ const width = 601,
   count = width * rows,
   scale = 1 / 4000
 
-export function splitPillar(bytes: Uint8Array) {
+export type BakedFace = 'pillar' | 'rift'
+
+export function bakedGranite(bytes: Uint8Array, face: BakedFace) {
   const words = new Uint16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2))
   const vertices = words[count]
   const firstIndex = count + 1 + 4 * vertices
   if (!vertices || words.length <= firstIndex || (bytes.byteLength - 2 * firstIndex) % 6)
-    throw new Error('Invalid Split Pillar mesh')
+    throw new Error(`Invalid ${face === 'rift' ? 'Copper Rift' : 'Split Pillar'} mesh`)
   const data = new Int16Array(bytes.buffer, bytes.byteOffset, firstIndex)
   const position = new Float32Array(vertices * 3)
   const stone = new Float32Array(vertices * 3)
@@ -40,5 +42,5 @@ export function splitPillar(bytes: Uint8Array) {
     const b = mix(data[n + width], data[n + width + 1], u - i)
     return mix(a, b, v - j) * scale
   }
-  return { blade, lift }
+  return { face, blade, lift }
 }

@@ -3,6 +3,142 @@ import test from 'node:test'
 import sharp from 'sharp'
 import { browserRun } from '../../tools/views.mjs'
 
+test('F2 loads Copper Rift on its own, with a sunlit fin and detail in the sheltered rock', async () => {
+  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
+  url.searchParams.set('wall', 'pillar')
+  await browserRun(
+    1440,
+    900,
+    async ({ page, state, key, seconds, shot }) => {
+      const path = process.env.EVIDENCE ?? '.work/e2e'
+      const relief = (await state()).limbs.map((limb) => limb.tip[2])
+      await key('F2')
+      const menu = page.getByRole('combobox', { name: 'Rock face' })
+      assert.equal(await menu.inputValue(), 'pillar')
+      await menu.selectOption({ label: 'Copper Rift' })
+      await page.getByRole('button', { name: 'Start here' }).click()
+      await page.waitForURL((url) => url.searchParams.get('wall') === 'rift')
+      await page.waitForFunction(() => window.pitch?.read().time > 0.85)
+      const files = await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((entry) => new URL(entry.name).pathname.split('/').at(-1)),
+      )
+      assert.ok(files.includes('rift.bin') && !files.includes('pillar.bin'))
+      const start = await state()
+      assert.ok(start.limbs.every((limb) => limb.on))
+      assert.ok(start.limbs.some((limb, i) => Math.abs(limb.tip[2] - relief[i]) > 0.05))
+      await shot(`${path}/rift-follow`)
+      await key('c')
+      await seconds(0.85)
+      await shot(`${path}/rift-front`)
+      await page.keyboard.down('Tab')
+      await seconds(0.8)
+      await shot(`${path}/rift-survey`)
+      const strip = await sharp(await page.screenshot({ clip: { x: 1160, y: 280, width: 210, height: 145 } }))
+        .greyscale()
+        .raw()
+        .toBuffer()
+      let cutoff = 0
+      for (let row = 0; row < 110; row++) {
+        let line = 0
+        for (let x = 0; x < 210; x++) {
+          const at = (row + Math.round(0.11 * x)) * 210 + x
+          line += strip[at] - strip[at + 210 * 5]
+        }
+        cutoff = Math.max(cutoff, line / 210)
+      }
+      assert.ok(cutoff < 19, `a straight shadow-map cutoff darkened the bank by ${cutoff}`)
+      await page.keyboard.up('Tab')
+      await seconds(0.75)
+      const sample = async () => {
+        const [x, y] = await page.evaluate(() => window.pitch.project(1.09, 1.41))
+        const clip = { x: Math.round(x - 105), y: Math.round(y - 140), width: 210, height: 280 }
+        const frame = await page.screenshot({ clip })
+        const { channels } = await sharp(frame).stats()
+        const pixels = await sharp(frame).greyscale().raw().toBuffer()
+        const light = [0, 0]
+        let fine = 0
+        for (let i = 1; i < pixels.length - 1; i++) {
+          if (pixels[i] < 70) light[0]++
+          if (pixels[i] > 135) light[1]++
+          fine += Math.min(26, Math.abs(pixels[i] - (pixels[i - 1] + pixels[i + 1]) / 2))
+        }
+        return { light, grain: fine / pixels.length, warmth: channels[0].mean - channels[2].mean }
+      }
+      const sunset = await sample()
+      assert.ok(sunset.light.every((n) => n > 800) && sunset.grain > 3.2, JSON.stringify(sunset))
+      await key('F2')
+      await page.getByRole('slider', { name: 'Time of day' }).fill('780')
+      await key('Escape')
+      await seconds(0.3)
+      const day = await sample()
+      assert.ok(day.grain > 3.2 && sunset.warmth > day.warmth + 6, JSON.stringify({ day, sunset }))
+      const frame = sharp(await page.screenshot())
+      const value = async (x) => {
+        const [u, v] = await page.evaluate((x) => window.pitch.project(x, 2.087), x)
+        const patch = { left: Math.round(u - 12), top: Math.round(v - 11), width: 24, height: 22 }
+        const pixels = await frame.clone().extract(patch).greyscale().raw().toBuffer()
+        return pixels.reduce((a, b) => a + b, 0) / pixels.length
+      }
+      const knob = await value(0.31)
+      const surround = ((await value(0.095)) + (await value(0.43))) / 2
+      assert.ok(knob < 0.85 * surround, `dark knob ${knob} against granite ${surround}`)
+      const bank = await frame
+        .clone()
+        .extract({ left: 990, top: 100, width: 305, height: 510 })
+        .removeAlpha()
+        .raw()
+        .toBuffer()
+      let ochre = 0
+      for (let i = 0; i < bank.length; i += 3) {
+        if (bank[i] - bank[i + 2] > 30 && bank[i + 1] - bank[i + 2] > 9) ochre++
+      }
+      assert.ok(ochre > 450 && ochre < (0.22 * bank.length) / 3, `${ochre} ochre pixels in neutral daylight`)
+      assert.ok(files.includes('rift-weather.webp') && !files.includes('quartz.webp'))
+      await shot(`${path}/rift-noon`)
+      await key('h')
+      assert.ok(await page.getByRole('dialog', { name: 'Copper Rift' }).isVisible())
+    },
+    url.href,
+  )
+})
+
+test('two steps put the dark knob on Copper Rift within reach of a mouse drag', async () => {
+  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
+  url.searchParams.set('wall', 'rift')
+  await browserRun(
+    1440,
+    900,
+    async ({ page, key, seconds, state, shot }) => {
+      const project = (x, y) => page.evaluate(([x, y]) => window.pitch.project(x, y), [x, y])
+      await key('c')
+      await seconds(0.85)
+      for (const [i, x, y] of [
+        [2, -0.35, 0.46],
+        [3, 0.51, 0.65],
+        [0, -0.182, 1.948],
+        [1, 0.31, 2.145],
+      ]) {
+        const limb = (await state()).limbs[i]
+        const [fromX, fromY] = i < 2 ? await project(...limb.tip) : limb.pixel
+        const [toX, toY] = await project(x, y)
+        await page.mouse.move(fromX, fromY)
+        await page.mouse.down()
+        await page.mouse.move(toX, toY, { steps: 16 })
+        await seconds(0.2)
+        await page.mouse.up()
+        await seconds(0.68)
+        const { on, tip } = (await state()).limbs[i]
+        assert.ok(on && Math.hypot(tip[0] - x, tip[1] - y) < 0.02, `limb ${i} missed ${x}, ${y} at ${tip}`)
+      }
+      assert.equal((await state()).moves, 4)
+      await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/rift-knob`)
+    },
+    url.href,
+  )
+})
+
 test('fine crystals read at playing distance across sunlit and shaded pieces of Split Pillar', async () => {
   const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
   url.searchParams.set('wall', 'pillar')

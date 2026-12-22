@@ -1,8 +1,8 @@
 import { type BufferGeometry, DoubleSide, type Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import type { Grip, RockHeight } from '../../core/rig'
+import type { Grip } from '../../core/rig'
 import { clamp, mix, ramp } from '../../core/math'
-import { splitPillar } from './pillar'
+import { type BakedFace, bakedGranite } from './pillar'
 import { exfoliate } from './plates'
 import { shelves } from './shelves'
 import { frontSurface, surfaceGrid, type Strip } from './surface'
@@ -135,9 +135,27 @@ function buttresses(x: number, y: number, chip: number, grain: number) {
   return max(0, west, outside)
 }
 
-function relief(x: number, y: number, tile: Uint8Array, lift?: RockHeight) {
+function outerBank(x: number, y: number) {
+  const distance = abs(x) - 2.06
+  if (distance <= 0 || distance > 4.1) return 0
+  const split = x - 0.166 * y + 0.151 * kink(y * 0.92, 41) + 0.048 * noise(3.1 * x, 4.7 * y)
+  const u = abs(split) - 2.12
+  const v = y - 0.37 * x + 0.143 * kink(x * 1.79, 7) + 0.066 * noise(3.6 * x, 2.72 * y)
+  const corner = min(0.21 + 0.18 * u, 0.63 - 0.34 * u - 0.07 * v, 1.43 * (1.32 - u) - 0.19 * v, 2.56 - v)
+  const crown = min(0.31 * u + 0.031 * v, 1.26 * (v - 2.49), 1.64 * (1.11 - u) + 0.119 * v, 0.71 - 0.32 * u)
+  const block = min(0.51 - 0.076 * v, 1.18 * (u - 0.92) + 0.071 * v, 0.72 * (2.14 - u), 0.71 * v + 0.74)
+  const toe = min(0.105 + 0.19 * u, 1.07 * (u - 1.77) - 0.071 * v, 1.38 * (2.87 - u), 0.29 * (4.73 - v))
+  const damage = 0.109 * noise(x * 2.29, v * 1.2) - 0.064 * abs(noise(split * 6.31, y * 3.1))
+  return ramp(0, 0.75, distance) * ramp(4.1, 2.6, distance) * (max(-0.09, corner, crown, block, toe) + damage)
+}
+
+type Bake = ReturnType<typeof bakedGranite>
+
+function relief(x: number, y: number, tile: Uint8Array, baked?: Bake) {
   const away = max(abs(x) - 1.3, abs(y - 2) - 3, 0)
-  const crest = max(0, -x - 2.03 + 0.111 * kink(y * 0.76, 4) + 0.036 * kink(y * 3.6, 31))
+  const rift = baked?.face === 'rift'
+  const edge = 0.111 * kink(y * 0.76, 4) + 0.036 * kink(y * 3.6, 31)
+  const crest = max(0, -x - 2.03 + edge * (rift ? ramp(-3.55, -2.15, x) : 1))
 
   const rib = x - y * 0.041
   let z =
@@ -171,9 +189,10 @@ function relief(x: number, y: number, tile: Uint8Array, lift?: RockHeight) {
       0.0029 * grain)
   const chip = 0.019 * kink(5.6 * x - 1.21 * y, 19) + 0.008 * noise(x * 15, y * 14) + 0.004 * kink(43 * x, 41)
   z += shelves(x, y, chip, grain) + fractures(x, y, chip)
-  if (lift) {
+  if (baked) {
     const swell = 0.039 * noise(1.7 * x + 0.5 * y, 2.3 * v) - 0.018 * abs(noise(3.1 * u, 4.6 * v))
-    return z + lift(x, y) + swell * ramp(4, 0.7, away)
+    if (rift) z += outerBank(x, y) * ramp(5, 2, Math.max(0, abs(y - 2) - 3))
+    return z + baked.lift(x, y) + swell * ramp(4, 0.7, away)
   }
   z += buttresses(x, y, chip, grain) * ramp(4, 0.7, away)
   z +=
@@ -236,9 +255,9 @@ function interval(values: Float32Array, p: number) {
   return a
 }
 
-function graniteSheet(tile: Uint8Array, lift?: RockHeight) {
+function graniteSheet(tile: Uint8Array, baked?: Bake) {
   if (tile.length !== size * size) throw new Error('Invalid granite displacement tile')
-  const sample = (x: number, y: number) => relief(x, y, tile, lift)
+  const sample = (x: number, y: number) => relief(x, y, tile, baked)
   const p = new Float32Array(W * H * 3),
     geo = new Float32Array(p.length)
   for (let j = 0, n = 0; j < H; j++) {
@@ -335,7 +354,7 @@ export type Contact = {
 }
 
 export class Granite {
-  readonly face: 'sunward' | 'pillar'
+  readonly face: 'sunward' | BakedFace
   readonly slab: BufferGeometry
   readonly tiles: readonly Strip[]
   readonly flake: BufferGeometry
@@ -349,18 +368,19 @@ export class Granite {
       if (!response.ok) throw new Error(`Granite ${name}: HTTP ${response.status}`)
       return new Uint8Array(await response.arrayBuffer())
     }
-    const [tile, pillar] = await Promise.all([read('shear'), face === 'pillar' ? read('pillar') : undefined])
-    return new Granite(tile, pillar)
+    const bake = face === 'sunward' ? undefined : face
+    const [tile, data] = await Promise.all([read('shear'), bake && read(bake)])
+    return new Granite(tile, data, bake)
   }
 
-  constructor(tile: Uint8Array, alternate?: Uint8Array) {
-    const pillar = alternate && splitPillar(alternate)
-    this.face = pillar ? 'pillar' : 'sunward'
-    this.field = graniteSheet(tile, pillar?.lift)
+  constructor(tile: Uint8Array, alternate?: Uint8Array, face: BakedFace = 'pillar') {
+    const baked = alternate && bakedGranite(alternate, face)
+    this.face = baked?.face ?? 'sunward'
+    this.field = graniteSheet(tile, baked)
     this.slab = this.field.geometry
     this.tiles = this.field.tiles
     const base = this.base.bind(this)
-    this.flake = pillar ? exfoliate(pillar.blade, base) : exfoliation(base, tile)
+    this.flake = baked ? exfoliate(baked.blade, base, face === 'rift') : exfoliation(base, tile)
     this.peel = new MeshBVH(this.flake)
     this.front = frontSurface(this.flake)
   }

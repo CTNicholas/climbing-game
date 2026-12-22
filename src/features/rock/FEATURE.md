@@ -1,10 +1,14 @@
 # Rock
 
-Read holds on two granite faces and leave chalk as you climb.
+Read holds on three granite faces and leave chalk as you climb.
 
 Sunward Flake is the default slab with sharp shelves, a curling flake and a horizontal cam slot. Split Pillar has a deep cleft, an overhanging blade and two climbing lines over uneven granite. The blade and smaller wedges have sides, backs and undercuts. Look up from below to see daylight through the breaks. Only this face loads `public/stone/pillar.bin`, the Blender bake of the blade and the broad relief from two rock scans.
 
 On Split Pillar the broad planes meet in sharp corners. The bake weathers the scans before intersecting the planes, and the smaller flakes turn over millimetre-wide bevels. Steep rims and the sides of the blade catch light independently. The broad faces of the flakes stay smooth across their internal triangles. Only the render mesh separates these normals; the drawn triangles still match the closed solids used for contact.
+
+Copper Rift is a separate climb built from the same scans. A leaning fin overhangs the right line, with daylight under the lip. Follow the thin shelves onto a sloping rail, or climb the opposite bank from the low bridge. Dark diorite knobs stand proud of the granite; the top of a knob takes weight, not the colour itself. In survey and side views the rock folds back around both banks.
+
+Only Copper Rift loads `public/stone/rift.bin` and `public/stone/rift-weather.webp`. The bake traces the exposed faces of the fin and slab and carries iron stains downhill from breaks. The map holds iron, mineral variation and sheltered areas in place of the usual quartz scan. It contains no sunlight. The time of day still lights each facet, catches the crystals and casts shadows into the cracks. Lichen favours damp recesses; the exposed rims stay pale.
 
 The foremost triangle is the hold. On open faces the mesh follows the shallower diagonal. Steep changes get extra samples along the rim and inside each affected cell so that a slanting break keeps its edge without turning into a staircase. Picking, finger purchase, shoe friction and cam fitting all use those same triangles. Blank granite can take a resting palm or shoe without supporting weight.
 
@@ -14,7 +18,7 @@ Slanted mica bands, contrasting mineral grains and iron staining continue around
 
 While you hold a cam, a fine gold rim and a softer light inside the opening mark usable cracks in the follow view. A local mask records distance to the opening and the depth of its lips. The light reaches further into a deep slot than out towards a separate wedge in front. A steady set of openings reuses its mask. The granite draws this light in its existing pass and clears it as soon as you put the cam down.
 
-Walk the crossed slab cells in ray order. A bounding volume hierarchy handles oblique rays into overlapping pieces. For frequent depth queries, test only the triangles projected into the surrounding two-centimetre cell. The camera and shadow passes draw their own visible ranges of shared geometry. Project the scans on contributing axes with explicit gradients and filter the grain and weather maps at grazing angles.
+Walk the crossed slab cells in ray order. A bounding volume hierarchy handles oblique rays into overlapping pieces. For frequent depth queries, test only the triangles projected into the surrounding two-centimetre cell. The camera and shadow passes draw their own visible ranges of shared geometry. Fade shadows near the edge of the sun's coverage so a straight cutoff doesn't follow the climber across the cliff. Project the scans on contributing axes with explicit gradients and filter the grain and weather maps at grazing angles.
 
 ## Files
 
@@ -25,12 +29,14 @@ Walk the crossed slab cells in ray order. A bounding volume hierarchy handles ob
 - `src/features/rock/facets.ts`: Separate lighting across steep rims while keeping each smooth patch indexed.
 - `src/features/rock/geology.ts`: Load the chosen face, combine its relief with shared holds and measure contact quality.
 - `src/features/rock/index.ts`: Public entry points for other features and the pitch.
-- `src/features/rock/pillar.ts`: Decode the baked depth field and overhanging blade of Split Pillar.
-- `src/features/rock/plates.ts`: Build closed, chipped wedges and smaller flakes on both lines of the pillar.
+- `src/features/rock/pillar.ts`: Decode the chosen Blender depth field and closed rock pieces.
+- `src/features/rock/plates.ts`: Build the chipped wedges, small flakes and mineral knobs on each baked face.
+- `src/features/rock/rift-light.ts`: Shade Copper Rift's mineral grain, sheltered growth, iron deposits and reflected light.
 - `src/features/rock/shelves.ts`: Form small broken lips, plates and crystal clusters in the contact surface.
 - `src/features/rock/stone.ts`: Shade the granite and update localized chalk and falling particles.
 - `src/features/rock/surface.ts`: Refine edges, intersect rays, index overlapping faces for contact and cull triangle strips.
 - `src/features/rock/tests/contact-light.test.ts`: Check contact shadows and the timing and reuse of the cam light mask.
 - `src/features/rock/tests/dust.test.ts`: Check dust direction, fading, mark density and repeated contacts.
 - `src/features/rock/tests/pillar.test.ts`: Verify sharp corners, continuous slopes, solid wedges, relief, air gaps, underside hits and exact contact depth.
+- `src/features/rock/tests/rift.test.ts`: Check the leaning fin, open underside, closed triangles, outer banks and purchase on both lines.
 - `src/features/rock/tests/rock.test.ts`: Check grip quality, shelf sharpness, continuous rims and agreement with visible ray hits.

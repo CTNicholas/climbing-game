@@ -78,6 +78,14 @@ test('unknown walls and invalid start coordinates fall back to the normal pitch 
   dom.window.close()
 })
 
+test('a Copper Rift invitation brings the other end of the rope to the same level', async () => {
+  const { dom, inviteButton, field } = boot('&dev&wall=rift&start=middle-right')
+  inviteButton.click()
+  await Promise.resolve()
+  assert.equal(field.value, `http://localhost:5301/pitch/?wall=rift&start=middle-right#team=${invite}`)
+  dom.window.close()
+})
+
 test('a guest joins once, sees their kit and can leave after a dropped connection', async () => {
   const { dom, notices, requests, inviteButton, leave, field, status } = boot(`#team=${invite}`)
   await Promise.resolve()

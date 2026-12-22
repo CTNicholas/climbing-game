@@ -26,9 +26,10 @@ function failure(error: unknown) {
 }
 
 async function openPitch() {
-  const granite = Granite.load(pitchChoice().wall)
+  const face = pitchChoice().wall
+  const granite = Granite.load(face)
   const day = new Daylight(canvas)
-  const scans = Stone.loadScans()
+  const scans = Stone.loadScans(face)
   const hand = loadHand()
   const valley = new Valley(day.clock)
   const wall = await granite

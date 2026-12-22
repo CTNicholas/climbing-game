@@ -177,6 +177,11 @@ def blade():
     xyz[:, 0] += 0.52 * relief(z, y) + 0.057 * grain(z, y)
     xyz[:, 1] += 0.52 * relief(x, z) + 0.048 * grain(x, z)
     xyz[:, 2] += 0.69 * relief(x, y) + 0.096 * grain(x, y)
+    return pack(skin, xyz)
+
+
+def pack(skin, xyz):
+    assert len(xyz) < 65536, len(xyz)
     for vertex, co in zip(skin.verts, xyz):
         vertex.co = co
     skin.normal_update()
@@ -188,22 +193,24 @@ def blade():
         origin = v.co + 0.003 * v.normal
         blocked = sum(max(0, v.normal.dot(r)) for r in rays if v.normal.dot(r) > 0 and tree.ray_cast(origin, r, 0.5)[0])
         shade.append(max(0.12, min(1, v.co.z + 0.82) - 0.105 * blocked))
-    assert len(xyz) < 65536, len(xyz)
     vertices = np.rint(4000 * np.column_stack((xyz, shade))).astype("<i2")
     faces = np.array([[v.index for v in f.verts] for f in skin.faces], dtype="<u2")
     skin.free()
     return vertices, faces
 
 
-if not bpy.app.background or bpy.data.filepath:
+def save(name, depth, vertices, faces):
+    print(name, depth.shape, len(vertices), "vertices,", len(faces), "triangles")
+    with (root / "public" / "stone" / f"{name}.bin").open("wb") as output:
+        depth.tofile(output)
+        np.array([len(vertices)], dtype="<u2").tofile(output)
+        vertices.tofile(output)
+        faces.tofile(output)
+
+
+if not bpy.app.background or (__name__ == "__main__" and bpy.data.filepath):
     raise RuntimeError("Bake with blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py")
 cliff = scan("marble_cliff_05")
 rock = scan("rock_face_03")
-depth = wall()
-vertices, faces = blade()
-print("Split Pillar:", depth.shape, len(vertices), "vertices,", len(faces), "triangles")
-with (root / "public" / "stone" / "pillar.bin").open("wb") as output:
-    depth.tofile(output)
-    np.array([len(vertices)], dtype="<u2").tofile(output)
-    vertices.tofile(output)
-    faces.tofile(output)
+if __name__ == "__main__":
+    save("pillar", wall(), *blade())

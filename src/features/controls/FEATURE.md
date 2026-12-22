@@ -24,7 +24,7 @@ F2 or backtick toggles the developer menu without pausing. `?dev` opens it direc
 
 **Top** and **Trousers** change your local outfit immediately, including on a frozen pose and while paired. They do not require **Start here**. A restart keeps both choices; where session storage is available the same tab remembers them on reload or when changing walls. Unknown styles fall back independently to team wool or indigo twill. The team message uses the selected top. Invites never carry these preferences.
 
-Choose Sunward Flake or Split Pillar and one of six positions in the left/right grid. Only **Start here** applies the choice. On the same wall it restarts in place with the current light. Changing walls loads the selected face. R returns to the applied start. `?wall=pillar&start=upper-left` opens the upper left of Split Pillar; missing or unknown choices default to Sunward Flake and lower right. Invitations include the applied face and start but omit debugging options. Leave the rope team before changing either.
+Choose Sunward Flake, Split Pillar or Copper Rift and one of six positions in the left/right grid. Only **Start here** applies the choice. On the same wall it restarts in place with the current light. Changing walls loads the selected face. R returns to the applied start. `?wall=pillar&start=upper-left` opens the upper left of Split Pillar and `?wall=rift` opens the lower right of Copper Rift. Missing or unknown choices default to Sunward Flake and lower right. Invitations include the applied face and start but omit debugging options. Leave the rope team before changing either.
 
 ## Files
 

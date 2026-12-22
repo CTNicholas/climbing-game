@@ -1,6 +1,6 @@
 # Above the Merced
 
-Climb solo or with a friend on **Sunward Flake** or **Split Pillar**. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the lowest starting grips.
+Climb solo or with a friend on **Sunward Flake**, **Split Pillar** or **Copper Rift**. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the lowest starting grips.
 
 ## Run
 
@@ -27,7 +27,10 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
 
-**F2** or **backtick** opens the developer menu. Choose **Rock face → Split Pillar** to try the deep cleft, sharp-edged overlapping wedges and overhang. Pick a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL, for example `?wall=pillar&start=upper-left`. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
+**F2** or **backtick** opens the developer menu. Pick a rock face and a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
+
+- **Split Pillar** has a deep cleft and sharp-edged overlapping wedges. Try `?wall=pillar&start=upper-left` to start near the overhang.
+- **Copper Rift** (`?wall=rift`) has a leaning fin and two lines. From the right, step up twice and reach for the lip of the dark knob above your hands. From the left, start on the low stone bridge and work up the broken shelves. The rusty streaks mark water paths, not holds.
 
 Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles without restarting. Choose **Alpine knit** for the diamond pattern across the chest and upper back, cut to the curved sleeve seams. Your choices stay in this tab when you restart or switch faces. They do not change your partner's view.
 
@@ -67,7 +70,7 @@ The client imports Liveblocks only when creating or joining a team. Poses, tensi
 
 ### Tracking down dropped frames
 
-- `npm run perf` exercises both production faces in Chrome at 1728 × 1080, DPR 2. `.work/perf/performance.json` and `.work/perf/performance-pillar.json` record startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
+- `npm run perf` exercises all three production faces in Chrome at 1728 × 1080, DPR 2. Under `.work/perf/`, `performance.json`, `performance-pillar.json` and `performance-rift.json` record startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
 - `npm run profile` builds a separate instrumented game with resolution pinned. `.work/profile/profile.txt` and `profile.json` break down the slow frames by main-thread work and compare paired renders with one cost removed at a time. A slow draw submission alone does not measure GPU time. Compare the paired render timings; don't add them up.
 - Run one browser benchmark at a time. Set `EVIDENCE` to keep separate before and after reports. The first-drag measurement in `perf` includes browser automation; `profile` measures pointer-down to the first submitted drag frame.
 
@@ -94,6 +97,7 @@ These are short, original climbing lines, not a reconstruction of a complete El 
 - [Hand mesh and skin credits](public/hand/CREDITS.txt): a re-proportioned CC0 [WillItBlender hand](https://willitblender.dev/assets/1fda09d0-bcdd-4696-a555-aff3022443ea). The adapted photographic colour and relief maps use [Sciencia58's dorsal photograph](https://commons.wikimedia.org/wiki/File:Hand_male_1.jpg) and [Khunou S's palm photograph](https://commons.wikimedia.org/wiki/File:A_hand.jpg) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Granite: [Rock032](https://ambientcg.com/view?id=Rock032) from ambientCG, plus [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05), [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Lichen Rock](https://polyhaven.com/a/lichen_rock) from Poly Haven, all CC0. Adapted displacement, colour, normal and roughness maps are combined with locally generated mineral grain. `node tools/stone.mjs --weather` rebuilds just the weathering and lichen texture.
 - Split Pillar: `blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py` rebuilds `public/stone/pillar.bin` with Blender 5.3. The bake uses the Marble Cliff 05 and Rock Face 03 displacement maps above, downloading them to `.work/scans/` on first use. Only Split Pillar loads the result.
+- Copper Rift: `blender --background --factory-startup --python-exit-code 1 --python tools/rift.py` rebuilds `public/stone/rift.bin` and `public/stone/rift-weather.webp` from original geometry and the same two CC0 scans. The bake traces the outer surfaces and follows runoff downhill to place iron stains. A fal-generated study informed the silhouette and colour; no generated image is used as a playable surface.
 - Background: modified Mapzen terrain tiles from USGS elevation data, with generated forest, river, shadows and surface colours. The game synthesizes its audio locally with Web Audio.
 
 The finished assets are included. Optional source bakes (`node tools/hand.mjs`, `node tools/stone.mjs`, `node tools/valley/bake.mjs`) download their respective source materials if needed. They are not part of startup or the normal build.

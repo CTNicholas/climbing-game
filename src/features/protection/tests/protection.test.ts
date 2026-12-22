@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
 import { Climb } from '../../climbing'
 import { Belay } from '../../rope'
 import { findCrack } from '../fit'
@@ -25,8 +25,30 @@ function pitch(guest = false, wall = rock) {
   return { game, belay, gear, advance, place }
 }
 
-test('a cam reveals only usable lengths of crack once it leaves the belt, on both faces', () => {
-  for (const wall of [rock, splitPillar()]) {
+test('each climber can set a cam in solid rock and sit on the rope at the base of Copper Rift', () => {
+  const wall = copperRift()
+  for (const guest of [false, true]) {
+    const { gear, game, advance, place } = pitch(guest, wall)
+    assert.ok(place().ok)
+    const { point, horizontal } = gear.sites[0]
+    const dx = horizontal ? 0 : 0.04
+    const dy = horizontal ? 0.04 : 0
+    assert.ok(wall.height(point.x, point.y) < point.z)
+    for (const sign of [-1, 1]) {
+      assert.ok(wall.height(point.x + sign * dx, point.y + sign * dy) > point.z)
+    }
+    advance()
+    assert.ok(gear.act('place').ok && gear.sites[0].clipped)
+    advance()
+    assert.ok(gear.act('rest').ok)
+    advance()
+    assert.equal(game.status, 'resting')
+    assert.equal(game.falls, 0)
+  }
+})
+
+test('a cam reveals only usable lengths of crack once it leaves the belt, on every face', () => {
+  for (const wall of [rock, splitPillar(), copperRift()]) {
     const { game, gear, advance } = pitch(false, wall)
     const near = (p: Vector3) => Math.hypot(p.x - 0.39, p.y - 1.35) < 0.05
     assert.equal(gear.openCracks().length, 0)

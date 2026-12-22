@@ -4,6 +4,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   RepeatWrapping,
+  ShaderChunk,
   SRGBColorSpace,
   Vector3,
   Vector4,
@@ -16,6 +17,7 @@ import { Chalk } from './chalk'
 import { Dust } from './dust'
 import { ContactLight, type ContactSource } from './contact-light'
 import { CrackLight, crackLight } from './crack-light'
+import { riftBounce, riftColour, riftNormal } from './rift-light'
 import type { Pose } from '../../core/rig'
 
 const surfaceVertex = /* glsl */ `
@@ -24,13 +26,18 @@ const surfaceVertex = /* glsl */ `
 `
 const surfaceFragment = /* glsl */ `
   varying vec3 vPoint, vFace, vGeology;
-  uniform sampler2D quartz, shear, shearN, veins, veinsN, grain, weather, residue;
+  uniform sampler2D minerals, shear, shearN, veins, veinsN, grain, weather, residue;
   uniform sampler2D slotMap;
   uniform vec4 slotArea;
   uniform vec4 projection;
   uniform vec4 contactAO[14];
   uniform vec3 fingerPads[20];
   uniform bool paired;
+
+  float shadowCoverage(vec4 coord) {
+    vec2 edge=abs(coord.xy/coord.w-.5);
+    return 1.-smoothstep(.353,.498,max(edge.x,edge.y));
+  }
 
   float contactShade(int layer) {
     float shade=1.;
@@ -57,6 +64,11 @@ const surfaceFragment = /* glsl */ `
   }
 `
 
+const rockLighting = ShaderChunk.lights_fragment_begin.replace(
+  'directionalLightShadow.shadowIntensity',
+  '$& * shadowCoverage(vDirectionalShadowCoord[ i ])',
+)
+
 const rockColour = /* glsl */ `
 
   vec3 stoneNormal = normalize(vFace);
@@ -68,11 +80,7 @@ const rockColour = /* glsl */ `
   mat2 tilt=mat2(projection.x,-projection.y,projection.y,projection.x);
   vec3 s=vec3(tilt*vPoint.xy+projection.zw,vPoint.z*length(projection.xy)+.38);
   vec3 v=vPoint*.174+vec3(.51,.26,.16);
-  vec3 fleck = slab(grain,vPoint*.86,weights);
   vec3 bed = slab(shear,s,weights);
-  vec3 cracks = slab(veins,v,weights);
-  vec3 feldspar = slab(quartz,vPoint*.443+vec3(.41,.28,.06),weights);
-
   vec3 joint=vPoint*.367+vec3(.52,.22,.43);
   vec3 jx=dFdx(joint)*.72, jy=dFdy(joint)*.72;
   vec4 faceRock=textureGrad(weather,joint.xy,jx.xy,jy.xy);
@@ -80,6 +88,13 @@ const rockColour = /* glsl */ `
   if(weights.x>0.) cutRock=textureGrad(weather,joint.zy,jx.zy,jy.zy);
   if(weights.y>0.) crownRock=textureGrad(weather,joint.xz,jx.xz,jy.xz);
   vec4 rind=faceRock*weights.z+cutRock*weights.x+crownRock*weights.y;
+  #ifdef COPPER_RIFT
+  vec3 fleck = slab(grain,vPoint*1.32,weights);
+  ${riftColour}
+  #else
+  vec3 fleck = slab(grain,vPoint*.86,weights);
+  vec3 cracks = slab(veins,v,weights);
+  vec3 feldspar = slab(minerals,vPoint*.443+vec3(.41,.28,.06),weights);
   vec2 bedPlane=mat2(.14,-.44,.046,1.62)*vPoint.xy+vec2(.12,.18)*vPoint.z;
   bedPlane.y+=.042*vGeology.y+.011*(bed.g-.3);
   vec4 layers=textureGrad(weather,bedPlane+vec2(.35,.6),dFdx(bedPlane)*.81,dFdy(bedPlane)*.81);
@@ -97,6 +112,7 @@ const rockColour = /* glsl */ `
   rock*=clamp(1.+(rind.b-.51)*.86+(layers.b-.51)*(.32+1.24*mica),.36,1.74)*(.55+.45*seam);
   rock*=mix(vec3(1.),vec3(.56,.57,.54),skin);
   rock *= clamp(1.+(1.29+.32*mica)*(fleck.b-.49),.27,1.76);
+  #endif
   vec3 streak = vPoint*vec3(.059,.013,.034);
   vec3 sx=dFdx(streak), sy=dFdy(streak);
   if(broad>0.) {
@@ -124,15 +140,18 @@ const rockNormal = /* glsl */ `
   vec2 hairline=texture2D(veinsN,v.xy).rg*2.-1.;
   vec3 spall=vec3(faceRock.rg-.502,0.)*weights.z
         +vec3(0.,cutRock.gr-.502)*weights.x+vec3(crownRock.r-.502,0.,crownRock.g-.502)*weights.y;
-  vec2 strata=vec2(-.27,1.)*(layers.g-.502)*(.08+.89*mica);
   vec2 facet=fleck.rg-.502;
   vec3 grainSlope=vec3(facet,0.)*weights.z+vec3(0.,facet.yx)*weights.x+vec3(facet.x,0.,facet.y)*weights.y;
+  #ifdef COPPER_RIFT
+  ${riftNormal}
+  #else
+  vec2 strata=vec2(-.27,1.)*(layers.g-.502)*(.08+.89*mica);
   n=(.39-.21*polish)*n+spall*.78+vec3(strata+hairline*.37,0.)*weights.z+grainSlope*1.24;
-  n -= stoneNormal*dot(n,stoneNormal);
-  normal = normalize(mat3(viewMatrix)*(stoneNormal+n*mix(1.,.5,broad)))*faceDirection;
-
   float crystal=smoothstep(.54,.78,fleck.b)*smoothstep(.13,.45,feldspar.g);
   roughnessFactor = clamp(.295+.65*top.b-.31*crystal+.08*skin+chalk*.15,.33,1.);
+  #endif
+  n -= stoneNormal*dot(n,stoneNormal);
+  normal = normalize(mat3(viewMatrix)*(stoneNormal+n*mix(1.,.5,broad)))*faceDirection;
 `
 
 export class Stone {
@@ -143,16 +162,16 @@ export class Stone {
   private readonly residue = new Chalk()
   private readonly dust = new Dust()
 
-  static async loadScans() {
+  static async loadScans(face: Granite['face']) {
     const map = async (id: string, colour = false) => {
       const tex = await loadTexture(`${import.meta.env.BASE_URL}stone/${id}.webp`, true)
-      tex.wrapS = tex.wrapT = RepeatWrapping
+      if (id !== 'rift-weather') tex.wrapS = tex.wrapT = RepeatWrapping
       if (id === 'grain' || id === 'weather') tex.anisotropy = 4
       if (colour) tex.colorSpace = SRGBColorSpace
       return { value: tex }
     }
-    const [quartz, shear, shearN, veins, veinsN, grain, weather] = await Promise.all([
-      map('quartz', true),
+    const [minerals, shear, shearN, veins, veinsN, grain, weather] = await Promise.all([
+      face === 'rift' ? map('rift-weather') : map('quartz', true),
       map('shear', true),
       map('shear-n'),
       map('veins', true),
@@ -160,10 +179,10 @@ export class Stone {
       map('grain'),
       map('weather'),
     ])
-    return { quartz, shear, shearN, veins, veinsN, grain, weather }
+    return { minerals, shear, shearN, veins, veinsN, grain, weather }
   }
 
-  constructor(wall: Granite, scans = Stone.loadScans()) {
+  constructor(wall: Granite, scans = Stone.loadScans(wall.face)) {
     const maps = {
       projection: { value: new Vector4(...shearUV) },
       residue: { value: this.residue },
@@ -175,6 +194,7 @@ export class Stone {
       Object.assign(maps, loaded)
     })
     const mat = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.87 })
+    if (wall.face === 'rift') mat.defines = { ...mat.defines, COPPER_RIFT: 1 }
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, maps)
       shader.vertexShader =
@@ -190,17 +210,22 @@ export class Stone {
         shader.fragmentShader
           .replace('#include <map_fragment>', rockColour)
           .replace('#include <normal_fragment_maps>', rockNormal)
+          .replace('#include <lights_fragment_begin>', rockLighting)
           .replace(
             '#include <lights_fragment_end>',
             `
           #include <lights_fragment_end>
 
+          #ifdef COPPER_RIFT
+          ${riftBounce}
+          #else
           reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.102,.106,.112)*occlusion;
+          #endif
           ${crackLight}
         `,
           )
     }
-    const flake = wall.face === 'pillar' ? facets(wall.flake) : wall.flake
+    const flake = wall.face === 'sunward' ? wall.flake : facets(wall.flake)
     for (const geometry of [...wall.tiles, flake]) {
       const mesh = new Mesh(geometry, mat)
       mesh.receiveShadow = mesh.castShadow = true

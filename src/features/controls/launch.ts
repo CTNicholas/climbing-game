@@ -3,11 +3,15 @@ import type { Granite } from '../rock'
 
 type Choice = { wall: Granite['face']; start: Start }
 
+function face(value: string | null): Choice['wall'] {
+  return value === 'pillar' || value === 'rift' ? value : 'sunward'
+}
+
 export function pitchChoice(): Choice {
   const query = new URLSearchParams(window.location.search)
   const start = query.get('start')
   return {
-    wall: query.get('wall') === 'pillar' ? 'pillar' : 'sunward',
+    wall: face(query.get('wall')),
     start: starts.find((id) => id === start) ?? 'lower-right',
   }
 }
@@ -43,7 +47,7 @@ export function bindLaunch(restart: () => void) {
   document.getElementById('route')!.textContent = wall.selectedOptions[0].text
   document.getElementById('start-here')!.onclick = () => {
     const next: Choice = {
-      wall: wall.value === 'pillar' ? 'pillar' : 'sunward',
+      wall: face(wall.value),
       start: inputs.find(({ radio }) => radio.checked)!.value,
     }
     const url = pitchURL(new URL(window.location.href), next)

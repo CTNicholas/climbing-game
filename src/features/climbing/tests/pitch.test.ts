@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
 import { Climb, step } from '../climb'
 import { Belay } from '../../rope'
 import { limbs } from '../../../core/rig'
@@ -8,10 +8,11 @@ import { lower, upper } from '../anatomy'
 import { Steering } from '../steering'
 import { moves } from '../../../../tools/take.mjs'
 
-function traverse(fps: number, wall = rock, route = moves) {
+function traverse(fps: number, wall = rock, route = moves, guest = false) {
   const events: string[] = []
   const belay = new Belay(wall.height, stationFor(wall))
   const climb = new Climb(wall, belay, (cue, _p, _power, i) => events.push(cue + (i ?? '')))
+  if (guest) climb.reset(true)
   const steering = new Steering(climb)
   let frame = 0,
     ticks = 0,
@@ -131,4 +132,81 @@ test('Split Pillar can be climbed from the bottom past the projecting wedges to 
     [0, -0.091, 4.534],
     [1, 0.226, 4.512],
   ])
+})
+
+test('Copper Rift climbs from the split across the sloping rail and back to the upper break', () => {
+  traverse(60, copperRift(), [
+    [2, -0.35, 0.46],
+    [3, 0.51, 0.65],
+    [0, -0.182, 1.948],
+    [1, 0.48, 1.93],
+    [2, -0.31, 1.005],
+    [3, 0.42, 1.167],
+    [0, -0.1, 2.256],
+    [1, 0.565, 2.283],
+    [2, -0.306, 1.4],
+    [3, 0.498, 1.578],
+    [0, -0.048, 2.67],
+    [1, 0.59, 2.66],
+    [2, -0.19, 1.828],
+    [3, 0.54, 1.91],
+    [0, 0.158, 3.04],
+    [1, 0.67, 3.12],
+    [2, -0.081, 2.253],
+    [3, 0.52, 2.321],
+    [0, 0.04, 3.45],
+    [1, 0.52, 3.421],
+    [2, -0.08, 2.545],
+    [3, 0.588, 2.647],
+    [0, 0.12, 3.83],
+    [1, 0.396, 3.767],
+    [2, -0.12, 2.907],
+    [3, 0.61, 3.04],
+    [0, 0.098, 4.085],
+    [1, 0.287, 4.16],
+    [2, -0.145, 3.4],
+    [3, 0.542, 3.51],
+    [0, -0.09, 4.534],
+    [1, 0.31, 4.494],
+  ])
+})
+
+test('a partner can climb the west bank of Copper Rift from the low bridge to the belay', () => {
+  const wall = copperRift()
+  assert.ok(wall.height(-0.72, 0.404) > 0.07, 'the first shoe stands above the deep slot')
+  traverse(
+    60,
+    wall,
+    [
+      [2, -1.399, 0.578],
+      [3, -0.88, 0.845],
+      [0, -1.166, 2.086],
+      [1, -0.752, 2.266],
+      [2, -1.4, 1.098],
+      [3, -0.796, 1.303],
+      [0, -1.24, 2.555],
+      [1, -0.851, 2.49],
+      [2, -1.401, 1.762],
+      [3, -0.827, 1.725],
+      [0, -1.38, 2.938],
+      [1, -0.792, 2.908],
+      [2, -1.401, 2.131],
+      [3, -0.746, 2.248],
+      [0, -1.268, 3.332],
+      [1, -0.85, 3.37],
+      [2, -1.31, 2.568],
+      [3, -0.829, 2.507],
+      [0, -1.09, 3.755],
+      [1, -0.819, 3.837],
+      [2, -1.29, 2.943],
+      [3, -0.687, 2.967],
+      [0, -1.283, 4.04],
+      [1, -0.63, 4.031],
+      [2, -1.322, 3.32],
+      [3, -0.818, 3.343],
+      [0, -1.277, 4.474],
+      [1, -0.935, 4.534],
+    ],
+    true,
+  )
 })

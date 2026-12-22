@@ -14,3 +14,7 @@ export function stationFor(wall: Granite) {
 export function splitPillar() {
   return new Granite(shear, readFileSync(new URL('../public/stone/pillar.bin', import.meta.url)))
 }
+
+export function copperRift() {
+  return new Granite(shear, readFileSync(new URL('../public/stone/rift.bin', import.meta.url)), 'rift')
+}

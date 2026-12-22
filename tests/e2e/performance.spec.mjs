@@ -90,3 +90,9 @@ test('Split Pillar stays within the same desktop frame and scene budgets', () =>
   url.searchParams.set('wall', 'pillar')
   return budget(url.href, 'performance-pillar')
 })
+
+test('Copper Rift keeps the full desktop buffer and the same draw and triangle budgets', () => {
+  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
+  url.searchParams.set('wall', 'rift')
+  return budget(url.href, 'performance-rift')
+})

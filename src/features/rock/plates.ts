@@ -44,7 +44,51 @@ const breaks: Break[] = [
   [0.14, 4.52, -0.07, 0.93, 0.38, 0.057],
 ]
 
-export function exfoliate(blade: BufferGeometry, base: RockHeight) {
+const riftBreaks: Break[] = [
+  [-1.34, -0.25, 0.16, 0.74, 0.37, 0.059],
+  [-1.47, 0.263, -0.19, 0.43, 0.23, 0.029],
+  [-1.02, 0.83, 0.29, 0.62, 0.28, 0.043],
+  [-1.48, 1.199, -0.19, 0.42, 0.39, 0.036],
+  [-1.184, 1.793, -0.2, 0.57, 0.24, 0.034],
+  [-1.366, 2.215, 1.017, 0.41, 0.14, 0.021],
+  [-1.071, 2.519, -0.18, 0.71, 0.36, 0.049],
+  [-0.803, 2.898, 0.48, 0.36, 0.11, 0.029],
+  [-1.327, 3.34, -0.21, 0.62, 0.22, 0.05],
+  [-1.043, 3.773, 0.39, 0.58, 0.32, 0.043],
+  [-1.12, 4.487, 0.17, 0.93, 0.33, 0.061],
+  [-0.35, 0.46, -0.19, 0.34, 0.17, 0.041],
+  [0.082, 0.802, 1.16, 0.65, 0.2, 0.039],
+  [0.481, 1.16, -0.19, 0.39, 0.23, 0.03],
+  [0.192, 1.608, -0.22, 0.328, 0.104, 0.027],
+  [-0.145, 1.975, 0.15, 0.49, 0.27, 0.046],
+  [0.578, 2.304, -0.38, 0.31, 0.167, 0.042],
+  [0.005, 2.674, 0.16, 0.41, 0.149, 0.028],
+  [0.647, 2.681, 0.27, 0.39, 0.26, 0.025],
+  [0.429, 3.416, -0.137, 0.594, 0.34, 0.063],
+  [0.016, 3.805, 0.19, 0.386, 0.14, 0.029],
+  [0.608, 3.98, 0.972, 0.543, 0.23, 0.049],
+  [0.118, 4.499, -0.108, 0.764, 0.31, 0.057],
+  [-1.357, 2.937, 0.321, 0.37, 0.227, 0.038],
+  [-1.272, 4.034, -0.291, 0.321, 0.165, 0.042],
+]
+
+const diorite: Break[] = [
+  [-1.178, 0.613, 0.19, 0.192, 0.117, 0.037],
+  [-1.241, 0.484, -0.09, 0.077, 0.062, 0.021],
+  [-1.166, 2.086, -0.23, 0.173, 0.113, 0.041],
+  [-0.972, 3.114, 0.074, 0.118, 0.104, 0.027],
+  [-0.63, 4.031, -0.12, 0.195, 0.169, 0.057],
+  [-0.701, 4.091, 0.417, 0.067, 0.052, 0.016],
+  [0.445, 0.671, 0.173, 0.205, 0.139, 0.044],
+  [-0.123, 1.247, -0.07, 0.129, 0.087, 0.023],
+  [0.31, 2.145, -0.23, 0.188, 0.131, 0.052],
+  [0.2, 2.102, -0.35, 0.082, 0.071, 0.021],
+  [0.158, 3.04, 0.122, 0.227, 0.178, 0.058],
+  [0.79, 3.255, -0.23, 0.119, 0.091, 0.029],
+  [0.076, 4.088, 0.142, 0.179, 0.114, 0.039],
+]
+
+export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean) {
   const points: number[] = [],
     stone: number[] = [],
     interior: number[] = [],
@@ -52,14 +96,22 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
   let seed = 981427
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 
-  function plate(cx: number, cy: number, angle: number, width: number, skirt: number, rise: number) {
+  function plate(
+    cx: number,
+    cy: number,
+    angle: number,
+    width: number,
+    skirt: number,
+    rise: number,
+    knob = false,
+  ) {
     const c = Math.cos(angle),
       s = Math.sin(angle)
     const steps = Math.ceil(width / 0.014),
       down = Math.ceil(skirt / 0.023)
     const stride = down + 10
     const block = clamp((width - 0.13) / 0.21)
-    const shear = (random() - 0.5) * 0.83
+    const shear = (random() - 0.5) * (knob ? 0.42 : 0.83)
     const peak = 0.18 + random() * 0.64
     const cuts = Array.from({ length: 7 }, () => random() - 0.5)
     const origin = points.length / 3
@@ -69,11 +121,18 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
       const n = Math.min(4, Math.floor(t * 5))
       const crack = mix(cuts[n], cuts[n + 1], t * 5 - n)
       const end = clamp(Math.min(t * 6, (1 - t) * 4.1))
-      const edge = width * (0.065 * crack - 0.086 * (1 - end)) + 0.003 * (random() - 0.5)
-      const depth = Math.max(2 * rise, skirt * (0.43 + 0.57 * end + 0.55 * crack))
+      const taper = Math.abs(t * 2 - 1)
+      const edge = knob
+        ? width * (0.032 * crack - 0.27 * taper ** 2)
+        : width * (0.065 * crack - 0.086 * (1 - end)) + 0.003 * (random() - 0.5)
+      const depth = knob
+        ? skirt * (1 - 0.76 * taper ** 2 + 0.18 * crack)
+        : Math.max(2 * rise, skirt * (0.43 + 0.57 * end + 0.55 * crack))
       const crest = 1.035 - 0.74 * Math.abs(t - peak) + 0.3 * crack + 0.07 * random()
-      const lip = rise * (0.34 + 0.66 * end) * (crest + 0.13 * block)
-      const heel = lip * (0.13 + block * (0.48 + 0.49 * cuts[2]))
+      const lip = knob
+        ? rise * (0.97 - 0.82 * taper ** 2 + 0.14 * crack)
+        : rise * (0.34 + 0.66 * end) * (crest + 0.13 * block)
+      const heel = lip * (knob ? 0.32 : 0.13 + block * (0.48 + 0.49 * cuts[2]))
       const bevel = Math.min(0.00145, 0.045 * lip)
       const face = depth - 0.23 * rise
       const ridge = 0.5 + 0.32 * cuts[6] + (t - 0.5) * 0.52 * cuts[3]
@@ -81,7 +140,11 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
         const x = cx + c * along - s * across
         const y = cy + s * along + c * across
         points.push(x, y, base(x, y) + high)
-        stone.push(shade, 0.39 - 0.27 * crack + 0.28 * cuts[4], 0.43 + 0.24 * crack)
+        stone.push(
+          shade,
+          knob ? -0.88 + 0.21 * crack : 0.39 - 0.27 * crack + 0.28 * cuts[4],
+          0.43 + 0.24 * crack,
+        )
       }
       const first = points.length / 3
       const toe = u + shear * depth
@@ -89,7 +152,8 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
       vertex(toe, edge - face - bevel, heel - bevel, 0.65)
       for (let j = down; j > 0; j--) {
         const f = (j - 0.5) / (down - 0.5)
-        const high = mix(lip, heel, f) + 0.21 * lip * Math.min(f / ridge, (1 - f) / (1 - ridge))
+        const high =
+          mix(lip, heel, f) + (knob ? 0.57 : 0.21) * lip * Math.min(f / ridge, (1 - f) / (1 - ridge))
         if (i > 0 && i < steps && j < down) interior.push(points.length / 3)
         vertex(u + shear * f * depth, edge - face * f, high, 0.98 - 0.18 * f ** 3)
       }
@@ -114,7 +178,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
       interior.push(centre)
       const middle = 3 * (first + 2 + Math.floor(down / 2))
       points.push(points[middle], points[middle + 1], points[middle + 2] - 0.026)
-      stone.push(0.61, 0.42, 0.39)
+      stone.push(0.61, knob ? -0.6 : 0.42, 0.39)
       for (let j = 0; j < stride; j++) {
         const a = first + j,
           b = first + ((j + 1) % stride)
@@ -124,10 +188,10 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
     }
   }
 
-  for (const joint of breaks) {
+  for (const joint of rift ? riftBreaks : breaks) {
     plate(...joint)
     const [x, y, angle, width, , rise] = joint
-    const count = 2 + Math.floor(random() * 6)
+    const count = rift ? 1 + Math.floor(random() * 4) : 2 + Math.floor(random() * 6)
     for (let i = 0; i < count; i++) {
       const along = (random() - 0.5) * width * 1.14
       const across = (random() - 0.41) * 0.19
@@ -142,6 +206,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
       )
     }
   }
+  if (rift) for (const knob of diorite) plate(...knob, true)
   const crust = new BufferGeometry()
   crust.setIndex(index)
   crust.setAttribute('position', new Float32BufferAttribute(points, 3))

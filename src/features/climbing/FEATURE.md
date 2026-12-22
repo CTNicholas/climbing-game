@@ -24,7 +24,7 @@ A loaded weak grip or foothold starts to wobble around its fixed tip. A weak han
 
 A weight-bearing hand or foot has to slip for about 2.3 seconds before it gives way. With both hands off, planted shoes slow the outward swing so the climber can still reach back to the wall. The warning starts after the wobble and peaks in the final half-second. Shift weight, replant a shoe or regain a grip to relieve the load and clear the warning. Letting go deliberately still drops the climber immediately.
 
-Both faces have lower, middle and upper starts on the left and right. Each sets all four contacts on the chosen surface. The guest starts on separate holds across from the host at the same level.
+All three faces have lower, middle and upper starts on the left and right. Each sets all four contacts on the chosen surface. The guest starts on separate holds across from the host at the same level. Both Copper Rift lines lead to the finish: the right climber steps across the sloping rail and the left climber moves up the west bank from the bridge.
 
 Drawing a cam takes a hand down to the rack and back up to a steerable target. Placing, clipping or cancelling returns the hand to its previous contact. On a rope rest the feet stay planted and one unloaded palm rests on the granite. The more tired arm normally comes off first. It shakes out and returns to the wall before the other hand releases. Standing restores the previous hand contacts without counting a move or a fall.
 
@@ -44,8 +44,8 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/tests/climb.test.ts`: Exercise balance, contact limits, falls and recovery.
 - `src/features/climbing/tests/elbow.test.ts`: Sweep each arm across the body and back, checking elbow clearance and continuity.
 - `src/features/climbing/tests/gaze.test.ts`: Check breathing, quiet weight shifts and neck motion through a climb.
-- `src/features/climbing/tests/pitch.test.ts`: Climb both faces to the belay and replay Sunward Flake at several frame rates.
-- `src/features/climbing/tests/starts.test.ts`: Check all starting stances on both walls for both seats.
+- `src/features/climbing/tests/pitch.test.ts`: Climb all three faces to the belay, including both Copper Rift lines, and replay Sunward Flake at several frame rates.
+- `src/features/climbing/tests/starts.test.ts`: Check every starting stance on each wall for both seats.
 - `src/features/climbing/tests/steering.test.ts`: Exercise reach, graded landings, resting palms, shake-out, undo and high-step limits.
 - `src/features/climbing/tests/steps.test.ts`: Check standing height, hip rotation, shoe clearance and knee motion across ledges, high steps and crossovers.
 - `src/features/climbing/tests/strain.test.ts`: Check tremor, warning time, late hand and foot rescues, weight shifts and deliberate releases.
