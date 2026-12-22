@@ -1,9 +1,14 @@
-import { Group, type SkinnedMesh } from 'three'
+import { Group, type SkinnedMesh, type Vector3 } from 'three'
 import type { Pose, RockHeight } from '../core/rig'
 import { Alpinist, HandOutline, Wardrobe, type Outfit } from '../features/climber'
 import { Hardware, Rack, type CamSite } from '../features/protection'
 
-type LocalView = { firstPerson: boolean; handMask: number; outfit: Outfit }
+export type LocalView = {
+  firstPerson: boolean
+  handMask: number
+  outfit: Outfit
+  openings: readonly Vector3[]
+}
 
 export class Avatar {
   readonly group = new Group()
@@ -24,7 +29,7 @@ export class Avatar {
     this.climber.update(p, time, dt, !!view?.firstPerson)
     this.clothes.wear(view?.outfit)
     this.clothes.update(p, time, this.climber.forearmAxes)
-    this.outline.show(view?.handMask ?? 0, dt)
+    this.outline.show(view?.handMask ?? 0, dt, view?.openings)
     this.rack.setUsed(sites.map((s) => s.slot))
     this.rack.update(p, time, dt)
     this.hardware.update(sites, dt, p)

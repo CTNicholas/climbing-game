@@ -10,6 +10,8 @@ Mix team wool, Alpine knit, glacier fleece, oatmeal rib or ochre stripes with in
 
 Hover over your climber to see the hidden parts of your hands through your body. A fine warm contour fades in over 0.18 seconds, follows the posed fingers and tapers at the wrist. It never paints over exposed skin on the hands, granite or the other climber. During hover the local body marks its pixels in the scene target's unused alpha channel without changing the garment's blend mode. Each potentially covered hand uses two depth-tested silhouettes sharing the existing skin and bones, shading the interior slightly on light fabrics before lighting the edge. These draws turn off immediately when the pointer leaves or a grab starts.
 
+With a cam in hand, the same body mask lets the usable sections of a crack show through your own climber. One point draw traces the hidden interior first and then its faint gold edge, using the remaining mask so that overlapping samples never stack up to a bright patch. It reuses the buffer while the openings stay the same and turns off when there are no openings.
+
 On a steady hold a single finger occasionally readjusts by a few millimetres. Steering or strain interrupts the adjustment. The hand pinches a drawn cam even while clear of the wall. The neck connects the moving collar to the base of the skull. Breathing lifts the front of the knit by about three millimetres over a full breath without inflating the back.
 
 ## Files
@@ -20,7 +22,7 @@ On a steady hold a single finger occasionally readjusts by a few millimetres. St
 - `src/features/climber/alpinist/helmet.ts`: Build the vented shell and straps.
 - `src/features/climber/alpinist/surface.ts`: Share skin shading and mesh construction.
 - `src/features/climber/index.ts`: Public entry points for other features and the pitch.
-- `src/features/climber/outline.ts`: Trace occluded fingers only on pixels covered by the local climber.
+- `src/features/climber/outline.ts`: Trace occluded fingers and open cam slots only on pixels covered by the local climber.
 - `src/features/climber/tests/hands.test.ts`: Verify finger spans, palm contact, load response, cam pinch, shoulder drops and cuff fit.
 - `src/features/climber/tests/sleeves.test.ts`: Check each armhole edge, seam length, shading and skin coverage in motion.
 - `src/features/climber/tests/wardrobe.test.ts`: Check breathing displacement, seam normals, shoulder continuity and independent garment changes.

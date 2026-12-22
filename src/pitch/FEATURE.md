@@ -8,7 +8,7 @@ Load the chosen granite face alongside the hand and valley assets. As soon as th
 
 Send each landing to the sound and dust systems, with lingering chalk only for handholds. Pass a scored landing's hold quality to the local controls only. Send local slip risk to the light and audio mix and camera focus to the final render pass. Each avatar carries its own drawn and placed gear.
 
-Apply the live outfit, eye view, hidden-hand outline and cam placement light only to the local seat. A partner always renders in team colours, including after a seat change. If pause interrupts a hover or a cam draw, redraw once without either highlight before suspending solo rendering.
+Apply the live outfit, eye view, hidden-hand outline and cam placement light only to the local seat. The granite and the local climber use the same set of available cracks so that the glow continues behind the climber without needing a second survey. A partner always renders in team colours, including after a seat change. If pause interrupts a hover or a cam draw, redraw once without either highlight before suspending solo rendering.
 
 ## Files
 

@@ -12,7 +12,7 @@ Hand purchase depends on the lip under the middle finger and the slightly lower 
 
 Slanted mica bands, contrasting mineral grains and iron staining continue around the edges. Fine crystals, weathering and lichen add shading, not extra holds. A catch stirs a faint puff; a brush sends a few grains downwards. Successful hand placements leave a trace until restart. Even repeated grips on one spot cannot build up a white splat.
 
-While you hold a cam, a narrow warm glow follows the edges of available cracks. A local mask records distance to a usable opening and the depth of its lips, so the light follows the granite and does not project onto a separate wedge in front. A steady set of openings reuses its mask. This adds no extra draw and leaves no residue.
+While you hold a cam, a fine gold rim and a softer light inside the opening mark usable cracks in the follow view. A local mask records distance to the opening and the depth of its lips. The light reaches further into a deep slot than out towards a separate wedge in front. A steady set of openings reuses its mask. The granite draws this light in its existing pass and clears it as soon as you put the cam down.
 
 Walk the crossed slab cells in ray order. A bounding volume hierarchy handles oblique rays into overlapping pieces. For frequent depth queries, test only the triangles projected into the surrounding two-centimetre cell. The camera and shadow passes draw their own visible ranges of shared geometry. Project the scans on contributing axes with explicit gradients and filter the grain and weather maps at grazing angles.
 
@@ -20,7 +20,7 @@ Walk the crossed slab cells in ray order. A bounding volume hierarchy handles ob
 
 - `src/features/rock/chalk.ts`: Accumulate faint, capped fingertip marks on the wall.
 - `src/features/rock/contact-light.ts`: Shade finger pads, shoes and body contact for one or two climbers.
-- `src/features/rock/crack-light.ts`: Fade the edges of usable cam slots into the rock pass at their actual depth.
+- `src/features/rock/crack-light.ts`: Light the rim and recess of usable cam slots at their actual depth.
 - `src/features/rock/dust.ts`: Reuse a small particle pool for drifting catches and falling grains.
 - `src/features/rock/facets.ts`: Separate lighting across steep rims while keeping each smooth patch indexed.
 - `src/features/rock/geology.ts`: Load the chosen face, combine its relief with shared holds and measure contact quality.

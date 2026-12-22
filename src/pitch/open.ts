@@ -9,7 +9,7 @@ import { loadHand } from '../features/climber'
 import { RopeTeam, type Snapshot } from '../features/partners'
 import { Protection, type CamSite } from '../features/protection'
 import { Foley } from '../features/sound'
-import { Avatar } from './avatar'
+import { Avatar, type LocalView } from './avatar'
 
 const canvas = document.querySelector('canvas')!
 const loading = document.querySelector<HTMLElement>('#loading')!
@@ -69,7 +69,7 @@ async function openPitch() {
     accumulator = 0,
     previous = 0
   const input = new Input(canvas, game, rig, sound, reset, day.clock)
-  const view = { firstPerson: false, handMask: 0, outfit: bindOutfit() }
+  const view: LocalView = { firstPerson: false, handMask: 0, outfit: bindOutfit(), openings: [] }
   input.onGear = (action, hand) => gear.act(action, hand)
   function reset() {
     gear.reset()
@@ -170,7 +170,6 @@ async function openPitch() {
 
   let lowFrames = 0,
     started = false
-  let openings: readonly Vector3[] = []
   function frame(now: number) {
     const elapsed = last ? (now - last) / 1000 : 0
     last = now
@@ -183,7 +182,7 @@ async function openPitch() {
     rig.partner = remote?.pose.pelvis ?? null
     belay.partnerLoad = remote?.load ?? 0
     gear.occupied = remote?.sites.map((s) => s.point) ?? []
-    if (input.paused && !view.handMask && !openings.length && !remote && !strand?.visible) {
+    if (input.paused && !view.handMask && !view.openings.length && !remote && !strand?.visible) {
       accumulator = 0
       team.publish(now, snapshot, true)
       requestAnimationFrame(frame)
@@ -210,6 +209,7 @@ async function openPitch() {
     const other = guest ? green : rust
     view.firstPerson = rig.firstPerson
     view.handMask = input.handMask
+    view.openings = gear.openCracks()
     local.update(p, gear.sites, t, dt, view)
     if (remote && other && strand) {
       other.update(remote.pose, remote.sites, t, dt)
@@ -222,13 +222,12 @@ async function openPitch() {
     belay.draw(p.tie)
     team.publish(now, snapshot, input.paused || rig.free)
     valley.update(t, wind)
-    openings = gear.openCracks()
     stone.update(
       p,
       dt,
       wind,
       local.climber.pads,
-      openings,
+      view.openings,
       remote && other ? { pose: remote.pose, pads: other.climber.pads } : undefined,
     )
     sound.update(rig.camera, p, dt, wind, belay.tension)

@@ -4,7 +4,7 @@ Place removable cams, clip in, rest and recover the gear.
 
 G draws one of five cams from the harness. Use the selected or reaching hand, or let the climber choose an initial crack. The piece moves from belt to fingers, with its carabiner hanging beside the wrist. Once raised, the hand carrying the cam catches up to a fast cursor at the same speed as an empty hand.
 
-As the cam comes off the belt, a warm outline fades in along open sections of crack within reach of that hand. The survey runs in strips during the draw. It uses the same opposing lips, cam depth and carabiner clearance as an actual placement. It rechecks shoulder reach, support and both climbers’ occupied sites while you aim. Only your own drawn cam lights the rock. Placing, cancelling or dropping the cam clears the light.
+As the cam comes off the belt, a gold outline fades in along open sections of crack within reach of that hand. A fainter trace shows through your own climber where they hide the opening. You can aim and click there too. The survey runs in strips during the draw. It uses the same opposing lips, cam depth and carabiner clearance as an actual placement. It rechecks shoulder reach, support and both climbers’ occupied sites while you aim. Only your own drawn cam lights the rock. Placing, cancelling or dropping the cam clears both traces.
 
 Steer to a vertical crack or a horizontal break and click or press G to place. A suggested crack never takes the piece automatically. If the hand hasn't arrived or the opposing lips don't fit, keep aiming or cancel to recover the piece. Keep a supporting hand and foot, stay within reach and avoid occupied sites, including a partner’s pieces.
 

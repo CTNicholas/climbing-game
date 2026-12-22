@@ -3,16 +3,17 @@ import { ramp } from '../../core/math'
 
 const size = 320,
   density = 200,
-  radius = 6
+  radius = 8
 
 export const crackLight = /* glsl */ `
   if (slotArea.w > 0.) {
     vec2 uv = (vPoint.xy - slotArea.xy) * ${density / size};
     vec2 slot = textureLod(slotMap, uv, 0.).rg;
-    float depth = abs(vPoint.z - slotArea.z - 3. * (slot.g - .5));
-    float rim = 1. - smoothstep(.045, .39, abs(slot.r - .58));
-    float light = .067 * rim + .018 * smoothstep(0., .82, slot.r);
-    reflectedLight.indirectDiffuse += vec3(1., .86, .66) * light * slotArea.w * (1. - smoothstep(.035, .072, depth));
+    float depth = vPoint.z - slotArea.z - 3. * (slot.g - .5);
+    float lip = 1. - smoothstep(.035, .072, max(depth, -.65 * depth));
+    float rim = 1. - smoothstep(0., .115, abs(slot.r - .84));
+    vec3 light = vec3(1., .63, .2) * (.84 * rim + .11 * slot.r * slot.r);
+    reflectedLight.indirectDiffuse += light * slotArea.w * lip;
   }
 `
 

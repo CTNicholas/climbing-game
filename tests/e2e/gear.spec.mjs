@@ -2,13 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { browserRun } from '../../tools/views.mjs'
 
-async function slotLight() {
+async function slotLight(samples) {
   await new Promise(requestAnimationFrame)
   const gl = document.querySelector('canvas').getContext('webgl2')
-  return [
-    [0.5, 1.33],
-    [0.53, 1.83],
-  ].map(([x, y]) => {
+  return samples.map(([x, y]) => {
     const [u, v] = window.pitch.project(x, y)
     const pixels = new Uint8Array(64 * 28 * 4)
     gl.readPixels(
@@ -22,6 +19,17 @@ async function slotLight() {
     )
     return Array.from(pixels.filter((_, i) => i % 4 === 1))
   })
+}
+
+function checkGlow(dark, lit) {
+  const brighter = (i) => lit[i].filter((v, k) => v - dark[i][k] > 18).length
+  assert.ok(brighter(0) > 220 && brighter(1) < 35, `crack: ${brighter(0)}, plain stone: ${brighter(1)}`)
+  const columns = new Uint8Array(64)
+  lit[0].forEach((v, k) => {
+    if (v - dark[0][k] > 75) columns[k % 64]++
+  })
+  const width = columns.filter((height) => height >= 2).length
+  assert.ok(width >= 34, `only ${width} pixels of crack stand out in the follow view`)
 }
 
 test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bare wall', async () => {
@@ -46,8 +54,13 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
       assert.ok((await state()).limbs.every((c) => c.on && c.cam === null))
       await key('g')
       await seconds(0.28)
-      const dark = await page.evaluate(slotLight)
+      const samples = [
+        [0.5, 1.33],
+        [0.53, 1.83],
+      ]
+      const dark = await page.evaluate(slotLight, samples)
       await seconds(1)
+      checkGlow(dark, await page.evaluate(slotLight, samples))
       const aim = async (x, y) => {
         const [u, v] = await page.evaluate(([x, y]) => window.pitch.project(x, y), [x, y])
         await page.mouse.move(u, v, { steps: 10 })
@@ -56,9 +69,7 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
       await aim(0.21, 1.56)
       const before = await state()
       assert.equal(before.gear.length, 0)
-      const lit = await page.evaluate(slotLight)
-      const brighter = (i) => lit[i].filter((v, k) => v - dark[i][k] > 18).length
-      assert.ok(brighter(0) > 220 && brighter(1) < 35, `crack: ${brighter(0)}, plain stone: ${brighter(1)}`)
+      checkGlow(dark, await page.evaluate(slotLight, samples))
       await shot(`${path}/cam-options`)
       await aim(0.39, 1.35)
       const ready = await state()
@@ -123,5 +134,68 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
       assert.ok(reset.limbs.every((l) => l.on))
     },
     process.env.PITCH_URL,
+  )
+})
+
+test('the Split Pillar crack stands out as soon as the cam is up and accepts placement on the glow', async () => {
+  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
+  url.searchParams.set('wall', 'pillar')
+  await browserRun(
+    1536,
+    900,
+    async ({ page, key, seconds, state, shot }) => {
+      const slot = [0.47, 1.33]
+      const samples = [slot, [0.88, 1.37]]
+      await key('g')
+      await seconds(0.22)
+      const dark = await page.evaluate(slotLight, samples)
+      await seconds(0.96)
+      checkGlow(dark, await page.evaluate(slotLight, samples))
+      await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/pillar-cam`)
+      const [x, y] = await page.evaluate(([x, y]) => window.pitch.project(x, y), slot)
+      await page.mouse.move(x, y)
+      await seconds(0.44)
+      await page.mouse.click(x, y)
+      await seconds(0.22)
+      const { gear } = await state()
+      assert.equal(gear.length, 1)
+      assert.ok(Math.hypot(gear[0].point[0] - slot[0], gear[0].point[1] - slot[1]) < 0.04)
+    },
+    url.href,
+  )
+})
+
+test('the left-hand cam reveals a vertical slot behind the climber until it is placed', async () => {
+  const url = new URL(process.env.PITCH_URL ?? 'http://127.0.0.1:5173/')
+  url.searchParams.set('wall', 'pillar')
+  await browserRun(
+    1536,
+    900,
+    async ({ page, key, seconds, state, shot }) => {
+      const behind = [-0.29, 1.02]
+      const samples = [behind, [0.56, 1.324]]
+      await page.keyboard.down('Space')
+      await key('w')
+      await page.keyboard.up('Space')
+      await key('g')
+      await seconds(0.22)
+      const dark = await page.evaluate(slotLight, samples)
+      await seconds(0.96)
+      const lit = await page.evaluate(slotLight, samples)
+      const bright = (frame, i) => frame[i].filter((v, k) => v - dark[i][k] > 48).length
+      assert.ok(bright(lit, 0) > 100, `only ${bright(lit, 0)} bright pixels through the jumper`)
+      assert.ok(bright(lit, 1) < 50, 'the other hand’s opening should stay dark')
+      await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/pillar-cam-behind`)
+      const [x, y] = await page.evaluate(([x, y]) => window.pitch.project(x, y), behind)
+      await page.mouse.move(x, y, { steps: 10 })
+      await seconds(0.52)
+      await page.mouse.click(x, y)
+      await seconds(0.8)
+      const { gear } = await state()
+      assert.equal(gear.length, 1)
+      assert.ok(Math.hypot(gear[0].point[0] - behind[0], gear[0].point[1] - behind[1]) < 0.04)
+      assert.ok(bright(await page.evaluate(slotLight, samples), 0) < 50, 'clear the trace after placement')
+    },
+    url.href,
   )
 })

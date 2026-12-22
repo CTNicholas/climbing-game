@@ -39,7 +39,9 @@ The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-desi
 
 ## Cams and resting
 
-Press **G** to draw one of five removable cams from the belt. You can select a hand first. While the cam is in hand, a faint glow traces open cracks that hand can reach. Aim at a glowing section with the mouse or **WASD**, then **click** or press **G** to place it. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
+Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
+
+If the crack you want is on the other side, select a hand before drawing: **Space + W** for left or **Space + D** for right. Release Space, then press **G**. Not every crack is deep enough or has room for the carabiner.
 
 **T** sits back on a high clip. One palm stays on the wall while the other arm shakes out. The hands trade places on a longer rest. **T** again regains your holds. **B** retrieves a nearby unloaded cam.
 
