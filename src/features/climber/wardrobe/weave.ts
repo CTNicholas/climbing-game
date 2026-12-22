@@ -147,7 +147,9 @@ function bake(part: Panel) {
         } else if (body) {
           const line = course - 0.009 * lateral ** 2
           panel = line < 0.17 ? 2 : line < 0.174 ? 3 : 0
-          const row = Math.floor((line - 0.181) * 316 + 0.39 * Math.abs(stitch - 0.5) + 0.36 * cloud)
+          const row = Math.floor(
+            (course - 0.333 - 0.046 * lateral ** 2) * 316 + 0.39 * Math.abs(stitch - 0.5) + 0.36 * cloud,
+          )
           if (row >= 0 && row < chart.length) yarn = Number(chart[row][(Math.floor(u * 352) + 8) % 16])
         } else {
           const line = v + 0.035 * lateral

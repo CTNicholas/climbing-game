@@ -29,7 +29,7 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 
 **F2** or **backtick** opens the developer menu. Choose **Rock face → Split Pillar** to try the deep cleft, sharp-edged overlapping wedges and overhang. Pick a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL, for example `?wall=pillar&start=upper-left`. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
 
-Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles without restarting. Choose **Alpine knit** for a patterned jumper with a plain shoulder. Your choices stay in this tab when you restart or switch faces. They do not change your partner's view.
+Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles without restarting. Choose **Alpine knit** for the diamond pattern across the chest and upper back, cut to the curved sleeve seams. Your choices stay in this tab when you restart or switch faces. They do not change your partner's view.
 
 Each face opens at golden hour (19:00). Move **Time of day** in five-minute steps, select **Golden hour** to reset the light, or check the climber's breathing rate. The setting is local and survives a restart on the same wall. Use **P** first to change the light on a frozen pose. Turn out toward the valley in free flight or eye view to bring the distant trees into focus.
 

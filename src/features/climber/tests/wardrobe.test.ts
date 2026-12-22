@@ -169,7 +169,32 @@ test('the oatmeal ribs fade into plain wool before the fabric changes direction 
   assert.ok(contrast(sleeves, 0.025, 0.215) < 12 && contrast(sleeves, 0.57, 0.82) > 14)
 })
 
-test('changing a top keeps the trousers and partner intact and puts the Alpine band below the armholes', () => {
+test('the Alpine knit crosses the chest and back and rises to the seams without carrying onto the sleeves', () => {
+  const kit = new Wardrobe()
+  const body = cloth(kit, 'Fir • stranded wool')
+  const sleeve = cloth(kit, 'Set-in sleeves')
+  const waist = swatch(body, 0.25, 0.48)
+  const cap = swatch(sleeve, 0.03, 0.21)
+  kit.wear({ top: 'alpine', trousers: 'indigo' })
+  const { data, width, height } = body.image
+  assert.ok(data)
+  const aboveHem = Math.floor(height * 0.25)
+  for (const u of [0.12, 0.25, 0.38, 0.62, 0.75, 0.88]) {
+    const rows: number[] = []
+    for (let y = aboveHem; y < height; y++) {
+      const i = (y * width + Math.floor(width * u)) * 4
+      if (data[i] > 145 && data[i + 1] > 130) rows.push(0.06 + (y / height) * 0.51)
+    }
+    const centre = u === 0.25 || u === 0.75
+    assert.ok(rows.length > 20, `missing ivory stitches at ${u}`)
+    assert.ok(Math.abs(rows[0] - (centre ? 0.336 : 0.36)) < 0.006)
+    assert.ok(Math.abs(rows.at(-1)! - (centre ? 0.446 : 0.47)) < 0.006)
+  }
+  assert.deepEqual(swatch(body, 0.25, 0.48), waist)
+  assert.deepEqual(swatch(sleeve, 0.03, 0.21), cap)
+})
+
+test('changing a top keeps the trousers and partner intact and puts the Alpine band at chest level', () => {
   const kit = new Wardrobe()
   const partner = new Wardrobe(true)
   const body = cloth(kit, 'Fir • stranded wool')
@@ -177,16 +202,15 @@ test('changing a top keeps the trousers and partner intact and puts the Alpine b
   const cuffs = cloth(kit, 'Turned wool cuffs')
   const legs = cloth(kit, 'Twill • articulated legs')
   const red = cloth(partner, 'Madder • stranded wool')
-  const before = swatch(body, 0.25, 0.48)
-  const partnerBefore = swatch(red, 0.25, 0.48)
+  const before = swatch(body, 0.58, 0.8)
+  const partnerBefore = swatch(red, 0.58, 0.8)
   const legVersion = legs.version
   const cuffBefore = swatch(cuffs, 0.26, 0.63)
   kit.wear({ top: 'alpine', trousers: 'indigo' })
-  plainShoulder(body, sleeves)
-  const band = swatch(body, 0.25, 0.48)
+  const band = swatch(body, 0.58, 0.8)
   assert.ok(band[0] > before[0] + 35 && band[1] > before[1] + 25)
   assert.notDeepEqual(swatch(cuffs, 0.26, 0.63), cuffBefore)
-  assert.deepEqual(swatch(red, 0.25, 0.48), partnerBefore)
+  assert.deepEqual(swatch(red, 0.58, 0.8), partnerBefore)
   const version = body.version
   kit.wear({ top: 'alpine', trousers: 'indigo' })
   assert.equal(body.version, version)
@@ -202,7 +226,7 @@ test('changing a top keeps the trousers and partner intact and puts the Alpine b
   }
   assert.equal(legs.version, legVersion)
   kit.wear()
-  assert.deepEqual(swatch(body, 0.25, 0.48), before)
+  assert.deepEqual(swatch(body, 0.58, 0.8), before)
   assert.deepEqual(swatch(cuffs, 0.26, 0.63), cuffBefore)
 })
 
