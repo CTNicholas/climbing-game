@@ -3,7 +3,7 @@ import type { Chain, Pose } from '../../core/rig'
 import { Loft } from './wardrobe/loft'
 import { teamKit, topDye, trouserDye, type Outfit } from './wardrobe/outfits'
 import { weave } from './wardrobe/weave'
-import { smoothYoke } from './wardrobe/yoke'
+import { Yoke } from './wardrobe/yoke'
 import { Shoes } from './wardrobe/shoes'
 import { Cuffs } from './wardrobe/cuffs'
 
@@ -20,12 +20,10 @@ const up = new V(),
   outward = new V(),
   frame = new T.Quaternion()
 const yoke = [new V(), new V()]
-const seamX = new V(),
-  seamY = new V(),
-  cap = new V()
 
 function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
-  if (!seat)
+  if (!seat) {
+    up.set(0, 1, 0).applyQuaternion(p.chestQ)
     for (let i = 0; i < 2; i++) {
       target
         .set(i ? 0.183 : -0.183, 0.04, -0.005)
@@ -33,13 +31,15 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
         .add(p.chest)
       yoke[i].subVectors(p.limbs[i].root, target)
     }
+  }
   for (let i = 0; i < cloth.rows.length; i++) {
     const [y, width, depth] = cloth.rows[i]
     const chest = ramp(y, 0.106, 0.425)
     const neck = ramp(y, 0.46, 0.545)
     const bag = ramp(y, 0.11, 0.155) * (1 - ramp(y, 0.255, 0.38))
     const air = p.breath * ramp(y, 0.16, 0.34) * (1 - ramp(y, 0.434, 0.516))
-    const shoulder = ramp(y, 0.225, 0.45) * (1 - ramp(y, 0.48, 0.537))
+    const shoulder = ramp(y, 0.225, 0.45) * (1 - ramp(y, 0.488, 0.525))
+    const crown = ramp(y, 0.41, 0.505) * (1 - ramp(y, 0.505, 0.524))
     const blade = ramp(y, 0.245, 0.36) * (1 - ramp(y, 0.382, 0.493))
     const chestPanel = ramp(y, 0.21, 0.34) * (1 - ramp(y, 0.445, 0.517))
     const seatCurve = 1 - ramp(y, -0.048, 0.06)
@@ -80,7 +80,10 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
         .copy(centre)
         .addScaledVector(axis, x * (width + r))
         .addScaledVector(cross, z * (depth + r))
-      if (!seat) point.addScaledVector(yoke[x < 0 ? 0 : 1], shoulder * ramp(Math.abs(x), 0.08, 0.96))
+      if (!seat) {
+        point.addScaledVector(yoke[x < 0 ? 0 : 1], shoulder * ramp(Math.abs(x), 0.08, 0.96))
+        if (crown) point.addScaledVector(up, 0.008 * crown * ramp(Math.abs(x) * width, 0.055, 0.157))
+      }
       cloth.points.setXYZ(id, point.x, point.y, point.z)
     }
   }
@@ -93,11 +96,10 @@ function limb(
   side: number,
   rotation: T.Quaternion,
   wind: number,
-  chest?: T.Vector3,
+  arm = false,
   trim = 0.062,
-  fullness = 1,
+  join?: Yoke,
 ) {
-  const arm = !!chest
   const l1 = up.subVectors(chain.bend, chain.root).length()
   const l2 = down.subVectors(chain.end, chain.bend).length()
   up.normalize()
@@ -109,61 +111,19 @@ function limb(
   const inv = 1 / Math.max(0.035, 1 + dot)
   const cosHalf = Math.sqrt(Math.max(0, 0.5 * (1 + dot)))
   outward.set(side, 0, 0).applyQuaternion(rotation)
-  target.set(0, arm ? 0 : -1, arm ? -1 : 0).applyQuaternion(rotation)
-  frame.setFromUnitVectors(target, up)
-  axis
-    .set(arm ? side : -1, 0, 0)
-    .applyQuaternion(rotation)
-    .applyQuaternion(frame)
+  if (arm) {
+    frame.setFromUnitVectors(outward, up)
+    axis.set(0, 1, 0).applyQuaternion(rotation).applyQuaternion(frame)
+  } else {
+    frame.setFromUnitVectors(target.set(0, -1, 0).applyQuaternion(rotation), up)
+    axis.set(-1, 0, 0).applyQuaternion(rotation).applyQuaternion(frame)
+  }
   cross.crossVectors(up, axis)
   const bendX = axis.dot(down),
     bendY = cross.dot(down)
-  if (chest) {
-    frame.setFromUnitVectors(up, outward)
-    seamX.copy(axis).applyQuaternion(frame)
-    seamY.copy(cross).applyQuaternion(frame)
-    target
-      .set(side * 0.094, -0.014, 0)
-      .applyQuaternion(rotation)
-      .add(chest)
-    cap
-      .set(side * 0.021, -0.025, 0.003)
-      .applyQuaternion(rotation)
-      .add(chain.root)
-  }
   for (let i = 0; i < cloth.rows.length; i++) {
     const [v, width, depth] = cloth.rows[i]
-    if (arm && v < 0.22) {
-      const t = (v + 0.11) / 0.33,
-        a = 1 - t
-      const w0 = a * a * a,
-        w1 = 3 * a * a * t,
-        w2 = 3 * a * t * t,
-        w3 = t * t * t
-      centre
-        .copy(target)
-        .multiplyScalar(w0)
-        .addScaledVector(cap, w1)
-        .addScaledVector(chain.root, w2 + w3)
-        .addScaledVector(outward, w2 * 0.008)
-        .addScaledVector(up, w2 * 0.052 + w3 * 0.44 * l1)
-      const hole = fullness * (0.071 * w0 + 0.11 * w1)
-      const muscle = fullness * 0.077 * w2
-      for (let j = 0; j < cloth.stride; j++) {
-        const id = (side === 1 ? cloth.size : 0) + i * cloth.stride + j
-        const x = cloth.cos[j],
-          y = cloth.sin[j],
-          r = muscle + cloth.drape[id]
-        point
-          .copy(centre)
-          .addScaledVector(seamX, x * hole)
-          .addScaledVector(seamY, y * hole)
-          .addScaledVector(axis, x * (r + w3 * width))
-          .addScaledVector(cross, y * (r + w3 * depth))
-        cloth.points.setXYZ(id, point.x, point.y, point.z)
-      }
-      continue
-    }
+    if (join && v < Yoke.upperArm) continue
     const run = v < 0.5 ? start : end
     const d = (2 * v - 1) * run
     const t = T.MathUtils.clamp(0.5 + d / (2 * joint), 0, 1)
@@ -203,6 +163,7 @@ function limb(
       cloth.points.setXYZ(id, point.x, point.y, point.z)
     }
   }
+  join?.fit(cloth, side, up, outward, axis, cross, rotation)
 }
 
 function ankle(skin: Loft, chain: Chain, side: number) {
@@ -245,6 +206,7 @@ export class Wardrobe {
   private trousers?: Outfit['trousers']
   private readonly sweater: Loft
   private readonly sleeves: Loft
+  private readonly join: Yoke
   private readonly cuffs: Cuffs
 
   private knitBody(guest: boolean) {
@@ -317,10 +279,6 @@ export class Wardrobe {
     }),
     24,
     [
-      [-0.065, 0.018, 0.018],
-      [0, 0.047, 0.046],
-      [0.09, 0.057, 0.054],
-      [0.18, 0.051, 0.048],
       [0.27, 0.045, 0.048],
       [0.39, 0.038, 0.037],
       [0.48, 0.034, 0.034],
@@ -341,17 +299,10 @@ export class Wardrobe {
       this.group,
       'Set-in sleeves',
       this.fabric.sleeve.material,
-      44,
+      this.join.stitches,
       [
-        [-0.11, 0.008, 0.008, 0.53],
-        [-0.089, 0.039, 0.043, 0.72],
-        [-0.061, 0.057, 0.064, 0.87],
-        [-0.028, 0.071, 0.074],
-        [0.021, 0.076, 0.078],
-        [0.063, 0.075, 0.077],
-        [0.104, 0.072, 0.074],
-        [0.154, 0.067, 0.069],
-        [0.216, 0.064, 0.066],
+        [-0.11, 0.079, 0.081],
+        [Yoke.upperArm, 0.064, 0.066],
         [0.29, 0.061, 0.065],
         [0.36, 0.059, 0.062],
         [0.43, 0.056, 0.058],
@@ -513,6 +464,7 @@ export class Wardrobe {
   constructor(private readonly guest = false) {
     this.group.name = 'Wardrobe'
     this.sweater = this.knitBody(guest)
+    this.join = new Yoke(this.sweater)
     this.cuffs = new Cuffs(this.group)
     this.sleeves = this.knitSleeves()
     this.wear()
@@ -540,8 +492,8 @@ export class Wardrobe {
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1
       const trim = this.cuffs.fit(i, p.limbs[i], forearmAxes[i])
-      limb(this.arms, p.limbs[i], side, p.chestQ, 0, p.chest, 0.075, 0.68)
-      limb(this.sleeves, p.limbs[i], side, p.chestQ, gust * side, p.chest, trim)
+      limb(this.arms, p.limbs[i], side, p.chestQ, 0, true, 0.075)
+      limb(this.sleeves, p.limbs[i], side, p.chestQ, gust * side, true, trim, this.join)
       limb(this.legs, p.limbs[i + 2], side, p.pelvisQ, gust)
       ankle(this.ankles, p.limbs[i + 2], side)
       this.shoes.fit(i, p.limbs[i + 2])
@@ -549,7 +501,7 @@ export class Wardrobe {
     this.arms.finish(p.pelvis)
     this.cuffs.cloth.finish(p.pelvis)
     this.sleeves.finish(p.pelvis)
-    smoothYoke(this.sweater, this.sleeves, p)
+    this.join.finish(this.sleeves)
     this.legs.finish(p.pelvis)
     this.ankles.finish(p.pelvis)
   }

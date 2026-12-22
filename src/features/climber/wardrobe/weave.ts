@@ -179,7 +179,8 @@ function bake(part: Panel) {
       const centreSeam = part === 'seat'
       let seam = (Math.asin(centreSeam ? Math.abs(lateral) : edge) * w) / tau
       if ((part === 'sleeve' || part === 'cuff') && lateral > 0) seam = w
-      if ((part === 'body' && v > 0.53) || (part === 'sleeve' && (v < 0.27 || v > 0.89))) seam = w
+      if ((part === 'body' && v > 0.52) || (part === 'sleeve' && v > 0.89)) seam = w
+      if (part === 'sleeve') seam = Math.min(seam, v * h)
       if (part === 'leg') {
         seam = Math.min(seam, h * Math.abs(v - 0.949))
         if (across > -0.14)

@@ -21,6 +21,7 @@ function subdivide(control: Station[], step: number) {
 }
 
 export class Loft {
+  readonly geometry = new T.BufferGeometry()
   readonly points: T.BufferAttribute
   readonly rows: Station[]
   readonly drape: Float32Array
@@ -106,7 +107,7 @@ export class Loft {
         this.rowAfter[slot] = i + 1 < rows.length ? row + stride : row
       }
     }
-    const g = new T.BufferGeometry()
+    const g = this.geometry
     g.setIndex(index)
     g.setAttribute('position', this.points)
     g.setAttribute('normal', this.normals)

@@ -4,9 +4,9 @@ Dress your climber and see their fingers wrap the rock.
 
 Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths. On a hold the palm rolls to clear a sharp lip under the index or little finger while the pads curl over the edge. On blank rock the wrist settles closer to the surface and the palm lies open with the fingers slightly spread. This also applies to a partner's interpolated pose. A falling hand releases from the shoulder through the wrist.
 
-Bent sleeves preserve the outside arc, with hollow cuffs following each forearm. The upper back and sleeve caps share a rounded shoulder for lighting. Contrasting knitwork sits below the armholes and the oatmeal ribs fade before the sleeve changes direction. Eye view hides only the local head and neck. The host wears fir green wool and the guest wears rust by default.
+Each long sleeve is sewn into a curved opening in the jumper. The two panels share the same edge and lighting as the shoulder lifts, rolls forward or drops. The sleeve cap stretches over the outside of the shoulder and gathers under the arm, with a narrow welt at the join. Bent sleeves preserve the outside arc of the elbow and the hollow cuffs follow the wrists. Only the part of the arm below the covered shoulder needs a separate skin mesh. Eye view hides only the local head and neck.
 
-Mix team wool, Alpine knit, glacier fleece, oatmeal rib or ochre stripes with indigo twill, sand or lichen canvas or a graphite shell. The Alpine colours follow the seat. Cuffs, collar and forearms follow the top, and knee panels and hems follow the trousers. A change recolours just those panels on the local climber, using the original fit, folds and shared relief. The partner keeps their own colours.
+Mix team wool, Alpine knit, glacier fleece, oatmeal rib or ochre stripes with indigo twill, sand or lichen canvas or a graphite shell. The host wears fir green and the guest wears rust by default. The Alpine colours follow the seat. The oatmeal ribs fade before the sleeve changes direction. Cuffs, collar and forearms follow the top, and knee panels and hems follow the trousers. A change recolours just those panels on the local climber, using the original fit, folds and shared relief. The partner keeps their own colours.
 
 Hover over your climber to see the hidden parts of your hands through your body. A fine warm contour fades in over 0.18 seconds, follows the posed fingers and tapers at the wrist. It never paints over exposed skin on the hands, granite or the other climber. During hover the local body marks its pixels in the scene target's unused alpha channel without changing the garment's blend mode. Each potentially covered hand uses two depth-tested silhouettes sharing the existing skin and bones, shading the interior slightly on light fabrics before lighting the edge. These draws turn off immediately when the pointer leaves or a grab starts.
 
@@ -22,6 +22,7 @@ On a steady hold a single finger occasionally readjusts by a few millimetres. St
 - `src/features/climber/index.ts`: Public entry points for other features and the pitch.
 - `src/features/climber/outline.ts`: Trace occluded fingers only on pixels covered by the local climber.
 - `src/features/climber/tests/hands.test.ts`: Verify finger spans, palm contact, load response, cam pinch, shoulder drops and cuff fit.
+- `src/features/climber/tests/sleeves.test.ts`: Check each armhole edge, seam length, shading and skin coverage in motion.
 - `src/features/climber/tests/wardrobe.test.ts`: Check breathing displacement, seam normals, shoulder continuity and independent garment changes.
 - `src/features/climber/wardrobe.ts`: Dress the climber and fit sleeves and trousers around bent joints.
 - `src/features/climber/wardrobe/cuffs.ts`: Join the sleeve and wrist with hollow ribbing.
@@ -29,4 +30,4 @@ On a steady hold a single finger occasionally readjusts by a few millimetres. St
 - `src/features/climber/wardrobe/outfits.ts`: Define garment choices, seat colours and dyes for yarn, trim and reinforced panels.
 - `src/features/climber/wardrobe/shoes.ts`: Fit climbing rubber, heels and straps to each foot.
 - `src/features/climber/wardrobe/weave.ts`: Bake reusable cloth relief, wear and stitching; dye live textures in place.
-- `src/features/climber/wardrobe/yoke.ts`: Blend the sleeve cap and upper back normals around each moving shoulder.
+- `src/features/climber/wardrobe/yoke.ts`: Cut the armholes and fit each sleeve cap from its sewn edge to the upper arm.
