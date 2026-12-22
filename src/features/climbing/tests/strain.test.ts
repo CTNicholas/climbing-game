@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
 import type { Limb } from '../../../core/rig'
-import { rock, station } from '../../../../tests/granite'
+import { rock, splitPillar, stationFor } from '../../../../tests/granite'
 import { Belay } from '../../rope'
 import { Climb, step } from '../climb'
 import { lower, upper } from '../anatomy'
+import { Steering } from '../steering'
 
-function stance() {
-  const climb = new Climb(rock, new Belay(rock.height, station))
+function stance(wall = rock) {
+  const climb = new Climb(wall, new Belay(wall.height, stationFor(wall)))
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) climb.tick()
   }
@@ -19,6 +20,24 @@ function stance() {
   }
   run(180)
   return { climb, run, release }
+}
+
+function loseBalance(rescue: 1 | 2, wall = rock) {
+  const { climb, run, release } = stance(wall)
+  const hold = climb.supports[rescue].patch!
+  if (rescue === 1) release(0)
+  else {
+    release(2)
+    run(100)
+    release(3)
+  }
+  run(100)
+  if (rescue === 2) {
+    const hand = climb.supports[0]
+    hand.set({ ...hand.patch!, purchase: 0.45 })
+  }
+  release(1)
+  return { climb, run, hold }
 }
 
 test('load on a poor grip makes only that arm tremble around a fixed fingertip, easing when unloaded', () => {
@@ -88,26 +107,15 @@ test('a weak hand can wobble through a long opposite reach while the shoes take 
   }
 })
 
-test('a forced slip warns with a visible limb tremor before the shot tightens, then fades on the rope', () => {
+test('a forced slip gives nearly two seconds of warning, with a short final surge that fades on the rope', () => {
   for (const feet of [true, false]) {
-    const { climb, run, release } = stance()
-    if (feet) release(0)
-    else {
-      release(2)
-      run(100)
-      release(3)
-    }
-    run(100)
-    if (!feet) {
-      const hand = climb.supports[0]
-      hand.set({ ...hand.patch!, purchase: 0.45 })
-    }
-    release(1)
+    const { climb, run } = loseBalance(feet ? 1 : 2)
     const released = climb.time
     const p = climb.pose
     const limb = p.limbs[feet ? 3 : 0]
     let shaky = 0,
       warning = 0,
+      urgent = 0,
       peak = 0
     for (let k = 0; k < 360 && !climb.falls; k++) {
       climb.tick()
@@ -115,15 +123,16 @@ test('a forced slip warns with a visible limb tremor before the shot tightens, t
         assert.ok(shaky >= 0.08)
         warning += step
       }
+      if (p.panic > 0.8) urgent += step
       if (limb.contact && limb.strain > 0.18) shaky += step
       peak = Math.max(peak, p.panic)
     }
     assert.equal(climb.falls, 1)
     const delay = climb.time - released
-    assert.ok(delay > 1 && delay < 1.18, `fell after ${delay}s on ${feet ? 'two feet' : 'one hand'}`)
+    assert.ok(delay > 2.35 && delay < 2.55, `fell after ${delay}s on ${feet ? 'two feet' : 'one hand'}`)
     assert.ok(
-      shaky >= 0.42 && warning > 0.58 && warning < 0.85 && peak > 0.8,
-      JSON.stringify({ feet, shaky, warning, peak }),
+      shaky >= 1.9 && warning > 1.8 && warning < 2.1 && urgent > 0.35 && urgent < 0.64 && peak > 0.95,
+      JSON.stringify({ feet, shaky, warning, urgent, peak }),
     )
     assert.ok(p.limbs.every((a) => a.strain === 0))
     run(170)
@@ -149,13 +158,13 @@ test('a sound one-arm hang can ride out the initial jolt without a false fall wa
   assert.equal(climb.falls, 0)
 })
 
-test('a late reach can still save the stance almost a second after the last hand comes off', () => {
+test('a late reach can still save the stance more than two seconds after the last hand comes off', () => {
   const { climb, run, release } = stance()
   const hold = climb.supports[1].patch!
   release(0)
   run(60)
   release(1)
-  run(60)
+  run(216)
   climb.lift(1)
   climb.aim(1, hold)
   climb.place(1)
@@ -165,6 +174,56 @@ test('a late reach can still save the stance almost a second after the last hand
   run(120)
   assert.ok(hand.contact && hand.tip.equals(hold.point) && left.contact && right.contact)
   assert.equal(climb.falls, 0)
+})
+
+test('after a full second to react to the warning, a hand or foot can still reach a rescue hold on either wall', () => {
+  for (const wall of [rock, splitPillar()]) {
+    for (const rescue of [1, 2] as const) {
+      const { climb, run, hold } = loseBalance(rescue, wall)
+      const input = new Steering(climb)
+      run(66)
+      assert.ok(climb.pose.panic > 0.15)
+      run(126)
+      const where = `${wall.face}, limb ${rescue}`
+      assert.equal(climb.status, 'climbing', where)
+      assert.ok(climb.pose.panic > 0.25 && !climb.pose.limbs[rescue].contact)
+      input.select(rescue)
+      assert.ok(input.point(hold))
+      run(32)
+      assert.ok(input.release(true))
+      run(360)
+      assert.equal(climb.falls, 0, where)
+      const planted = climb.pose.limbs[rescue]
+      assert.ok(planted.contact && planted.tip.equals(hold.point) && planted.load > 0, where)
+      assert.ok(climb.pose.limbs[rescue === 1 ? 3 : 0].contact, where)
+      assert.ok(climb.pose.panic < 0.01 && climb.status === 'climbing', where)
+    }
+  }
+})
+
+test('easing a hard right lean saves the same weak hand and left shoe without a new move', () => {
+  const { climb, run, release } = stance()
+  const grip = rock.contact(0.56, 1.323, false)
+  const foot = climb.supports[2].patch!
+  climb.lift(1)
+  climb.aim(1, grip)
+  climb.place(1)
+  run(72)
+  release(0)
+  run(72)
+  release(3)
+  run(72)
+  climb.lean.x = 1
+  run(200)
+  assert.ok(climb.pose.panic > 0.4 && climb.pose.limbs[1].contact)
+  climb.lean.x = 0
+  run(420)
+  const [, hand, shoe] = climb.pose.limbs
+  assert.ok(hand.contact && hand.tip.equals(grip.point))
+  assert.ok(shoe.contact && shoe.tip.equals(foot.point))
+  assert.equal(climb.pose.panic, 0)
+  assert.equal(climb.falls, 0)
+  assert.equal(climb.moves, 1)
 })
 
 test('regaining a hand before the toes slip clears the warning and rescues the stance', () => {

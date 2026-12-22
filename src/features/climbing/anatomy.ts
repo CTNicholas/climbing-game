@@ -11,8 +11,10 @@ const { max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]
 export const lower = [0.264, 0.264, 0.423, 0.423]
 export const reach = [0.572, 0.572, 0.856, 0.856]
+export const shoeSpeed = 2
 const folded = [0.161, 0.161, 0.287, 0.287]
 const footDrop = 0.11
+const heelSpan = 0.177
 
 const q = new Quaternion(),
   rotation = new Euler()
@@ -58,6 +60,7 @@ export class Anatomy {
   private sideBend = 0
   private readonly poles = limbs.map((i) => new Vector3(side(i), i < 2 ? -0.8 : 0, 0.06).normalize())
   private readonly wrists = [new Vector3(), new Vector3()]
+  private readonly heels = [0, 0]
   private readonly previous = new Vector3()
   constructor(private readonly h: RockHeight) {}
 
@@ -124,14 +127,22 @@ export class Anatomy {
       }
       out.copy(tip).add(offset)
     } else {
-      let dx = clamp((a.root.x - tip.x) * 0.265 - 0.008 * s, -0.143, 0.143)
-      let heel = sqrt(0.177 ** 2 - dx * dx)
-      const clearance = tip.z + 0.5 * heel - this.h(tip.x + 0.5 * dx, tip.y + 0.037)
-      if (clearance < 0.026) {
-        dx -= Math.sign(dx) * min(Math.abs(dx), 1.3 * (0.026 - clearance))
-        heel = sqrt(0.177 ** 2 - dx * dx)
+      let turn = clamp((a.root.x - tip.x) * 0.265 - 0.008 * s, -0.143, 0.143)
+      let clear = 0
+      for (let k = 0; k < 6; k++) {
+        const dx = k ? (clear + turn) * 0.5 : turn
+        const heel = sqrt(heelSpan ** 2 - dx * dx)
+        if (
+          tip.z + 0.5 * heel < this.h(tip.x + 0.5 * dx, tip.y + 0.037) + 0.026 ||
+          tip.z + heel < this.h(tip.x + dx, tip.y + 0.074) + 0.04
+        ) {
+          turn = dx
+        } else {
+          clear = dx
+          if (!k) break
+        }
       }
-      out.set(tip.x + dx, tip.y + 0.074, tip.z + heel)
+      out.set(tip.x + clear, tip.y + 0.074, tip.z + sqrt(heelSpan ** 2 - clear * clear))
     }
     return out
   }
@@ -262,6 +273,29 @@ export class Anatomy {
     const x = this.toeX(i, at.x)
     const y = min(at.y, this.maxToeHeight(i, x))
     return out.set(x, y, x === at.x && y === at.y ? at.z : this.h(x, y))
+  }
+
+  advanceShoe(i: Limb, velocity: Vector3, dt: number, landing: boolean) {
+    const { end, root, tip } = this.pose.limbs[i]
+    if (!landing) {
+      const distance = towards.subVectors(end, root).addScaledVector(velocity, dt).length()
+      const correction = clamp(distance, folded[i] + 0.012, reach[i] - 0.008) - distance
+      if (correction)
+        velocity.addScaledVector(towards, correction / (distance * dt)).clampLength(0, shoeSpeed)
+    }
+    const x = tip.x + velocity.x * dt
+    const y = tip.y + velocity.y * dt
+    const dx = end.x - tip.x
+    const dz = end.z - tip.z
+    const floor = max(
+      this.h(x, y) + (landing ? 0 : 0.012),
+      this.h(x + 0.5 * dx, y + 0.037) + 0.012 - 0.5 * dz,
+      this.h(x + dx, y + 0.074) + 0.024 - dz,
+    )
+    const rise = (floor - tip.z) / dt
+    if (rise > shoeSpeed) velocity.set(0, 0, shoeSpeed)
+    else velocity.z = max(velocity.z, rise)
+    tip.addScaledVector(velocity, dt)
   }
 
   project(position: Vector3, supports?: readonly Support[]) {
@@ -416,7 +450,14 @@ export class Anatomy {
         const w = this.wrists[i]
         c.end.z = max(c.end.z, this.h(c.end.x - w.x, c.end.y - w.y) + w.z + 0.012)
       } else this.joint(i, c.tip, c.end, braced)
-      if (hand && !c.hang) {
+      if (!hand) {
+        const heel = this.heels[i - 2]
+        const yaw = Math.atan2(c.end.x - c.tip.x, c.end.z - c.tip.z)
+        const turn = dt ? clamp(yaw, heel - 7 * dt, heel + 7 * dt) : yaw
+        this.heels[i - 2] = turn
+        c.end.x = c.tip.x + heelSpan * sin(turn)
+        c.end.z = c.tip.z + heelSpan * Math.cos(turn)
+      } else if (!c.hang) {
         const wrist = this.wrists[i]
         offset.subVectors(c.end, c.tip)
         if (draw?.hand === i && draw.atBelt) offset.lerp(palm.set(s * 0.11, 0.107, 0.032), draw.atBelt)

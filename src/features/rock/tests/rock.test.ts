@@ -3,9 +3,11 @@ import test from 'node:test'
 import sharp from 'sharp'
 import { DoubleSide, OrthographicCamera, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import { rock } from '../../../../tests/granite'
+import { rock, splitPillar } from '../../../../tests/granite'
 
 type Sample = { x: number; y: number; purchase: number; grip: string; point: Vector3 }
+
+const pillar = splitPillar()
 
 function surveySamples() {
   let best: Sample | null = null
@@ -144,6 +146,57 @@ test('a fingertip shelf is a real rise on the visible triangles, with blank ston
   assert.ok(rise > 0.012 && rise < 0.04, `rise ${rise}`)
   assert.ok(ledge.point.distanceTo(from(1.594)) < 1e-5)
   assert.ok(rock.contact(0.198, 1.66, false).purchase < 0.16)
+})
+
+test('a hand gets the shelf at the lip under its pads, not on the smooth face just below it', () => {
+  for (const wall of [rock, pillar]) {
+    for (const [x, lip, below] of [
+      [0.225, 1.594, 1.577],
+      [0.225, 1.594, 1.573],
+      [0.335, 1.338, 1.314],
+    ]) {
+      const depth = (y: number) => wall.ray(new Ray(new Vector3(x, y, 1), new Vector3(0, 0, -1)))!.point.z
+      const rise = (y: number) => depth(y - 0.009) - depth(y + 0.009)
+      assert.ok(rise(lip) > 0.02 && rise(below) < 0.003)
+      const shelf = wall.contact(x, lip, false)
+      const flat = wall.contact(x, below, false)
+      assert.ok(shelf.purchase > 0.75 && (shelf.grip === 'crimp' || shelf.grip === 'ledge'))
+      assert.ok(flat.purchase < 0.44, `${wall.face} ${x}, ${below}: ${flat.grip} ${flat.purchase}`)
+      assert.ok(Math.abs(flat.point.z - depth(below)) < 0.00001)
+      assert.equal(flat.point.y, below)
+    }
+  }
+})
+
+test('a deep hand jam belongs to the slot and not to the smooth rock beside it', () => {
+  const jam = rock.contact(-0.28, 1.052, false)
+  const beside = rock.contact(-0.256, 1.052, false)
+  assert.ok(beside.point.z - jam.point.z > 0.03)
+  assert.ok(jam.grip === 'jam' && jam.purchase >= 0.81)
+  assert.ok(beside.grip !== 'jam' && beside.purchase < 0.44)
+})
+
+test('the steep unbroken side of the blade takes a flat palm, not a jam', () => {
+  const x = 0.916
+  for (const y of [1.296, 1.306, 1.316, 1.326, 1.336]) {
+    const { point, purchase, grip } = pillar.contact(x, y, false)
+    assert.ok(pillar.height(x - 0.024, y) < point.z - 0.05)
+    assert.ok(pillar.height(x + 0.024, y) > point.z + 0.05)
+    assert.equal(grip, 'none')
+    assert.ok(purchase < 0.16)
+  }
+})
+
+test('a narrow upturned rim still catches the fingers when the stone above it projects forward again', () => {
+  for (const wall of [rock, pillar]) {
+    const h = wall.height
+    const x = 0.5,
+      y = 1.316
+    assert.ok(h(x, y - 0.009) - h(x, y + 0.009) > 0.019)
+    assert.ok(h(x, y + 0.022) - h(x, y) > 0.03)
+    assert.ok(wall.contact(x, y, false).purchase > 0.8)
+    assert.ok(wall.contact(0.56, 1.323, false).purchase < 0.44)
+  }
 })
 
 function traceRim(samples: number, height: (along: number, across: number) => number) {

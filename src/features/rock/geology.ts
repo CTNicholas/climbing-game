@@ -390,19 +390,30 @@ export class Granite {
     const ml = h(x - 0.024, y),
       mr = h(x + 0.024, y)
     const normal = new Vector3(clamp(l - r, -0.11, 0.11), clamp(b - t, -0.104, 0.104), 0.115).normalize()
-    const recess = max(0, min(l, r) - min(ml, mr, z))
+    const bottom = min(ml, mr, z)
+    const recess = max(0, min(l, r) - (foot ? bottom : max(bottom, z - 0.007)))
     const across = max(max(l, ml, z) - min(l, ml, z), max(r, mr, z) - min(r, mr, z))
-    const jam = max(ramp(0.012, 0.041, recess), 0.53 * ramp(0.039, 0.08, across))
+    const sideSlope = min(z - min(ml, mr), max(ml, mr) - z)
+    const padContact = foot ? 1 : ramp(0.048, 0.024, sideSlope)
+    const jam = max(ramp(0.012, 0.041, recess), 0.53 * ramp(0.039, 0.08, across) * padContact)
     const up = h(x, y - 0.015) - h(x, y + 0.023)
-    const slope =
+    let slope =
       0.56 * up +
       0.22 * (b - t) +
       0.15 *
         (h(x - 0.021, y - 0.02) - h(x - 0.021, y + 0.022) + h(x + 0.021, y - 0.02) - h(x + 0.021, y + 0.022))
+    if (!foot) {
+      const middle = max(0, h(x, y - 0.009) - h(x, y + 0.009))
+      const pad = (u: number) => max(0, h(u, y - 0.018) - h(u, y))
+      const sides = 0.5 * (pad(x - 0.021) + pad(x + 0.021))
+      slope = clamp(slope, 0.9 * min(middle, sides), 0.005 + middle + sides)
+    }
     const edge = ramp(0.0025, 0.022, slope)
     const roughness = clamp((abs(z - (ml + mr) * 0.5) + abs(z - 0.5 * (b + t))) * 43)
     const friction = (foot ? 0.83 : 0.54) + 0.205 * roughness
-    const purchase = clamp(max(jam, edge, 0.16 * roughness) + (foot ? 0.42 + 0.085 * normal.y : 0.04))
+    const purchase = clamp(
+      max(jam, edge, 0.16 * roughness * padContact) + (foot ? 0.42 + 0.085 * normal.y : 0.04),
+    )
     const grip: Grip = foot
       ? jam > 0.52
         ? 'jam'

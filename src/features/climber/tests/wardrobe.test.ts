@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DataTexture, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three'
+import {
+  DataTexture,
+  Group,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Raycaster,
+  Vector3,
+} from 'three'
 import { Pose } from '../../../core/rig'
 import { Wardrobe } from '../wardrobe'
 import { Loft } from '../wardrobe/loft'
@@ -52,6 +60,176 @@ test('the two climbers wear distinct wool across the body, sleeves and cuffs wit
     assert.deepEqual(a.normalMap.image.data, b.normalMap.image.data)
     assert.equal(a.geometry.getAttribute('position').count, b.geometry.getAttribute('position').count)
   }
+})
+
+function cloth(kit: Wardrobe, name: string) {
+  const panel = kit.group.getObjectByName(name)
+  assert.ok(panel instanceof Mesh && panel.material instanceof MeshStandardMaterial)
+  assert.ok(panel.material.map instanceof DataTexture)
+  return panel.material.map
+}
+
+function swatch(map: DataTexture, start: number, end: number) {
+  const { data, width, height } = map.image
+  assert.ok(data)
+  const rgb = [0, 0, 0]
+  let samples = 0
+  for (let y = Math.floor(height * start); y < height * end; y += 2) {
+    for (let x = 1; x < width; x += 3) {
+      const i = (x + width * y) * 4
+      for (let channel = 0; channel < 3; channel++) rgb[channel] += data[i + channel]
+      samples++
+    }
+  }
+  return rgb.map((value) => value / samples)
+}
+
+function plainShoulder(body: DataTexture, sleeve: DataTexture) {
+  const cap = swatch(sleeve, 0.03, 0.21)
+  for (let v = 0.55; v < 0.88; v += 0.02) {
+    const shoulder = swatch(body, v, v + 0.02)
+    assert.ok(
+      shoulder.every((channel, i) => Math.abs(channel - cap[i]) < 10),
+      `abrupt shoulder join at ${v}: ${shoulder} against ${cap}`,
+    )
+  }
+}
+
+test('the whole shoulder matches the sleeve even where the raised arm crosses the back', () => {
+  for (const guest of [false, true]) {
+    const kit = new Wardrobe(guest)
+    const torso = cloth(kit, guest ? 'Madder • stranded wool' : 'Fir • stranded wool')
+    plainShoulder(torso, cloth(kit, 'Set-in sleeves'))
+  }
+})
+
+test('light rolls across the upper back into either sleeve as the elbows lift and lower', () => {
+  const kit = new Wardrobe()
+  const body = kit.group.getObjectByName('Fir • stranded wool')!
+  const sleeves = kit.group.getObjectByName('Set-in sleeves')!
+  const pose = new Pose()
+  pose.chest.set(0, 0.425, 0)
+  pose.neck.set(0, 0.55, -0.018)
+  const ray = new Raycaster()
+  for (const high of [false, true]) {
+    for (const i of [0, 1]) {
+      const side = i ? 1 : -1
+      const arm = pose.limbs[i]
+      arm.root.set(side * (high ? 0.163 : 0.179), high ? 0.504 : 0.452, high ? -0.051 : -0.038)
+      arm.bend.set(side * 0.185, high ? 0.602 : 0.268, high ? -0.345 : -0.288)
+      arm.end.set(side * 0.18, high ? 0.815 : 0.492, -0.45)
+      arm.tip.set(side * 0.19, arm.end.y + 0.12, -0.5)
+    }
+    kit.update(pose, 0, [new Vector3(-1, 0, 0), new Vector3(1, 0, 0)])
+    for (const side of [-1, 1]) {
+      for (const y of [0.47, high ? 0.49 : 0.41]) {
+        const surface = (x: number) => {
+          ray.ray.origin.set(x * side, y, 0.3)
+          return ray.intersectObjects([body, sleeves])[0]
+        }
+        let inside = 0.12,
+          outside = 0.21
+        for (let i = 0; i < 7; i++) {
+          const x = (inside + outside) / 2
+          if (surface(x).object === body) inside = x
+          else outside = x
+        }
+        const a = surface(inside),
+          b = surface(outside)
+        assert.ok(a.object === body && b.object === sleeves && a.point.distanceTo(b.point) < 0.006)
+        const angle = a.normal!.angleTo(b.normal!)
+        assert.ok(angle < 0.19, `shoulder ${side} at ${y}: ${(angle * 180) / Math.PI} degrees`)
+      }
+    }
+  }
+})
+
+test('the oatmeal ribs fade into plain wool before the fabric changes direction at the shoulder', () => {
+  const kit = new Wardrobe()
+  kit.wear({ top: 'oat', trousers: 'indigo' })
+  function contrast(map: DataTexture, start: number, end: number) {
+    const { data, width, height } = map.image
+    assert.ok(data)
+    const first = Math.round(height * start)
+    const last = Math.round(height * end)
+    let sum = 0,
+      squares = 0
+    for (let x = 0; x < width; x++) {
+      let column = 0
+      for (let y = first; y < last; y++) column += data[(y * width + x) * 4]
+      column /= last - first
+      sum += column
+      squares += column ** 2
+    }
+    return Math.sqrt(squares / width - (sum / width) ** 2)
+  }
+  const body = cloth(kit, 'Fir • stranded wool')
+  const sleeves = cloth(kit, 'Set-in sleeves')
+  assert.ok(contrast(body, 0.57, 0.83) < 12 && contrast(body, 0.215, 0.43) > 14)
+  assert.ok(contrast(sleeves, 0.025, 0.215) < 12 && contrast(sleeves, 0.57, 0.82) > 14)
+})
+
+test('changing a top keeps the trousers and partner intact and puts the Alpine band below the armholes', () => {
+  const kit = new Wardrobe()
+  const partner = new Wardrobe(true)
+  const body = cloth(kit, 'Fir • stranded wool')
+  const sleeves = cloth(kit, 'Set-in sleeves')
+  const cuffs = cloth(kit, 'Turned wool cuffs')
+  const legs = cloth(kit, 'Twill • articulated legs')
+  const red = cloth(partner, 'Madder • stranded wool')
+  const before = swatch(body, 0.25, 0.48)
+  const partnerBefore = swatch(red, 0.25, 0.48)
+  const legVersion = legs.version
+  const cuffBefore = swatch(cuffs, 0.26, 0.63)
+  kit.wear({ top: 'alpine', trousers: 'indigo' })
+  plainShoulder(body, sleeves)
+  const band = swatch(body, 0.25, 0.48)
+  assert.ok(band[0] > before[0] + 35 && band[1] > before[1] + 25)
+  assert.notDeepEqual(swatch(cuffs, 0.26, 0.63), cuffBefore)
+  assert.deepEqual(swatch(red, 0.25, 0.48), partnerBefore)
+  const version = body.version
+  kit.wear({ top: 'alpine', trousers: 'indigo' })
+  assert.equal(body.version, version)
+  for (const top of ['glacier', 'oat', 'ochre'] as const) {
+    kit.wear({ top, trousers: 'indigo' })
+    plainShoulder(body, sleeves)
+    const [r, g, b] = swatch(body, 0.62, 0.78)
+    if (top === 'glacier') {
+      assert.ok(b > r + 60 && b > g)
+      assert.ok(swatch(sleeves, 0.75, 0.86)[2] < b - 30)
+    } else if (top === 'oat') assert.ok(r > 165 && b > 125)
+    else assert.ok(r > g && g > b && swatch(body, 0.3, 0.43)[0] < r - 20)
+  }
+  assert.equal(legs.version, legVersion)
+  kit.wear()
+  assert.deepEqual(swatch(body, 0.25, 0.48), before)
+  assert.deepEqual(swatch(cuffs, 0.26, 0.63), cuffBefore)
+})
+
+test('trousers change from waist to ankle, with reinforced knees, without redressing the upper body', () => {
+  const kit = new Wardrobe(true)
+  const body = cloth(kit, 'Madder • stranded wool')
+  const seat = cloth(kit, 'Twill • seat')
+  const legs = cloth(kit, 'Twill • articulated legs')
+  const indigo = swatch(legs, 0.22, 0.34)
+  const rust = body.version
+  for (const trousers of ['sand', 'lichen', 'graphite'] as const) {
+    kit.wear({ top: 'team', trousers })
+    const thigh = swatch(legs, 0.22, 0.34)
+    const hip = swatch(seat, 0.22, 0.34)
+    const knee = swatch(legs, 0.47, 0.51)
+    assert.ok(thigh.every((value, j) => Math.abs(value - hip[j]) < 19))
+    assert.ok(swatch(legs, 0.96, 0.99)[1] < thigh[1] - 9)
+    if (trousers === 'sand') assert.ok(thigh[0] > 145 && thigh[1] > thigh[2])
+    else if (trousers === 'lichen') assert.ok(thigh[1] > thigh[0] && knee[1] < thigh[1] - 12)
+    else assert.ok(thigh[0] < 64 && thigh[2] < indigo[2] - 8)
+    const dyed = legs.version
+    kit.wear({ top: 'team', trousers })
+    assert.equal(legs.version, dyed)
+  }
+  kit.wear()
+  assert.deepEqual(swatch(legs, 0.22, 0.34), indigo)
+  assert.equal(body.version, rust)
 })
 
 function legacyNormals(loft: Loft) {

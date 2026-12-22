@@ -4,13 +4,15 @@ import { browserRun } from '../../tools/views.mjs'
 
 async function reach(page, state, index, x, y) {
   const limb = (await state()).limbs[index]
-  const [u, v] = await page.evaluate(([x, y]) => window.pitch.project(x, y), [x, y])
-  await page.mouse.move(limb.pixel[0], limb.pixel[1])
+  const project = (p) => page.evaluate(([x, y]) => window.pitch.project(x, y), p)
+  const [u, v] = await project([x, y])
+  const [fromX, fromY] = index < 2 ? await project(limb.tip) : limb.pixel
+  await page.mouse.move(fromX, fromY)
   await page.mouse.down()
   await page.mouse.move(u, v, { steps: 3 })
 }
 
-test('one, two or three strokes briefly show hold quality beside the landed limb, never while aiming', async () => {
+test('three bars briefly show hold quality after landing, with all three empty on a poor grip', async () => {
   const path = process.env.EVIDENCE ?? '.work/e2e'
   await browserRun(
     1280,
@@ -18,8 +20,10 @@ test('one, two or three strokes briefly show hold quality beside the landed limb
     async ({ page, state, key, seconds, shot }) => {
       const marks = page.getByRole('img', { name: /hold/i })
       for (const [i, x, y, quality, count] of [
-        [1, 0.56, 1.323, 'poor', 1],
-        [0, -0.222, 1.525, 'medium', 2],
+        [1, 0.47, 1.44, 'poor', 0],
+        [0, 0.48, 1.54, 'medium', 2],
+        [1, 0.56, 1.323, 'good', 3],
+        [0, -0.222, 1.525, 'good', 3],
         [2, -0.4, 0.47, 'good', 3],
       ]) {
         await key('r')
@@ -35,13 +39,22 @@ test('one, two or three strokes briefly show hold quality beside the landed limb
         const cue = await marks.evaluate((el, i) => {
           const [x, y] = window.pitch.project(...window.pitch.read().limbs[i].tip)
           const box = el.getBoundingClientRect()
+          const bars = [...el.children].map((bar) => getComputedStyle(bar))
           return {
-            lit: [...el.children].filter((bar) => Number(getComputedStyle(bar).opacity) > 0.7).length,
+            lit: bars.filter((bar) => bar.backgroundColor !== 'rgba(0, 0, 0, 0)' && Number(bar.opacity) > 0.7)
+              .length,
+            hollow: bars.filter(
+              (bar) =>
+                bar.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+                parseFloat(bar.borderWidth) > 0 &&
+                Number(bar.opacity) > 0.7,
+            ).length,
             distance: Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y),
             opacity: Number(getComputedStyle(el).opacity),
           }
         }, i)
         assert.equal(cue.lit, count)
+        if (quality === 'poor') assert.equal(cue.hollow, 3)
         assert.ok(cue.distance > 18 && cue.distance < 58 && cue.opacity > 0.8, JSON.stringify(cue))
         await shot(`${path}/hold-${quality}`)
         await seconds(0.85)
@@ -80,7 +93,7 @@ test('one release at the edge of reach leaves a resting hand and frees the point
   )
 })
 
-test('losing both hands gives a brief peripheral warning before the feet slip, without moving the camera', async () => {
+test('the peripheral warning leaves time to regrip, then an unanswered slip ends on the rope without camera shake', async () => {
   const path = process.env.EVIDENCE ?? '.work/e2e'
   await browserRun(
     1280,
@@ -105,9 +118,24 @@ test('losing both hands gives a brief peripheral warning before the feet slip, w
         return total / 10_000
       }
       const baseline = await page.evaluate(peripheral)
-      await reach(page, state, 1, 0.38, 1.53)
-      await seconds(0.15)
+      const leaveLedge = async () => {
+        await reach(page, state, 1, 0.38, 1.53)
+        await seconds(0.15)
+        await page.mouse.up()
+      }
+      await leaveLedge()
+      await page.waitForFunction(() => window.pitch.read().panic > 0.15, undefined, { timeout: 5000 })
+      await seconds(1.05)
+      const slipping = await state()
+      assert.ok(slipping.panic > 0.4 && !slipping.falls && !slipping.limbs[1].on)
+      const [x, y] = calm.limbs[1].tip
+      await reach(page, state, 1, x, y)
+      await seconds(0.16)
       await page.mouse.up()
+      await seconds(1.2)
+      const saved = await state()
+      assert.ok(saved.limbs[1].on && saved.limbs[1].load > 0 && !saved.falls && saved.panic < 0.01)
+      await leaveLedge()
       await page.waitForFunction(() => window.pitch.read().panic > 0.65, undefined, { timeout: 5000 })
       const danger = await state()
       const dim = await page.evaluate(peripheral)

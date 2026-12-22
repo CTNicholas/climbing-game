@@ -2,6 +2,28 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { browserRun } from '../../tools/views.mjs'
 
+async function slotLight() {
+  await new Promise(requestAnimationFrame)
+  const gl = document.querySelector('canvas').getContext('webgl2')
+  return [
+    [0.5, 1.33],
+    [0.53, 1.83],
+  ].map(([x, y]) => {
+    const [u, v] = window.pitch.project(x, y)
+    const pixels = new Uint8Array(64 * 28 * 4)
+    gl.readPixels(
+      Math.round(u) - 32,
+      innerHeight - Math.round(v) - 14,
+      64,
+      28,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      pixels,
+    )
+    return Array.from(pixels.filter((_, i) => i % 4 === 1))
+  })
+}
+
 test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bare wall', async () => {
   const path = process.env.EVIDENCE ?? '.work/e2e'
   await browserRun(
@@ -23,6 +45,8 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
       await seconds(1)
       assert.ok((await state()).limbs.every((c) => c.on && c.cam === null))
       await key('g')
+      await seconds(0.28)
+      const dark = await page.evaluate(slotLight)
       await seconds(1)
       const aim = async (x, y) => {
         const [u, v] = await page.evaluate(([x, y]) => window.pitch.project(x, y), [x, y])
@@ -32,6 +56,10 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
       await aim(0.21, 1.56)
       const before = await state()
       assert.equal(before.gear.length, 0)
+      const lit = await page.evaluate(slotLight)
+      const brighter = (i) => lit[i].filter((v, k) => v - dark[i][k] > 18).length
+      assert.ok(brighter(0) > 220 && brighter(1) < 35, `crack: ${brighter(0)}, plain stone: ${brighter(1)}`)
+      await shot(`${path}/cam-options`)
       await aim(0.39, 1.35)
       const ready = await state()
       assert.ok(ready.limbs[1].tip[0] > before.limbs[1].tip[0] + 0.09)

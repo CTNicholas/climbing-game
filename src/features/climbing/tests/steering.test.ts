@@ -238,6 +238,8 @@ test('two sound footholds give time to finish a reach with the other palm restin
   input.select(1)
   input.point(ledge)
   run(600)
+  assert.ok(!game.falls && game.pose.panic > 0.85, 'the warning follows the braced reach')
+  run(30)
   assert.equal(game.falls, 1, 'a resting palm is not a permanent handhold')
 })
 

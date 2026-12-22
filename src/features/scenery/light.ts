@@ -17,6 +17,7 @@ import {
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
+  type Object3D,
   type PerspectiveCamera,
 } from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
@@ -253,6 +254,20 @@ export class Daylight {
 
     aimShadow(sun, direction, at)
     return wind
+  }
+
+  async prepare(model: Object3D, camera: PerspectiveCamera) {
+    const gl = this.renderer
+    const previous = gl.getRenderTarget()
+    gl.setRenderTarget(this.target)
+    let ready
+    try {
+      ready = gl.compileAsync(model, camera, this.scene)
+    } finally {
+      gl.setRenderTarget(previous)
+    }
+    await ready
+    for (const program of gl.info.programs ?? []) program.getUniforms()
   }
 
   draw(camera: PerspectiveCamera, wallFocus = 1) {

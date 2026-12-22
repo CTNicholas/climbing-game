@@ -39,7 +39,8 @@ export class Support {
   }
 
   slips(losing: boolean, dt: number) {
-    this.slipping = clamp(this.slipping + dt * (losing ? 1 / 0.9 : -3.6))
+    const duration = this.patch ? 2.3 : 0.9
+    this.slipping = clamp(this.slipping + dt * (losing ? 1 / duration : -3.6))
     return this.slipping >= 1
   }
 
@@ -54,7 +55,7 @@ export class Support {
       tiring,
       ramp(0.12, 0.64, tipping),
       ramp(0.012, 0.21, this.overload) * 0.76,
-      ramp(0, 0.55, this.slipping),
+      ramp(0, 0.22, this.slipping),
     )
     a.strain += (target - a.strain) * (1 - exp(-dt * (target > a.strain ? 14 : 7)))
     if (a.strain < 0.001) a.strain = 0

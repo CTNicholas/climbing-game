@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { rock, station } from '../../../../tests/granite'
+import { rock, splitPillar, stationFor } from '../../../../tests/granite'
 import { Climb } from '../../climbing'
 import { Belay } from '../../rope'
 import { findCrack } from '../fit'
 import { Protection } from '../protection'
 
-function pitch(guest = false) {
-  const belay = new Belay(rock.height, station)
-  const game = new Climb(rock, belay)
+function pitch(guest = false, wall = rock) {
+  const belay = new Belay(wall.height, stationFor(wall))
+  const game = new Climb(wall, belay)
   game.reset(guest)
   const gear = new Protection(game, belay)
   const advance = (seconds = 1) => {
@@ -24,6 +24,51 @@ function pitch(guest = false) {
   advance()
   return { game, belay, gear, advance, place }
 }
+
+test('a cam reveals only usable lengths of crack once it leaves the belt, on both faces', () => {
+  for (const wall of [rock, splitPillar()]) {
+    const { game, gear, advance } = pitch(false, wall)
+    const near = (p: Vector3) => Math.hypot(p.x - 0.39, p.y - 1.35) < 0.05
+    assert.equal(gear.openCracks().length, 0)
+    assert.ok(gear.act('place', 1).ok)
+    for (let frame = 0; frame < 24; frame++) {
+      advance(1 / 60)
+      assert.equal(gear.openCracks().length, 0)
+    }
+    advance(0.6)
+    const slots = gear.openCracks()
+    assert.ok(slots.filter(near).length > 3, `${wall.face}: missing the horizontal slot`)
+    assert.ok(slots.every((p) => findCrack(wall.height, game.pose, [], 1, p)))
+    assert.strictEqual(gear.openCracks(), slots, 'a steady hand reuses the light mask')
+    const occupied = slots.find(near)!
+    gear.occupied = [occupied]
+    assert.ok(gear.openCracks().every((p) => Math.hypot(p.x - occupied.x, p.y - occupied.y) >= 0.145))
+    gear.occupied = []
+    assert.ok(gear.openCracks().some(near))
+    game.aim(1, wall.contact(occupied.x, occupied.y, false))
+    advance(0.35)
+    assert.ok(gear.act('place').ok)
+    assert.equal(gear.openCracks().length, 0)
+  }
+})
+
+test('a drawn left cam reveals the vertical slot and clears on lost support, cancellation or a drop', () => {
+  const { game, gear, advance } = pitch()
+  assert.ok(gear.act('place', 0).ok)
+  advance()
+  assert.ok(gear.openCracks().some((p) => Math.hypot(p.x + 0.25, p.y - 1.4) < 0.07))
+  game.pose.limbs[1].contact = false
+  assert.equal(gear.openCracks().length, 0)
+  game.pose.limbs[1].contact = true
+  game.cancelInput()
+  assert.equal(gear.openCracks().length, 0)
+  advance()
+  assert.ok(gear.act('place').ok)
+  advance()
+  assert.ok(gear.openCracks().length > 0)
+  game.letGo()
+  assert.equal(gear.openCracks().length, 0)
+})
 
 test('draw from the belt, aim freely, then fit only at the chosen crack or cancel without losing a cam', () => {
   const { game, gear, advance } = pitch()

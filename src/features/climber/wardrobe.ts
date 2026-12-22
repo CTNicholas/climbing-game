@@ -1,7 +1,9 @@
 import * as T from 'three'
 import type { Chain, Pose } from '../../core/rig'
 import { Loft } from './wardrobe/loft'
+import { teamKit, topDye, trouserDye, type Outfit } from './wardrobe/outfits'
 import { weave } from './wardrobe/weave'
+import { smoothYoke } from './wardrobe/yoke'
 import { Shoes } from './wardrobe/shoes'
 import { Cuffs } from './wardrobe/cuffs'
 
@@ -233,6 +235,14 @@ function ankle(skin: Loft, chain: Chain, side: number) {
 
 export class Wardrobe {
   readonly group = new T.Group()
+  private readonly fabric = {
+    body: weave('body'),
+    sleeve: weave('sleeve'),
+    seat: weave('seat'),
+    leg: weave('leg'),
+  }
+  private top?: Outfit['top']
+  private trousers?: Outfit['trousers']
   private readonly sweater: Loft
   private readonly sleeves: Loft
   private readonly cuffs: Cuffs
@@ -241,7 +251,7 @@ export class Wardrobe {
     return new Loft(
       this.group,
       guest ? 'Madder • stranded wool' : 'Fir • stranded wool',
-      weave('body', guest),
+      this.fabric.body.material,
       60,
       [
         [0.06, 0.147, 0.11, 0.4],
@@ -326,11 +336,11 @@ export class Wardrobe {
     [],
     2,
   )
-  private knitSleeves(guest: boolean) {
+  private knitSleeves() {
     return new Loft(
       this.group,
       'Set-in sleeves',
-      weave('sleeve', guest),
+      this.fabric.sleeve.material,
       44,
       [
         [-0.11, 0.008, 0.008, 0.53],
@@ -394,7 +404,7 @@ export class Wardrobe {
   private readonly seat = new Loft(
     this.group,
     'Twill • seat',
-    weave('seat'),
+    this.fabric.seat.material,
     44,
     [
       [-0.109, 0.0001, 0.0001, 0.4],
@@ -420,7 +430,7 @@ export class Wardrobe {
   private readonly legs = new Loft(
     this.group,
     'Twill • articulated legs',
-    weave('leg'),
+    this.fabric.leg.material,
     36,
     [
       [0, 0.036, 0.05, 0.41],
@@ -500,11 +510,27 @@ export class Wardrobe {
   )
   private readonly shoes = new Shoes(this.group)
 
-  constructor(guest = false) {
+  constructor(private readonly guest = false) {
     this.group.name = 'Wardrobe'
     this.sweater = this.knitBody(guest)
-    this.cuffs = new Cuffs(this.group, guest)
-    this.sleeves = this.knitSleeves(guest)
+    this.cuffs = new Cuffs(this.group)
+    this.sleeves = this.knitSleeves()
+    this.wear()
+  }
+
+  wear({ top, trousers }: Outfit = teamKit) {
+    if (this.top !== top) {
+      this.top = top
+      const colour = topDye(top, this.guest)
+      this.fabric.body.dye(colour)
+      this.fabric.sleeve.dye(colour)
+      this.cuffs.fabric.dye(colour)
+    }
+    if (this.trousers !== trousers) {
+      this.trousers = trousers
+      this.fabric.seat.dye(trouserDye[trousers])
+      this.fabric.leg.dye(trouserDye[trousers])
+    }
   }
 
   update(p: Pose, time: number, forearmAxes: readonly T.Vector3[]) {
@@ -523,6 +549,7 @@ export class Wardrobe {
     this.arms.finish(p.pelvis)
     this.cuffs.cloth.finish(p.pelvis)
     this.sleeves.finish(p.pelvis)
+    smoothYoke(this.sweater, this.sleeves, p)
     this.legs.finish(p.pelvis)
     this.ankles.finish(p.pelvis)
   }

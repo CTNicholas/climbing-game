@@ -1,11 +1,10 @@
 import * as T from 'three'
+import { clamp, ramp } from '../../../core/math'
+import type { Dye } from './outfits'
 
 const tau = Math.PI * 2
-const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const bell = (x: number) => 1 / (1 + x * x)
 
-const fir = [0x335445, 0x233e39, 0xb9a482, 0xe1d4b5, 0xa35937, 0xc8844e, 0x677969]
-const madder = [0x96442f, 0x632d29, 0xccaa81, 0xe8dec6, 0x294759, 0x588192, 0xb67146]
 const chart = [
   '1111111111111111',
   '2222222222222222',
@@ -66,11 +65,13 @@ const dimensions = {
   leg: [512, 896],
 }
 
-export function weave(part: keyof typeof dimensions, guest = false) {
-  const yarn = guest ? madder : fir
+type Panel = keyof typeof dimensions
+const fabrics: Partial<Record<Panel, ReturnType<typeof bake>>> = {}
+
+function bake(part: Panel) {
   const [w, h] = dimensions[part]
   const wool = part === 'body' || part === 'sleeve' || part === 'cuff'
-  const diffuse = new Uint8Array(w * h * 4),
+  const fabric = new Uint8ClampedArray(w * h * 4),
     normal = new Uint8Array(w * h * 4)
   const height = new Float32Array(w * h)
   let seed = 731
@@ -103,7 +104,8 @@ export function weave(part: keyof typeof dimensions, guest = false) {
       const fine = noise(),
         fuzz = mottling(u * 128, y / 4)
       const cloud = mottling(u * 16, y / 47) + mottling(u * 64, y / 19) * 0.55
-      let dye = wool ? yarn[0] : 0x27374c
+      let panel = 0,
+        yarn = 0
       let relief = fine * 0.22,
         gain = 1 + fuzz * 0.14 + cloud * 0.12,
         dust = fine * 15
@@ -120,6 +122,7 @@ export function weave(part: keyof typeof dimensions, guest = false) {
         dust += 12 * fuzz + 7 * fine + wear * Math.max(0, 4 + 27 * nap + 26 * cloud + 13 * fine)
       }
       if (part === 'cuff') {
+        panel = (v > 0.32 && v < 0.38) || (v > 0.405 && v < 0.43) ? 3 : 1
         const wale = u * ribs + 0.019 * Math.sin(9 * v + u * tau * 3) + 0.012 * fuzz
         const rib = Math.cos(wale * tau)
         const loop = Math.cos((v * 43 + 0.36 * Math.abs(((2 * wale + 1.5) % 1) - 0.5) + 0.037 * fuzz) * tau)
@@ -137,19 +140,18 @@ export function weave(part: keyof typeof dimensions, guest = false) {
         relief += wale * 0.15 + loop * 0.136
         gain += wale * 0.05 + loop * 0.064
         if (rib) {
+          panel = 1
           const cable = Math.cos(stitch * Math.PI + Math.PI * Math.floor(u * (body ? 352 : 128)))
           gain += cable * 0.119 - 0.065
           relief += cable * 0.47
         } else if (body) {
-          const row = Math.floor(
-            (course - 0.333 - 0.046 * lateral ** 2) * 316 + 0.39 * Math.abs(stitch - 0.5) + 0.36 * cloud,
-          )
-          if (row >= 0 && row < chart.length) {
-            const yarnId = Number(chart[row][(Math.floor(u * 352) + 8) % 16])
-            dye = yarn[yarnId]
-            relief += yarnId > 1 ? 0.27 : 0
-            gain *= 1 + 0.06 * fuzz
-          }
+          const line = course - 0.009 * lateral ** 2
+          panel = line < 0.17 ? 2 : line < 0.174 ? 3 : 0
+          const row = Math.floor((line - 0.181) * 316 + 0.39 * Math.abs(stitch - 0.5) + 0.36 * cloud)
+          if (row >= 0 && row < chart.length) yarn = Number(chart[row][(Math.floor(u * 352) + 8) % 16])
+        } else {
+          const line = v + 0.035 * lateral
+          panel = line > 0.641 ? 2 : line > 0.632 ? 3 : 0
         }
       } else {
         const twill = Math.sin((x + y * 1.33) * 1.57)
@@ -160,9 +162,16 @@ export function weave(part: keyof typeof dimensions, guest = false) {
           const knee = bell((v - 0.49) / 0.084) * clamp(0.56 + across)
           const wear = knee + outside * (0.7 * bell((v - 0.285) / 0.089) + 0.42 * bell((v - 0.95) / 0.061))
           dust += wear * Math.max(0, 15 + 53 * cloud + 24 * fuzz + fine * 27)
-          if (v > 0.38 + 0.025 * lateral && v < 0.61 - 0.023 * lateral) gain *= 0.95
-          if (v > 0.949) gain *= 0.85
+          if (v > 0.38 + 0.025 * lateral && v < 0.61 - 0.023 * lateral) {
+            gain *= 0.95
+            if (across > -0.14) panel = 2
+          }
+          if (v > 0.949) {
+            gain *= 0.85
+            panel = v < 0.955 ? 3 : 1
+          }
         } else {
+          if (v > 0.786) panel = 1
           gain += 0.14 * bell((v - 0.38) * 6)
         }
       }
@@ -170,8 +179,7 @@ export function weave(part: keyof typeof dimensions, guest = false) {
       const centreSeam = part === 'seat'
       let seam = (Math.asin(centreSeam ? Math.abs(lateral) : edge) * w) / tau
       if ((part === 'sleeve' || part === 'cuff') && lateral > 0) seam = w
-      if ((part === 'body' && v > 0.635) || (part === 'sleeve' && v > 0.89)) seam = w
-      if (part === 'sleeve') seam = Math.min(seam, h * Math.abs(v - 0.12 - 0.021 * across + 0.018 * lateral))
+      if ((part === 'body' && v > 0.53) || (part === 'sleeve' && (v < 0.27 || v > 0.89))) seam = w
       if (part === 'leg') {
         seam = Math.min(seam, h * Math.abs(v - 0.949))
         if (across > -0.14)
@@ -196,10 +204,10 @@ export function weave(part: keyof typeof dimensions, guest = false) {
         }
       }
       height[i] = relief
-      diffuse[4 * i] = Math.min(255, Math.max(0, (dye >> 16) * gain + dust))
-      diffuse[4 * i + 1] = Math.min(255, Math.max(0, ((dye >> 8) & 255) * gain + dust))
-      diffuse[4 * i + 2] = Math.min(255, Math.max(0, (dye & 255) * gain + dust))
-      diffuse[4 * i + 3] = 255
+      fabric[4 * i] = gain * 128
+      fabric[4 * i + 1] = dust + 64
+      fabric[4 * i + 2] = panel
+      fabric[4 * i + 3] = yarn
     }
   }
   for (let i = 0; i < height.length; i++) {
@@ -211,21 +219,69 @@ export function weave(part: keyof typeof dimensions, guest = false) {
     normal[4 * i + 2] = 128 + k
     normal[4 * i + 3] = 255
   }
-  const map = bitmap(diffuse, w, h)
+  return { w, h, wool, fabric, normalMap: bitmap(normal, w, h) }
+}
+
+function stripe(part: Panel, v: number, colours: Dye['stripes']) {
+  if (!colours) return
+  const d = part === 'body' ? Math.abs(v - 0.36) : part === 'sleeve' ? Math.abs(v - 0.76) * 1.25 : 1
+  if (d < 0.039) return colours[2]
+  if (d < 0.084) return colours[1]
+  if (d < 0.098) return colours[0]
+}
+
+export function weave(part: Panel) {
+  const { w, h, wool, fabric, normalMap } = (fabrics[part] ??= bake(part))
+  const diffuse = new Uint8ClampedArray(fabric.length)
+  const map = bitmap(new Uint8Array(diffuse.buffer), w, h)
   map.colorSpace = T.SRGBColorSpace
   const base = {
     map,
-    normalMap: bitmap(normal, w, h),
-    normalScale: new T.Vector2(0.83, 0.83),
+    normalMap,
     roughness: wool ? 0.91 : 0.83,
     vertexColors: true,
   }
-  return wool
-    ? new T.MeshPhysicalMaterial({
-        ...base,
-        sheen: 0.29,
-        sheenColor: guest ? 0xe5b99e : 0xb3c8bf,
-        sheenRoughness: 0.81,
-      })
+  const material = wool
+    ? new T.MeshPhysicalMaterial({ ...base, sheen: 0.29, sheenRoughness: 0.81 })
     : new T.MeshStandardMaterial(base)
+
+  function dye({
+    main,
+    trim = main,
+    panel = main,
+    piping = panel,
+    knit,
+    stripes,
+    ribbed,
+    grain = 0.83,
+    sheen,
+  }: Dye) {
+    const colours = [main, trim, panel, piping]
+    const wales =
+      ribbed && part !== 'cuff'
+        ? Float32Array.from(
+            { length: w },
+            (_, x) => 0.085 * Math.cos((tau * x * (part === 'body' ? 88 : 32)) / w),
+          )
+        : null
+    for (let y = 0, i = 0; y < h; y++) {
+      const v = y / h
+      const band = stripe(part, v, stripes)
+      const rib = part === 'body' ? ramp(0.58, 0.4, v) : ramp(0.25, 0.46, v)
+      for (let x = 0; x < w; x++, i += 4) {
+        const yarn = fabric[i + 3]
+        const colour = band ?? (yarn && knit ? knit[yarn] : colours[fabric[i + 2]])
+        const gain = (fabric[i] / 128) * (wales ? 1 - rib * wales[x] : 1)
+        const dust = fabric[i + 1] - 64
+        diffuse[i] = (colour >> 16) * gain + dust
+        diffuse[i + 1] = ((colour >> 8) & 255) * gain + dust
+        diffuse[i + 2] = (colour & 255) * gain + dust
+        diffuse[i + 3] = 255
+      }
+    }
+    if (sheen !== undefined && material instanceof T.MeshPhysicalMaterial) material.sheenColor.setHex(sheen)
+    material.normalScale.setScalar(grain)
+    map.needsUpdate = true
+  }
+  return { material, dye }
 }

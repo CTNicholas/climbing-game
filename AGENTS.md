@@ -14,6 +14,7 @@ Start with [FEATURE_MAP.md](FEATURE_MAP.md) to find ownership, then read the own
 - `tests/*.test.ts`: repo-level tests.
 - `tests/granite.ts`: granite test helpers/fixtures.
 - `tests/e2e/*.spec.mjs`: end-to-end user-flow tests.
+- `tools/playtest.mjs`: scripted Chrome climbs. Start direct hand drags at the projected fingertip; grabbing elsewhere preserves the cursor offset.
 - `tools/profile*.mjs`: Chrome timing and render comparisons for a separate diagnostic build only.
 - Only `src/features/partners/` imports Liveblocks. Its server entry is never part of the browser bundle. `vite.config.ts` mounts `/api/partners` and, for local play only, the same-origin socket proxy.
 
@@ -37,6 +38,7 @@ Use `npm run structure`, `npm run graph [-- name]`, and `npm run owner -- <path>
 - Keep suppressions single-line with an inline reason.
 - Use generated commands rather than ad-hoc scripts for checks/fixes/scaffolding.
 - Nested rules: `tests/AGENTS.md` covers test-only constraints.
+- Commit and push each verified change to the current branch's upstream on `CTNicholas/climbing-game`. Include its tests and docs, leave unrelated edits out, and never force-push.
 
 ## Verification
 
@@ -93,7 +95,7 @@ Treat load time, first input and frame pacing as part of gameplay. For renderer,
 - Browser: Chrome installed or `CHROME_PATH` set.
 - Isolation: each independent checkout uses its own build directory, free ports and ephemeral Liveblocks server. Set `PORT` for a stable address. Default to loopback; expose `PITCH_HOST` only by request.
 - Launch: `/` starts on Sunward Flake, lower right. `?wall=pillar&start=upper-left` selects Split Pillar, upper left. F2 lists all six positions. Invite links carry the chosen face and start; the guest takes the opposite side.
-- The Split Pillar bake is shipped. To rebuild it, run `blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py` from the repo root in a separate process (Blender 5.3, two CC0 displacement scans cached in `.work/scans/`).
+- The Split Pillar bake is shipped. Its scan detail is weathered before cutting the sharp planes. To rebuild it, run `blender --background --factory-startup --python-exit-code 1 --python tools/pillar.py` from the repo root in a separate process (Blender 5.3, two CC0 displacement scans cached in `.work/scans/`).
 - Browser checks run against the production bundle. Set `EVIDENCE` for a separate output directory. `npm run test:coverage -- <feature>` reports unexercised lines without a global percentage gate.
 - Test data is local and keyless. For a hosted-service smoke test, supply `LIVEBLOCKS_SECRET_KEY` in the server environment, run `npm run dev`, and invite a second browser. Never put this key in a `VITE_` variable. Hosted access and public deployment are not verified by local checks.
 

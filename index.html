@@ -49,6 +49,16 @@
           <button id="start-here" type="button">Start here</button>
         </fieldset>
         <p id="team-lock">Leave the rope team to change the wall or starting position.</p>
+        <fieldset id="outfit" aria-label="Clothing">
+          <div>
+            <label for="top">Top</label>
+            <select id="top"></select>
+          </div>
+          <div>
+            <label for="trousers">Trousers</label>
+            <select id="trousers"></select>
+          </div>
+        </fieldset>
         <div>
           <label for="daytime">Time of day</label>
           <output for="daytime" id="clock"></output>
@@ -77,6 +87,10 @@
           <div>
             <dt>Move by mouse</dt>
             <dd>Drag a hand or foot</dd>
+          </div>
+          <div>
+            <dt>Find a hidden hand</dt>
+            <dd>Hover over your climber</dd>
           </div>
           <div>
             <dt>Cancel or undo · let go</dt>
@@ -154,8 +168,9 @@
           </div>
         </dl>
         <p class="tip">
-          After a grip, one bright mark means poor, two medium, three good. Smooth rock lets a hand or foot
-          rest without taking weight. To rest on the rope, place a cam in a crack and clip above your harness.
+          After a grip, three empty bars mean poor, two filled mean medium and three filled mean good. Smooth
+          rock lets a hand or foot rest without taking weight. To rest on the rope, place a cam in a crack and
+          clip above your harness.
         </p>
         <section id="team" aria-label="Rope team" hidden>
           <div>

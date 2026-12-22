@@ -4,9 +4,15 @@ Read holds on two granite faces and leave chalk as you climb.
 
 Sunward Flake is the default slab with sharp shelves, a curling flake and a horizontal cam slot. Split Pillar has a deep cleft, an overhanging blade and two climbing lines over uneven granite. The blade and smaller wedges have sides, backs and undercuts. Look up from below to see daylight through the breaks. Only this face loads `public/stone/pillar.bin`, the Blender bake of the blade and the broad relief from two rock scans.
 
+On Split Pillar the broad planes meet in sharp corners. The bake weathers the scans before intersecting the planes, and the smaller flakes turn over millimetre-wide bevels. Steep rims and the sides of the blade catch light independently. The broad faces of the flakes stay smooth across their internal triangles. Only the render mesh separates these normals; the drawn triangles still match the closed solids used for contact.
+
 The foremost triangle is the hold. On open faces the mesh follows the shallower diagonal. Steep changes get extra samples along the rim and inside each affected cell so that a slanting break keeps its edge without turning into a staircase. Picking, finger purchase, shoe friction and cam fitting all use those same triangles. Blank granite can take a resting palm or shoe without supporting weight.
 
+Hand purchase depends on the lip under the middle finger and the slightly lower pads on either side. A narrow shelf can catch the fingers even when the rock above projects out again. Touching the flat face just below the lip does not earn the shelf's grade. A deep slot beside the hand only counts as a jam when the fingers reach into it. The steep, unbroken side of a blade has no opposing lip and takes an open palm. The rock scores each point in place; steering can choose a nearby good point on release.
+
 Slanted mica bands, contrasting mineral grains and iron staining continue around the edges. Fine crystals, weathering and lichen add shading, not extra holds. A catch stirs a faint puff; a brush sends a few grains downwards. Successful hand placements leave a trace until restart. Even repeated grips on one spot cannot build up a white splat.
+
+While you hold a cam, a narrow warm glow follows the edges of available cracks. A local mask records distance to a usable opening and the depth of its lips, so the light follows the granite and does not project onto a separate wedge in front. A steady set of openings reuses its mask. This adds no extra draw and leaves no residue.
 
 Walk the crossed slab cells in ray order. A bounding volume hierarchy handles oblique rays into overlapping pieces. For frequent depth queries, test only the triangles projected into the surrounding two-centimetre cell. The camera and shadow passes draw their own visible ranges of shared geometry. Project the scans on contributing axes with explicit gradients and filter the grain and weather maps at grazing angles.
 
@@ -14,7 +20,9 @@ Walk the crossed slab cells in ray order. A bounding volume hierarchy handles ob
 
 - `src/features/rock/chalk.ts`: Accumulate faint, capped fingertip marks on the wall.
 - `src/features/rock/contact-light.ts`: Shade finger pads, shoes and body contact for one or two climbers.
+- `src/features/rock/crack-light.ts`: Fade the edges of usable cam slots into the rock pass at their actual depth.
 - `src/features/rock/dust.ts`: Reuse a small particle pool for drifting catches and falling grains.
+- `src/features/rock/facets.ts`: Separate lighting across steep rims while keeping each smooth patch indexed.
 - `src/features/rock/geology.ts`: Load the chosen face, combine its relief with shared holds and measure contact quality.
 - `src/features/rock/index.ts`: Public entry points for other features and the pitch.
 - `src/features/rock/pillar.ts`: Decode the baked depth field and overhanging blade of Split Pillar.
@@ -22,7 +30,7 @@ Walk the crossed slab cells in ray order. A bounding volume hierarchy handles ob
 - `src/features/rock/shelves.ts`: Form small broken lips, plates and crystal clusters in the contact surface.
 - `src/features/rock/stone.ts`: Shade the granite and update localized chalk and falling particles.
 - `src/features/rock/surface.ts`: Refine edges, intersect rays, index overlapping faces for contact and cull triangle strips.
-- `src/features/rock/tests/contact-light.test.ts`: Keep each climber’s contact shadows attached to the right hands and feet.
+- `src/features/rock/tests/contact-light.test.ts`: Check contact shadows and the timing and reuse of the cam light mask.
 - `src/features/rock/tests/dust.test.ts`: Check dust direction, fading, mark density and repeated contacts.
-- `src/features/rock/tests/pillar.test.ts`: Verify solid wedges, broad relief, air gaps, underside hits and exact contact depth.
+- `src/features/rock/tests/pillar.test.ts`: Verify sharp corners, continuous slopes, solid wedges, relief, air gaps, underside hits and exact contact depth.
 - `src/features/rock/tests/rock.test.ts`: Check grip quality, shelf sharpness, continuous rims and agreement with visible ray hits.

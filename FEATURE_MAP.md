@@ -4,18 +4,18 @@ Read [AGENTS.md](AGENTS.md) for the contract. Use `npm run graph` for dependenci
 
 ## Features
 
-| Feature                                          | What a user can do                                                                  | Also called                                                                                  |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [camera](src/features/camera/FEATURE.md)         | Follow the climb, turn the view, survey the route or fly freely.                    | lens, eye view, free camera, focus                                                           |
-| [climber](src/features/climber/FEATURE.md)       | See an articulated climber with fitted clothing and fingers that wrap the rock.     | hands, palms, sleeves, shoes, helmet, idle motion                                            |
-| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.              | IK, reach, elbows, hips, knees, fatigue, high step, crossover, dyno, wobble, breathing, gaze |
-| [controls](src/features/controls/FEATURE.md)     | Steer limbs, see hold quality, pause for help and choose a wall and start.          | gamepad, bindings, invite menu, dev menu, start position, hold quality                       |
-| [partners](src/features/partners/FEATURE.md)     | Invite one friend to climb the same pitch on a shared rope.                         | co-op, multiplayer, Liveblocks                                                               |
-| [protection](src/features/protection/FEATURE.md) | Place removable cams, clip in, rest and recover the gear.                           | rack, cleaning, harness, clip, rope rest                                                     |
-| [rock](src/features/rock/FEATURE.md)             | Read holds on two granite faces and leave chalk as you climb.                       | Sunward Flake, Split Pillar, shelves, cracks, granite, jams, chalk dust                      |
-| [rope](src/features/rope/FEATURE.md)             | Feel the rope catch a fall and carry weight through clips to a partner.             | belay, brake, tension, anchor                                                                |
-| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and change the time of day, sunlight and shadows on the pitch. | forest, lighting, exposure, golden hour, panic                                               |
-| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.            | Foley, mute, wind, heartbeat                                                                 |
+| Feature                                          | What a user can do                                                                  | Also called                                                                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [camera](src/features/camera/FEATURE.md)         | Follow the climb, turn the view, survey the route or fly freely.                    | lens, eye view, free camera, focus                                                                              |
+| [climber](src/features/climber/FEATURE.md)       | Dress your climber and see their fingers wrap the rock.                             | hands, outline, palms, clothes, wardrobe, jumper, sleeves, trousers, shoes, helmet, idle motion                 |
+| [climbing](src/features/climbing/FEATURE.md)     | Steer hands and feet, balance weight and regain the wall after a fall.              | IK, reach, elbows, hips, knees, fatigue, high step, crossover, dyno, wobble, breathing, gaze, recovery          |
+| [controls](src/features/controls/FEATURE.md)     | Steer limbs, see hold quality, pause for help and choose a wall, start and outfit.  | gamepad, bindings, invite menu, dev menu, start position, outfit, hover, hold quality, grip assist, grab offset |
+| [partners](src/features/partners/FEATURE.md)     | Invite one friend to climb the same pitch on a shared rope.                         | co-op, multiplayer, Liveblocks                                                                                  |
+| [protection](src/features/protection/FEATURE.md) | Place removable cams, clip in, rest and recover the gear.                           | rack, cleaning, harness, clip, rope rest, cam glow                                                              |
+| [rock](src/features/rock/FEATURE.md)             | Read holds on two granite faces and leave chalk as you climb.                       | Sunward Flake, Split Pillar, shelves, cracks, granite, jams, chalk dust, wedges, cam glow                       |
+| [rope](src/features/rope/FEATURE.md)             | Feel the rope catch a fall and carry weight through clips to a partner.             | belay, brake, tension, anchor                                                                                   |
+| [scenery](src/features/scenery/FEATURE.md)       | See the valley below and change the time of day, sunlight and shadows on the pitch. | forest, lighting, exposure, golden hour, panic                                                                  |
+| [sound](src/features/sound/FEATURE.md)           | Hear grips, scrapes, rope catches and the changing sounds of the valley.            | Foley, mute, wind, heartbeat                                                                                    |
 
 ## Composition
 

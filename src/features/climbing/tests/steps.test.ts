@@ -6,8 +6,147 @@ import { lower, upper } from '../anatomy'
 import { Climb, step } from '../climb'
 import { Steering } from '../steering'
 
+const pillar = splitPillar()
+
+test('a shoe clears the projecting blade in both directions and plants on the chosen face', () => {
+  const wall = pillar
+  for (const drag of [false, true]) {
+    const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+    game.reset(false, 'middle-right')
+    const input = new Steering(game)
+    for (let k = 0; k < 120; k++) game.tick()
+    input.select(3)
+    for (let k = 0; k < 84; k++) {
+      input.drive(0, 1, step)
+      game.tick()
+    }
+    const { tip, end, bend } = game.pose.limbs[3]
+    const y = game.movements[3]!.target!.point.y
+    const toe = tip.clone(),
+      ankle = end.clone(),
+      knee = bend.clone()
+    const advance = () => {
+      game.tick()
+      assert.ok(tip.distanceTo(toe) < 0.021, `shoe jumped ${tip.distanceTo(toe)} m at ${tip.x}`)
+      assert.ok(end.distanceTo(ankle) < 0.029, `ankle jumped ${end.distanceTo(ankle)} m at ${tip.x}`)
+      assert.ok(bend.distanceTo(knee) < 0.055)
+      assert.ok(tip.z >= wall.height(tip.x, tip.y) - 0.001)
+      toe.copy(tip)
+      ankle.copy(end)
+      knee.copy(bend)
+    }
+    for (const x of [0.982, 0.862, 0.966]) {
+      const from = game.movements[3]!.target!.point.x
+      const direction = Math.sign(x - from)
+      for (let k = 1; k <= 120; k++) {
+        if (drag) {
+          const distance = Math.min(k * 0.006, Math.abs(x - from))
+          input.point(wall.contact(from + direction * distance, y, true))
+        } else input.drive(direction, 0, step)
+        advance()
+        if (direction * (x - game.movements[3]!.target!.point.x) <= 0.001) break
+      }
+      for (let k = 0; k < 60; k++) advance()
+      assert.ok(Math.abs(tip.x - x) < 0.01 && Math.abs(tip.y - y) < 0.005, `stuck at ${tip.toArray()}`)
+    }
+    const landing = game.movements[3]!.target!.point.clone()
+    assert.ok(input.release(drag))
+    for (let k = 0; k < 90; k++) advance()
+    assert.ok(tip.equals(landing) && game.pose.limbs[3].contact)
+    assert.ok(game.moves === 1 && !game.falls)
+  }
+})
+
+test('the heel turns clear of the side of a wedge without kicking back as the toe passes it', () => {
+  const wall = pillar
+  const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+  game.reset(false, 'middle-right')
+  const input = new Steering(game)
+  for (let k = 0; k < 120; k++) game.tick()
+  input.select(2)
+  const { tip, end, bend } = game.pose.limbs[2]
+  const ankle = end.clone(),
+    knee = bend.clone()
+  for (let k = -84; k < 60; k++) {
+    input.drive(k < 0 ? 0 : -1, k < 0 ? 1 : 0, step)
+    game.tick()
+    if (k >= 0) {
+      assert.ok(end.distanceTo(ankle) < 0.03, `heel jumped ${end.distanceTo(ankle)} m`)
+      assert.ok(bend.distanceTo(knee) < 0.055)
+      assert.ok(end.z >= wall.height(end.x, end.y), `ankle in rock at ${end.toArray()}`)
+    }
+    ankle.copy(end)
+    knee.copy(bend)
+  }
+  assert.ok(tip.x < -0.69)
+})
+
+test('a shoe at the reach limit stays outside the rock as it passes a corner', () => {
+  for (const [wall, start, up, across] of [
+    [rock, 'lower-left', 84, 1],
+    [pillar, 'lower-right', 0, -1],
+  ] as const) {
+    const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+    game.reset(false, start)
+    const input = new Steering(game)
+    for (let k = 0; k < 120; k++) game.tick()
+    input.select(2)
+    const { tip } = game.pose.limbs[2]
+    const previous = tip.clone()
+    for (let k = -up; k < 115; k++) {
+      input.drive(k < 0 ? 0 : across, k < 0 ? 1 : 0, step)
+      game.tick()
+      if (k >= 0) {
+        const inside = wall.height(tip.x, tip.y) - tip.z
+        assert.ok(inside < 0.003, `${wall.face} toe ${inside} m inside the corner`)
+        assert.ok(tip.distanceTo(previous) < 0.022, `shoe jumped at ${tip.toArray()}`)
+      }
+      previous.copy(tip)
+    }
+    assert.ok(input.release(false))
+    for (let k = 0; k < 160; k++) game.tick()
+    assert.ok(game.supports[2].touch && !game.falls)
+  }
+})
+
+test('a wide stance with low hands lets the legs stand the climber up without losing a contact', () => {
+  const wall = pillar
+  const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+  const input = new Steering(game)
+  const { pelvis, chest, limbs } = game.pose
+  for (let k = 0; k < 120; k++) game.tick()
+  for (const [i, x, y] of [
+    [2, -0.35, 0.58],
+    [3, 0.76, 0.75],
+    [1, 0.41, 1.51],
+    [0, -0.22, 1.32],
+  ] as const) {
+    const target = wall.contact(x, y, i >= 2)
+    input.select(i)
+    input.point(target)
+    for (let k = 0; k < 90; k++) game.tick()
+    assert.ok(input.release(true))
+    for (let k = 0; k < 160; k++) game.tick()
+    assert.ok(limbs[i].contact && limbs[i].tip.equals(target.point))
+  }
+  const [, , left, right] = limbs
+  const aboveFeet = pelvis.y - (left.tip.y + right.tip.y) / 2
+  assert.ok(aboveFeet > 0.35 && aboveFeet < 0.42, `hips only ${aboveFeet} m above the shoes`)
+  assert.ok(left.bend.y < left.root.y && right.bend.y < right.root.y + 0.12)
+  assert.ok(chest.y - pelvis.y > 0.39 && chest.y - pelvis.y < 0.43)
+  assert.ok(left.load + right.load > 500)
+  const planted = limbs.map((limb) => limb.tip.clone())
+  const standing = pelvis.y
+  game.lean.y = -1
+  for (let k = 0; k < 120; k++) game.tick()
+  assert.ok(pelvis.y < standing - 0.06, 'a deliberate crouch still lowers the climber')
+  game.lean.y = 0
+  for (let k = 0; k < 180; k++) game.tick()
+  assert.ok(Math.abs(pelvis.y - standing) < 0.005)
+  assert.ok(limbs.every((limb, i) => limb.contact && limb.tip.equals(planted[i])))
+})
+
 test('holding up opens either knee away from the torso through the high step and landing', () => {
-  const pillar = splitPillar()
   for (const [wall, start, i] of [
     [pillar, 'upper-right', 3],
     [pillar, 'lower-left', 2],
@@ -56,7 +195,7 @@ test('holding up opens either knee away from the torso through the high step and
 })
 
 test('sweeping a high shoe across the body lowers the foot without winding the hips back and forth', () => {
-  for (const wall of [rock, splitPillar()]) {
+  for (const wall of [rock, pillar]) {
     for (const [start, i, side] of [
       ['lower-right', 3, 1],
       ['upper-right', 3, 1],
@@ -103,7 +242,7 @@ test('sweeping a high shoe across the body lowers the foot without winding the h
 })
 
 test('holding a sideways key stops short of twisting the thigh over the planted leg and releases once', () => {
-  for (const wall of [rock, splitPillar()]) {
+  for (const wall of [rock, pillar]) {
     for (const i of [2, 3] as const) {
       const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
       game.reset(false, 'upper-right')

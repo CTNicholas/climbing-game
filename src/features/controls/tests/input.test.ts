@@ -10,9 +10,9 @@ import { CameraRig } from '../../camera'
 import { Climb } from '../../climbing'
 import { Foley } from '../../sound'
 import { Input } from '../input'
-import { rock, station } from '../../../../tests/granite'
+import { rock, splitPillar, stationFor } from '../../../../tests/granite'
 
-function boot() {
+function boot(wall = rock) {
   const htmlPath = fileURLToPath(new URL('../../../../index.html', import.meta.url))
   const html = readFileSync(htmlPath, 'utf8')
   const dom = new JSDOM(html, { url: 'http://localhost/' })
@@ -46,8 +46,8 @@ function boot() {
     dialog.removeAttribute('open')
   }
 
-  const game = new Climb(rock, new Belay(rock.height, station))
-  const rig = new CameraRig(rock, game.pose)
+  const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+  const rig = new CameraRig(wall, game.pose)
   const sound = new Foley()
   const input = new Input(canvas, game, rig, sound, () => game.reset())
   return { dom, input, game, rig, canvas }
@@ -147,8 +147,8 @@ test('empty left drag, middle-button drag and plain wheel are inert', () => {
   dom.window.close()
 })
 
-function onWall() {
-  const { dom, canvas, input, game, rig } = boot()
+function onWall(wall = rock) {
+  const { dom, canvas, input, game, rig } = boot(wall)
   const tick = (count = 1) => {
     for (let i = 0; i < count; i++) {
       input.step(1 / 120)
@@ -163,6 +163,171 @@ function onWall() {
   tick(120)
   return { dom, canvas, input, game, rig, tick, at }
 }
+
+test('a drag or a click near the wrist moves the fingertips by the pointer delta from the first pixel', () => {
+  for (const [i, click, x, y] of [
+    [0, false, 0.198, 1.66],
+    [1, true, 0.335, 1.338],
+  ] as const) {
+    const { dom, canvas, game, tick, at } = onWall()
+    const { tip, end } = game.pose.limbs[i]
+    const from = at(tip)
+    const grab = at(tip.clone().lerp(end, 0.8))
+    const shift = (dx: number, dy: number) => ({
+      ...grab,
+      clientX: grab.clientX + dx,
+      clientY: grab.clientY + dy,
+    })
+    assert.ok(Math.hypot(grab.clientX - from.clientX, grab.clientY - from.clientY) > 20)
+    fireEvent.pointerDown(canvas, grab)
+    if (click) fireEvent.pointerUp(canvas, grab)
+    else fireEvent.pointerMove(canvas, shift(2, 0))
+    assert.equal(game.moving, null)
+    for (const [dx, dy] of [
+      [5, -2],
+      [10, -4],
+    ]) {
+      fireEvent.pointerMove(canvas, shift(dx, dy))
+      const aim = at(game.movements[i]!.target!.point)
+      const error = Math.hypot(aim.clientX - from.clientX - dx, aim.clientY - from.clientY - dy)
+      assert.ok(error < 0.1, `hand ${i} jumped ${error} px`)
+      tick(24)
+    }
+    const goal = rock.contact(x, y, false).point
+    const destination = at(goal)
+    const place = shift(destination.clientX - from.clientX, destination.clientY - from.clientY)
+    fireEvent.pointerMove(canvas, place)
+    if (click) fireEvent.pointerDown(canvas, place)
+    fireEvent.pointerUp(canvas, place)
+    tick(100)
+    assert.ok(game.supports[i].touch && tip.distanceTo(goal) < 0.001)
+    dom.window.close()
+  }
+})
+
+test('choosing by keyboard after a wrist click aims at the cursor without reusing the grab offset', () => {
+  const { dom, canvas, game, at } = onWall()
+  const grab = at(game.pose.limbs[0].end)
+  fireEvent.pointerDown(canvas, grab)
+  fireEvent.pointerUp(canvas, grab)
+  fireEvent.keyDown(document, { code: 'Space' })
+  fireEvent.keyDown(document, { code: 'KeyD' })
+  fireEvent.keyUp(document, { code: 'KeyD' })
+  fireEvent.keyUp(document, { code: 'Space' })
+  const goal = rock.contact(0.335, 1.338, false).point
+  fireEvent.pointerMove(canvas, at(goal))
+  assert.ok(game.movements[1]!.target!.point.distanceTo(goal) < 0.001)
+  dom.window.close()
+})
+
+test('a hand a couple of pixels off a good lip settles onto the actual lip only on release', () => {
+  for (const wall of [rock, splitPillar()]) {
+    const { dom, canvas, game, rig, tick, at } = onWall(wall)
+    rig.front()
+    tick(150)
+    const hand = game.pose.limbs[1]
+    const weak = wall.contact(0.56, 1.323, false)
+    assert.ok(weak.purchase < 0.44)
+    const aim = at(weak.point)
+    const tip = at(hand.tip)
+    const grab = at(hand.end)
+    const drop = {
+      ...grab,
+      clientX: grab.clientX + aim.clientX - tip.clientX,
+      clientY: grab.clientY + aim.clientY - tip.clientY,
+    }
+    fireEvent.pointerDown(canvas, grab)
+    fireEvent.pointerMove(canvas, drop)
+    tick(8)
+    assert.ok(game.movements[1]!.target!.point.distanceTo(weak.point) < 0.0001)
+    fireEvent.pointerUp(canvas, drop)
+    const point = game.movements[1]!.target!.point
+    const end = at(point)
+    const pixels = Math.hypot(end.clientX - aim.clientX, end.clientY - aim.clientY)
+    assert.ok(pixels > 0 && pixels <= 3.01, `${wall.face}: corrected ${pixels} px`)
+    assert.ok(point.distanceTo(weak.point) < 0.02)
+    tick(110)
+    assert.ok(hand.contact && hand.tip.equals(point))
+    assert.ok(wall.contact(hand.tip.x, hand.tip.y, false).purchase >= 0.81)
+    assert.equal(game.moves, 1)
+    dom.window.close()
+  }
+})
+
+test('a precise good grip and a miss four pixels above it both stay where the fingers aimed', () => {
+  for (const dy of [2, -2]) {
+    const { dom, canvas, game, rig, tick, at } = onWall()
+    rig.front()
+    tick(150)
+    const start = at(game.pose.limbs[1].tip)
+    const aim = at(rock.contact(0.56, 1.323, false).point)
+    aim.clientY += dy
+    fireEvent.pointerDown(canvas, start)
+    fireEvent.pointerUp(canvas, start)
+    fireEvent.pointerMove(canvas, aim)
+    const picked = game.movements[1]!.target!
+    assert.ok(dy === 2 ? picked.purchase >= 0.81 : picked.purchase < 0.44)
+    fireEvent.pointerDown(canvas, aim)
+    fireEvent.pointerUp(canvas, aim)
+    tick(110)
+    assert.ok(game.pose.limbs[1].tip.distanceTo(picked.point) < 0.0001)
+    dom.window.close()
+  }
+})
+
+test('hand outlines are requested only while hovering over the local climber with a free pointer', () => {
+  const { dom, canvas, input, game, tick, at } = onWall()
+  const hover = () => fireEvent.pointerMove(canvas, at(game.pose.chest))
+  assert.equal(input.showHands, false)
+  hover()
+  assert.equal(input.showHands, true)
+  tick(180)
+  assert.equal(input.showHands, true)
+  fireEvent.pointerLeave(canvas)
+  assert.equal(input.showHands, false)
+  fireEvent.pointerMove(canvas, { ...at(game.pose.chest), clientX: 50 })
+  assert.equal(input.showHands, false)
+  hover()
+  fireEvent.pointerDown(canvas, at(game.pose.limbs[0].tip))
+  hover()
+  assert.equal(input.showHands, false)
+  fireEvent.pointerUp(canvas, at(game.pose.chest))
+  input.reset()
+  tick(120)
+  hover()
+  assert.equal(input.showHands, true)
+  fireEvent.keyDown(dom.window.document, { code: 'KeyH' })
+  assert.equal(input.showHands, false)
+  fireEvent.click(getByRole(dom.window.document.body, 'button', { name: 'Resume' }))
+  fireEvent.keyDown(dom.window.document, { code: 'KeyP' })
+  hover()
+  assert.equal(input.showHands, false)
+  dom.window.close()
+})
+
+test('sliding across the visible underside of a lip keeps the shoe aimed at its exposed rim', () => {
+  const wall = splitPillar()
+  const { dom, canvas, game, rig, tick, at } = onWall(wall)
+  const foot = game.pose.limbs[3]
+  const start = at(foot.tip)
+  const rim = { ...start, clientX: 828, clientY: 606 }
+  const hit = rig.pick(rim.clientX, rim.clientY)!.point
+  assert.ok(wall.height(hit.x, hit.y) - hit.z > 0.019)
+  fireEvent.pointerDown(canvas, start)
+  for (const clientX of [819, 824, 828, 836, 828]) {
+    fireEvent.pointerMove(canvas, { ...rim, clientX })
+    tick(9)
+    const aim = game.movements[3]?.target
+    assert.ok(aim, `shoe lost the lip at ${clientX}`)
+    const screen = rig.project(aim.point)
+    assert.ok(Math.hypot(screen.x - clientX, screen.y - rim.clientY) < 5)
+  }
+  fireEvent.pointerUp(canvas, rim)
+  tick(120)
+  assert.ok(foot.contact && game.moves === 1 && !game.falls)
+  assert.ok(foot.tip.distanceTo(hit) < 0.03)
+  dom.window.close()
+})
 
 test('releasing a quick drag lets the trailing shoe finish at that spot without another click', () => {
   const { dom, canvas, input, game, tick, at } = onWall()

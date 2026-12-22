@@ -13,6 +13,13 @@ cache = root / ".work" / "scans"
 cache.mkdir(parents=True, exist_ok=True)
 
 
+def weather(values):
+    for step in (1, 2):
+        for axis in (0, 1):
+            values = (np.roll(values, step, axis) + 2 * values + np.roll(values, -step, axis)) / 4
+    return values
+
+
 def scan(name):
     path = cache / f"{name}_disp_2k.png"
     if not path.exists():
@@ -25,9 +32,7 @@ def scan(name):
     image.pixels.foreach_get(pixels)
     values = pixels.reshape(2048, 2048, -1)[:, :, 0].copy()
     bpy.data.images.remove(image)
-    for step in (1, 2):
-        for axis in (0, 1):
-            values = (np.roll(values, step, axis) + 2 * values + np.roll(values, -step, axis)) / 4
+    values = weather(values)
     print(name, "depth range", np.percentile(values, [5, 50, 95]))
 
     def sample(u, v):
@@ -48,10 +53,10 @@ def grain(x, y):
 
 def wall():
     y, x = np.mgrid[-250:651, -300:301] / 100
-    chip = relief(x, y)
-    grit = grain(x, y)
+    chip = weather(relief(x, y))
+    grit = weather(grain(x, y))
     u = x + 0.37 * chip + 0.056 * grit
-    v = y - 0.27 * chip + 0.048 * grain(y, x)
+    v = y - 0.27 * chip + 0.048 * weather(grain(y, x))
     split = np.interp(v, [-1, 0.5, 1.65, 2.4, 3.51, 4.39, 6], [-0.96, -0.59, -0.48, -0.53, -0.34, -0.48, -0.23])
     seam = u - split
     west = np.minimum.reduce([
@@ -89,9 +94,6 @@ def wall():
     face = np.maximum.reduce([nose + np.maximum(plate, 0) + np.maximum(shoulder, 0), west, arete, back])
     weight = np.clip(np.minimum(3 - abs(x), 4.5 - abs(y - 2)), 0, 1)
     depth = (face + 0.61 * chip + 0.084 * grit) * weight ** 2 * (3 - 2 * weight)
-    for step in (1, 2):
-        for axis in (0, 1):
-            depth = (np.roll(depth, step, axis) + 2 * depth + np.roll(depth, -step, axis)) / 4
     return np.rint(4000 * depth).astype("<i2")
 
 
@@ -112,7 +114,7 @@ splits = [
     ((1.49, 2.93, 0.49), (-0.21, 1, -0.36), 0.83, 0.14),
     ((1.37, 3.48, 0.41), (1, 0.52, 0.39), 0.76, 0.077),
 ]
-profile = [-4, -1, -0.53, 0.05, 0.49, 0.75, 1.7]
+profile = [-4, -1, -0.63, -0.53, 0.05, 0.49, 0.75, 0.87, 1.7]
 
 
 def cleave(skin):
@@ -131,7 +133,7 @@ def cleave(skin):
         delta = coords - origin
         d = np.sum(delta * n, axis=1) / (depth * 0.19)
         weight = np.clip(1.5 - np.sum(delta ** 2, axis=1) * 1.5 / radius ** 2, 0, 1)
-        amount = np.interp(d, profile, [-0.25, -0.42, -0.38, 0.94, 1, 0.19, 0.09], left=0, right=0)
+        amount = np.interp(d, profile, [-0.19, -0.42, -0.43, -0.41, 0.94, 1, 0.19, 0.16, 0.065], left=0, right=0)
         xyz += (depth * amount * weight)[:, None] * inward
     return xyz
 
@@ -162,12 +164,12 @@ def blade():
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    data.remesh_voxel_size = 0.022
+    data.remesh_voxel_size = 0.0125
     bpy.ops.object.voxel_remesh()
     relax = obj.modifiers.new("Worn corners", "SMOOTH")
-    relax.factor, relax.iterations = 0.83, 3
+    relax.factor, relax.iterations = 0.68, 2
     simplify = obj.modifiers.new("Preserve crests", "DECIMATE")
-    simplify.ratio = 0.31
+    simplify.ratio = 0.097
     skin = bmesh.new()
     skin.from_object(obj, bpy.context.evaluated_depsgraph_get())
     xyz = cleave(skin)

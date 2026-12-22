@@ -10,11 +10,13 @@ const { smoothstep } = MathUtils
 
 export class Cuffs {
   readonly cloth: Loft
-  constructor(parent: Group, guest = false) {
+  readonly fabric = weave('cuff')
+
+  constructor(parent: Group) {
     this.cloth = new Loft(
       parent,
       'Turned wool cuffs',
-      weave('cuff', guest),
+      this.fabric.material,
       ribs * 4,
       [
         [-0.07, 0.041, 0.039, 0.35],

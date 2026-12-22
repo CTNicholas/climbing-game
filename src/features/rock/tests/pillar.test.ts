@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { DoubleSide, Mesh, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { rock, splitPillar } from '../../../../tests/granite'
 import { Granite } from '../geology'
+import { Stone } from '../stone'
 
 const pillar = splitPillar()
 
@@ -20,6 +21,26 @@ test('Split Pillar has a deep return and bends through the climbing line itself'
     if (Math.abs(pillar.height(0.25, y) - rock.height(0.25, y)) > 0.08) changed++
   }
   assert.ok(returns >= 35 && breaks >= 42 && changed >= 32, JSON.stringify({ returns, breaks, changed }))
+})
+
+test('the banks of the cleft turn a sharp corner in a centimetre rather than rounding into the slot', () => {
+  const h = pillar.height
+  let sharp = 0
+  for (let row = 0; row < 80; row++) {
+    const y = 0.21 + row / 20
+    for (let column = -78; column < -21; column++) {
+      const x = column * 0.01
+      const top = h(x, y)
+      const a = top - h(x - 0.005, y)
+      const b = h(x + 0.005, y) - top
+      if (Math.max(Math.abs(a), Math.abs(b)) > 0.0175) continue
+      if (Math.atan2(a, 0.005) - Math.atan2(b, 0.005) > Math.PI / 6) {
+        sharp++
+        break
+      }
+    }
+  }
+  assert.ok(sharp >= 55, `only ${sharp} of 80 slices turn by 30 degrees across a fingertip`)
 })
 
 test('there is open air beneath the overlapping blade and a real underside above it', () => {
@@ -44,6 +65,79 @@ test('wedges are closed volumes with a matching return face along every edge', (
     }
   }
   assert.equal(open.size, 0)
+})
+
+test('exposed flake rims on both routes turn over a millimetre-scale bevel', () => {
+  const positions = pillar.flake.getAttribute('position')
+  const normals = pillar.flake.getAttribute('normal')
+  const index = pillar.flake.getIndex()!.array
+  const a = new Vector3(),
+    b = new Vector3()
+  const narrow = [0, 0]
+  for (let k = 0; k < index.length; k++) {
+    const i = index[k],
+      j = index[k % 3 === 2 ? k - 2 : k + 1]
+    if (i >= j) continue
+    a.fromBufferAttribute(positions, i)
+    b.fromBufferAttribute(positions, j)
+    if (a.y < 0.1 || a.y > 4.6 || a.x > 0.8 || a.distanceTo(b) > 0.002) continue
+    if (a.z < pillar.height(a.x, a.y) - 0.002 || b.z < pillar.height(b.x, b.y) - 0.002) continue
+    const line = a.x < -0.55 ? 0 : 1
+    if (a.fromBufferAttribute(normals, i).dot(b.fromBufferAttribute(normals, j)) < 0.82) narrow[line]++
+  }
+  assert.ok(
+    narrow.every((count) => count > 300),
+    `tight rim sections on the two lines: ${narrow}`,
+  )
+})
+
+function litWedges() {
+  const stone = new Stone(pillar, new Promise<never>(() => {}))
+  const mesh = stone.group.children.find(
+    (part) => part instanceof Mesh && part.geometry.getIndex()?.count === pillar.flake.getIndex()!.count,
+  )
+  assert.ok(mesh instanceof Mesh)
+  return mesh.geometry
+}
+
+const wedges = litWedges()
+
+test('light breaks at exposed wedge corners without changing the triangles that take holds', () => {
+  const contact = pillar.flake.getIndex()!.array
+  const drawn = wedges.getIndex()!.array
+  const surface = pillar.flake.getAttribute('position')
+  const position = wedges.getAttribute('position')
+  const normal = wedges.getAttribute('normal')
+  const first = new Int32Array(surface.count).fill(-1)
+  const p = new Vector3(),
+    q = new Vector3()
+  let corners = 0
+  for (let k = 0; k < contact.length; k++) {
+    const i = contact[k],
+      j = drawn[k]
+    p.fromBufferAttribute(position, j)
+    assert.ok(p.equals(q.fromBufferAttribute(surface, i)))
+    if (first[i] < 0) first[i] = j
+    if (first[i] === j || p.y < 0 || p.y > 4.6 || p.z < pillar.height(p.x, p.y) - 0.002) continue
+    if (p.fromBufferAttribute(normal, first[i]).dot(q.fromBufferAttribute(normal, j)) < 0.65) corners++
+  }
+  assert.ok(corners > 2000, `only ${corners} exposed corners have distinct lighting on either side`)
+  assert.ok(position.count < surface.count * 1.6, 'smooth stone should still share normals')
+})
+
+test('the diagonal slope below the second right shelf has no sawtooth lighting', () => {
+  const skin = new MeshBVH(wedges, { indirect: true })
+  const ray = new Ray(new Vector3(0, 0, 1.32), new Vector3(0, 0, -1))
+  for (let y = 1.85; y <= 1.905; y += 0.003) {
+    let previous: Vector3 | undefined
+    for (let x = -0.08; x < 0; x += 0.001) {
+      ray.origin.set(x, y, 1.32)
+      const normal = skin.raycastFirst(ray, DoubleSide)?.normal
+      assert.ok(normal)
+      if (previous) assert.ok(previous.angleTo(normal) < 0.5, `abrupt turn at ${x}, ${y}`)
+      previous = normal
+    }
+  }
 })
 
 test('both lines undulate by a few centimetres between half-metre spans, away from the main cleft', () => {

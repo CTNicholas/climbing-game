@@ -12,13 +12,14 @@ Use Node 24+, a desktop browser with WebGL 2 and hardware acceleration, and Bun 
 
 Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. Change direction at any point before committing. Read the rock and the limb itself: there are no hold labels or targeting rings.
 
-After a hand or shoe grips, count the bright strokes beside it: **one is poor, two are medium, three are good**. They fade away within a second. A catch can stir a faint puff of chalk; a brush sends a few grains downwards. On blank stone the hand rests palm-flat or the shoe presses against the wall. Neither takes weight or shows a grade.
+After a hand or shoe grips, **three empty bars mean poor, two filled mean medium and three filled mean good**. They fade away within a second. Aim for the lip itself. When you release a hand just short, the fingers can catch a good edge within three screen pixels and two centimetres. A catch can stir a faint puff of chalk; a brush sends a few grains downwards. On blank stone the hand rests palm-flat or the shoe presses against the wall. Neither takes weight or shows a grade.
 
-For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness.
+For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness. The shoe lifts to clear projecting rock as it moves sideways. In a wide, low stance the climber stands a little taller as both feet take weight.
 
-If a loaded limb starts shaking, shift your weight or find a better hold. Faster breathing, a heartbeat and a brief change in peripheral light warn of an imminent slip. A failing grip takes about 0.9 seconds to give way. A deliberate drop is immediate.
+If a loaded limb starts shaking, shift your weight or find a better hold. A slipping hand or foot takes about 2.3 seconds to give way. When you hear the heartbeat and the edges of the view start to dim, you still have about two seconds to recover. Even with both hands off, you can reach back to the wall while your feet are planted. A deliberate drop is immediate.
 
 - **WASD** steers the suggested hand or foot. **Left click** confirms the current reach, independent of cursor position. Or **drag a limb** and release, or click it once, move the pointer and click again. One release is enough, even if the limb is still catching up. If the target is too far away, the limb tries to rest on nearby rock. You can start the next drag while the first is landing.
+- **Hover over your climber** and a faint outline fades in where the body hides a hand. Grab the outline as you would a visible hand. Whether you drag or click twice, the hand keeps its original offset from the cursor.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
 - **Right click** cancels an active reach or undoes the last placement. Hold it still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
@@ -26,7 +27,9 @@ If a loaded limb starts shaking, shift your weight or find a better hold. Faster
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
 
-**F2** or **backtick** opens the developer menu. Choose **Rock face → Split Pillar** to try the deeper cleft, overlapping wedges and overhang. Pick a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL, for example `?wall=pillar&start=upper-left`. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
+**F2** or **backtick** opens the developer menu. Choose **Rock face → Split Pillar** to try the deep cleft, sharp-edged overlapping wedges and overhang. Pick a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL, for example `?wall=pillar&start=upper-left`. The default is Sunward Flake, lower right. Choose the setup before inviting a friend.
+
+Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles without restarting. Choose **Alpine knit** for a patterned jumper with a plain shoulder. Your choices stay in this tab when you restart or switch faces. They do not change your partner's view.
 
 Each face opens at golden hour (19:00). Move **Time of day** in five-minute steps, select **Golden hour** to reset the light, or check the climber's breathing rate. The setting is local and survives a restart on the same wall. Use **P** first to change the light on a frozen pose. Turn out toward the valley in free flight or eye view to bring the distant trees into focus.
 
@@ -36,7 +39,7 @@ The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-desi
 
 ## Cams and resting
 
-Press **G** to draw one of five removable cams from the belt. You can select a hand first. Let the climber bring the piece up, aim it at a crack with the mouse or **WASD**, then **click** or press **G** to place it. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
+Press **G** to draw one of five removable cams from the belt. You can select a hand first. While the cam is in hand, a faint glow traces open cracks that hand can reach. Aim at a glowing section with the mouse or **WASD**, then **click** or press **G** to place it. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
 
 **T** sits back on a high clip. One palm stays on the wall while the other arm shakes out. The hands trade places on a longer rest. **T** again regains your holds. **B** retrieves a nearby unloaded cam.
 
@@ -44,7 +47,7 @@ On a controller use **D-pad up** to draw, the **left stick** to aim, **X / Squar
 
 ## Climb with a friend
 
-Open **H → Invite a friend → Copy link**. The host climbs in green. The link puts the guest in rust on the same wall, opposite the host's starting position. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load.
+Open **H → Invite a friend → Copy link**. The default team colours are green for the host and rust for the guest. The link puts the guest on the same wall, opposite the host's starting position. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load.
 
 Restart resets only your climb. Pausing or flying doesn't pause your friend. When a connected player switches tabs, their climber, gear and rope stay visible. If updates stop for a second, the rope stops pulling on their partner until fresh movement data arrives. **Leave team** frees the guest seat or, for the host, closes the invite.
 

@@ -4,7 +4,9 @@ import { clamp } from '../../core/math'
 import { limbs, type Limb } from '../../core/rig'
 import { ClimbingPad } from './gamepad'
 import { DeveloperMenu, type Clock } from './developer'
+import { nearFingertips } from './fingertips'
 import { HoldMarks } from './hold-marks'
+import { coveredHands, overClimber } from './hover'
 import { Steering, type Climb, type HoldQuality } from '../climbing'
 import type { CameraRig } from '../camera'
 import type { GearAction } from '../protection'
@@ -44,10 +46,10 @@ export class Input {
   private ignoreBack = false
   private backTime = 0
   private wheelTime = -1
-  private hoverUntil = 0
   private id = -1
   private cursor = new Vector2(-1, -1)
   private down = new Vector2()
+  private readonly grabOffset = new Vector2()
   private muted = false
   private message = ''
   private interacted = false
@@ -55,6 +57,24 @@ export class Input {
   private pointerInside = false
   get paused() {
     return this.dialog.open || this.suspended
+  }
+  get showHands() {
+    return (
+      this.pointerInside &&
+      !this.active &&
+      !this.armed &&
+      !this.padMode &&
+      !this.paused &&
+      !this.rig.free &&
+      !this.rig.scoping &&
+      !this.rig.firstPerson &&
+      this.game.moving === null &&
+      (this.game.status === 'climbing' || this.game.status === 'caught') &&
+      overClimber(this.game.pose, this.rig.camera, this.cursor)
+    )
+  }
+  get handMask() {
+    return this.showHands ? coveredHands(this.game.pose, this.rig.camera) : 0
   }
   constructor(
     private canvas: HTMLCanvasElement,
@@ -65,7 +85,7 @@ export class Input {
     clock?: Clock,
   ) {
     if (clock) this.developer = new DeveloperMenu(clock, canvas, () => this.reset())
-    this.steering = new Steering(game)
+    this.steering = new Steering(game, (aim) => nearFingertips(game.wall, rig, aim))
     this.help.hidden = this.hint.hidden = false
     canvas.oncontextmenu = (e) => e.preventDefault()
     canvas.onpointerdown = (e) => this.begin(e)
@@ -190,13 +210,14 @@ export class Input {
     element('keys').hidden = pad
     element('buttons').hidden = !pad
   }
-  private choose(i: Limb, mouse = true) {
+  private choose(i: Limb, source: 'keys' | 'grab' | 'pad' = 'keys') {
     if (this.game.drawing) return
     this.steering.select(i)
-    this.armed = mouse
+    if (source !== 'grab' || i >= 2) this.grabOffset.set(0, 0)
+    this.armed = source !== 'pad'
     this.pointing = false
 
-    this.rig.locked = mouse && this.game.status === 'caught'
+    this.rig.locked = this.armed && this.game.status === 'caught'
     this.interacted = true
   }
   private finish() {
@@ -228,6 +249,7 @@ export class Input {
       const draw = this.game.drawing
       if (draw) {
         this.steering.select(draw.hand)
+        this.grabOffset.set(0, 0)
         this.armed = this.rig.locked = this.pointing = true
         this.notify(this.padMode ? 'Aim at a crack · X / □ to place' : 'Aim at a crack · click to place')
         return
@@ -300,10 +322,28 @@ export class Input {
   }
 
   private target(i: Limb) {
-    const hit = this.rig.pick(this.cursor.x, this.cursor.y)?.point
+    const x = this.cursor.x + this.grabOffset.x
+    const y = this.cursor.y + this.grabOffset.y
+    const hit = this.rig.pick(x, y)?.point
     if (!hit || Math.abs(hit.x) > 1.8 || hit.y < -2.3 || hit.y > 5.65) return null
-    const patch = this.game.wall.contact(hit.x, hit.y, i >= 2)
-    return Math.abs(hit.z - patch.point.z) < 0.019 ? patch : null
+    const wall = this.game.wall
+    const patch = wall.contact(hit.x, hit.y, i >= 2)
+    if (Math.abs(hit.z - patch.point.z) < 0.019) return patch
+    if (i < 2) return null
+    const width = clamp(innerHeight * 0.004, 2, 6)
+    for (const radius of [width, width * 2, width * 3]) {
+      for (const [dx, dy] of [
+        [0, -radius],
+        [0, radius],
+        [-radius, 0],
+        [radius, 0],
+      ]) {
+        const rim = this.rig.pick(x + dx, y + dy)?.point
+        if (rim && Math.abs(rim.z - wall.height(rim.x, rim.y)) < 0.001)
+          return wall.contact(rim.x, rim.y, true)
+      }
+    }
+    return null
   }
   private closest() {
     let pick: Limb | null = null,
@@ -341,6 +381,10 @@ export class Input {
     else if (e.shiftKey) this.active = 'lean'
     else if (this.pointing || this.steering.live !== null) this.active = 'grip'
     else if ((this.touch = this.closest()) !== null) {
+      if (this.touch < 2) {
+        this.rig.project(this.game.pose.limbs[this.touch].tip, screen)
+        this.grabOffset.set(screen.x, screen.y).sub(this.down)
+      }
       this.active = 'limb'
       this.interacted = true
     } else this.active = 'look'
@@ -358,7 +402,6 @@ export class Input {
       dy = e.clientY - this.cursor.y
     this.cursor.set(e.clientX, e.clientY)
     if (!dx && !dy) return
-    this.hoverUntil = this.game.time + 1.2
     if (this.active === 'back' && this.cursor.distanceTo(this.down) > 5) {
       this.active = 'turn'
       this.backTime = 0
@@ -367,7 +410,10 @@ export class Input {
       this.rig.turn(dx * 0.005, dy * 0.005)
       this.interacted = true
     } else if (this.active === 'limb') {
-      if (!this.pointing && this.cursor.distanceTo(this.down) > 3) this.choose(this.touch!)
+      if (!this.pointing) {
+        if (this.cursor.distanceTo(this.down) <= 3) return
+        this.choose(this.touch!, 'grab')
+      }
       if (this.armed) this.follow()
     } else if (this.active === 'lean') {
       this.game.lean.set(
@@ -386,7 +432,7 @@ export class Input {
     this.move(e)
     if (this.active === 'back') this.back()
     else if (this.active === 'grip' || (this.active === 'limb' && this.pointing)) this.finish()
-    else if (this.active === 'limb' && this.touch !== null) this.choose(this.touch)
+    else if (this.active === 'limb' && this.touch !== null) this.choose(this.touch, 'grab')
     this.touch = this.active = null
     this.id = -1
     this.canvas.releasePointerCapture(e.pointerId)
@@ -424,7 +470,7 @@ export class Input {
     }
     if (pad.gear) return this.gear(pad.gear)
     if (this.game.status === 'resting') return
-    if (pad.pick !== null) this.choose(pad.pick, false)
+    if (pad.pick !== null) this.choose(pad.pick, 'pad')
     if (pad.grip) this.finish()
     if (pad.rest) this.game.shakeOut()
     if (pad.push && !this.padPush) this.game.charging = true
@@ -497,8 +543,7 @@ export class Input {
       const label = names[this.steering.selected]
       if (this.selection.textContent !== label) this.selection.textContent = label
     }
-    const hover =
-      !this.active && this.pointerInside && time < this.hoverUntil && !this.padMode ? this.closest() : null
+    const hover = !this.active && this.pointerInside && ready && !this.padMode ? this.closest() : null
     this.canvas.toggleAttribute('data-aim', this.pointing && ready && i !== null)
     this.canvas.toggleAttribute('data-limb', ready && hover !== null)
     const fade = choosing || this.interacted || time > 6.8 || status !== 'climbing'

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { RopeTeam, type LinkOptions } from '../../partners'
+import { bindOutfit } from '../outfit'
 import { bindTeam } from '../team'
 
 const invite = 'abcd'.repeat(8)
@@ -88,6 +89,26 @@ test('a guest joins once, sees their kit and can leave after a dropped connectio
   assert.match(status.textContent, /reconnecting/i)
   leave.click()
   assert.equal(dom.window.location.hash, '')
+  assert.equal(requests.length, 1)
+  dom.window.close()
+})
+
+test('a local clothing preview stays available while paired and never changes the invitation', async () => {
+  const { dom, requests, inviteButton, field, status, notices } = boot()
+  const outfit = bindOutfit()
+  const top = dom.window.document.querySelector<HTMLSelectElement>('#top')!
+  top.value = 'glacier'
+  top.dispatchEvent(new dom.window.Event('change'))
+  inviteButton.click()
+  await Promise.resolve()
+  requests[0].onState('paired')
+  assert.match(notices.at(-1)!, /glacier fleece/i)
+  assert.ok(!top.matches(':disabled'))
+  top.value = 'team'
+  top.dispatchEvent(new dom.window.Event('change'))
+  assert.equal(outfit.top, 'team')
+  assert.match(status.textContent, /green/i)
+  assert.equal(field.value, `http://localhost:5301/pitch/#team=${invite}`)
   assert.equal(requests.length, 1)
   dom.window.close()
 })

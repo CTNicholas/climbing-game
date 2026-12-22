@@ -1,31 +1,45 @@
 # Controls
 
-Steer limbs, see hold quality, pause for help and choose a wall and start.
+Steer limbs, see hold quality, pause for help and choose a wall, start and outfit.
 
 All devices share the same steering state. Select without releasing, move, then commit or cancel. Stick selection needs a neutral crossing. Right click cancels or undoes the last move; a stationary hold lets go. Right drag instead turns the camera without either action. Space plus wheel selects a limb. Wheel alone and middle drag do nothing.
 
 There is no aiming marker or grip label. Only deliberate selection shows a limb name. Release a drag, click to confirm a reach or press the gamepad grip button once. Steering ends even if the limb is still catching up or has reached its limit. A held key or stick must return to neutral before the next reach. On rock beyond reach the limb tries to rest where it can touch the wall. Releasing off the wall lets that limb hang.
 
+Hover over your climber with a free pointer and a faint outline of any hidden fingers fades in over 0.18 seconds. Pick or drag a hand through the body just like an exposed hand. The outline leaves with the pointer and is off during selection, dragging, pause, rope rest, survey, free flight and eye view. The camera checks each palm against the posed body first so that clearly exposed hands need no extra draws.
+
+Press anywhere on a hand and the fingertips keep their original screen offset from the pointer, for a drag or a click followed by a second click to place. Choosing with Space, aiming a cam and moving shoes still use the cursor itself.
+
+At placement only, the fingers can catch a good lip within three screen pixels and two centimetres of the aim. Search from nearest to farthest on the visible rock. This never changes a good grip, steers a moving hand, or upgrades the grade of a flat spot. It moves the final contact onto a reachable lip or leaves it alone.
+
+If a shoe drag crosses the visible underside of a projecting lip, use the nearby exposed rim when possible. This keeps the foot aimed at the ledge without pulling it onto a distant surface.
+
 Drag a second limb while the first is still landing and the next reach starts as soon as the first finishes. The second release counts even if it happens before the first landing. Escape clears a queued reach.
 
-Once a hand or shoe takes a new hold, three small strokes appear beside it. One bright coral stroke means poor, two amber mean medium and three mint mean good. The marks track the contact as the camera turns and fade away within 0.9 seconds. A new reach, loss of contact, reset, pause or free flight clears them. Blank granite, cancelled moves, undo and the other climber's moves show no marks.
+Once a hand or shoe takes a new hold, three small bars appear beside it. Three empty coral outlines mean poor, two filled amber bars mean medium and three filled mint bars mean good. The marks track the contact as the camera turns and fade away within 0.9 seconds. A new reach, loss of contact, reset, pause or free flight clears them. Blank granite, cancelled moves, undo and the other climber's moves show no marks.
 
 G or D-pad up draws a cam. Steer with the mouse, WASD or left stick; click, press G or use X / Square to set the piece. Cancel to return it. G or D-pad up clips an existing piece. T rests or resumes and B cleans; D-pad down and left do the same. P, D-pad right or the pause button switches between climbing and flying. Losing focus clears held inputs. The pause panel hosts invitations, restart instructions and sound settings. Invitations use a copyable link with a manual selection fallback.
 
-F2 or backtick toggles the developer menu without pausing. `?dev` opens it directly. Adjust the local time in five-minute steps, restore golden hour or read the climber's breathing rate. The slider, face selector and radio buttons keep their native keyboard controls. Escape closes the panel before leaving free flight or cancelling an action.
+F2 or backtick toggles the developer menu without pausing. `?dev` opens it directly. Adjust the local time in five-minute steps, restore golden hour or read the climber's breathing rate. The slider, selectors and radio buttons keep their native keyboard controls. Escape closes the panel before leaving free flight or cancelling an action.
+
+**Top** and **Trousers** change your local outfit immediately, including on a frozen pose and while paired. They do not require **Start here**. A restart keeps both choices; where session storage is available the same tab remembers them on reload or when changing walls. Unknown styles fall back independently to team wool or indigo twill. The team message uses the selected top. Invites never carry these preferences.
 
 Choose Sunward Flake or Split Pillar and one of six positions in the left/right grid. Only **Start here** applies the choice. On the same wall it restarts in place with the current light. Changing walls loads the selected face. R returns to the applied start. `?wall=pillar&start=upper-left` opens the upper left of Split Pillar; missing or unknown choices default to Sunward Flake and lower right. Invitations include the applied face and start but omit debugging options. Leave the rope team before changing either.
 
 ## Files
 
 - `src/features/controls/developer.ts`: Bind the opt-in climb setup, clock, breathing readout and developer shortcuts.
+- `src/features/controls/fingertips.ts`: Sample the visible stone closest to the screen aim within a fingertip's width.
 - `src/features/controls/gamepad.ts`: Map stick axes, button edges and holds to actions.
 - `src/features/controls/hold-marks.ts`: Position and fade the local hold quality strokes beside a planted hand or shoe.
+- `src/features/controls/hover.ts`: Test pointer hits and possible hand occlusion against the local pose without scanning garment triangles.
 - `src/features/controls/index.ts`: Public entry points for other features and the pitch.
 - `src/features/controls/input.ts`: Handle DOM input, action state, prompts and pause.
 - `src/features/controls/launch.ts`: Validate and apply the wall and starting position in the menu and URL.
+- `src/features/controls/outfit.ts`: Bind the two live garment selectors to validated per-tab preferences.
 - `src/features/controls/style.css`: Style the viewport, temporary prompts, developer panel and pause overlay.
 - `src/features/controls/team.ts`: Bind the invitation panel, link sharing, joining and local team feedback.
 - `src/features/controls/tests/gamepad.test.ts`: Verify dead zones, selection, holds and reconnection.
-- `src/features/controls/tests/input.test.ts`: Exercise releases, queued drags, hold feedback, pause, visibility, sound, gear and camera via the DOM.
-- `src/features/controls/tests/team.test.ts`: Check invitation settings, setup locking, clipboard fallback, guest status and leave.
+- `src/features/controls/tests/input.test.ts`: Exercise off-centre grabs, hover, near misses, shoe targeting, releases, hold feedback, pause, visibility, sound, gear and camera via the DOM.
+- `src/features/controls/tests/outfit.test.ts`: Check saved and unavailable clothing choices with and without storage access.
+- `src/features/controls/tests/team.test.ts`: Check invitation settings, setup locking, local clothing, clipboard fallback, guest status and leave.

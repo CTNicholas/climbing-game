@@ -3,10 +3,12 @@ import type { Climb } from './climb'
 import { clamp, ramp } from '../../core/math'
 import { type Contact } from '../rock'
 import { limbs, side, type Limb } from '../../core/rig'
+import { shoeSpeed } from './anatomy'
+import { holdQuality } from './support'
 import { nearbyTouch } from './touch'
 
 export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number) {
-  const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.15 : 2)
+  const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.15 : shoeSpeed)
   velocity.lerp(desired, 1 - Math.exp(-dt * 46)).clampLength(0, desired.length())
 }
 
@@ -35,7 +37,10 @@ export class Steering {
   private travel = 0
   private offset = new Vector2()
   private pending: { target: Contact | null; released: boolean } | null = null
-  constructor(private game: Climb) {}
+  constructor(
+    private game: Climb,
+    private readonly nearby?: (target: Contact) => Iterable<Contact>,
+  ) {}
 
   get selected() {
     return this.manual ?? this.game.moving ?? suggest(this.game, this.last)
@@ -120,6 +125,13 @@ export class Steering {
       (!pointing && Math.hypot(tip.x - to.point.x, tip.y - to.point.y) > 0.085)
     ) {
       return false
+    }
+    if (i < 2 && this.nearby && holdQuality(i, to) !== 'good') {
+      for (const lip of this.nearby(to)) {
+        if (holdQuality(i, lip) !== 'good' || this.game.preview(i, lip) !== 'good') continue
+        this.game.aim(i, lip)
+        break
+      }
     }
     return this.commit(i)
   }

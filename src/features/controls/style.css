@@ -96,10 +96,10 @@ h1,
   color: #ffd182;
 }
 #hold-quality[data-quality='poor'] {
-  color: #ff8878;
+  color: #ff9785;
 }
 #hold-quality span {
-  width: 4px;
+  width: 5px;
   height: 14px;
   border-radius: 2px;
   transform: skewX(-14deg);
@@ -108,10 +108,14 @@ h1,
     0 0 0 1px #12171496,
     0 1px 5px #0b100ec9;
 }
-#hold-quality[data-quality='poor'] span:nth-child(n + 2),
+#hold-quality[data-quality='poor'] span,
 #hold-quality[data-quality='medium'] span:last-child {
-  background: #fbf8f0;
-  opacity: 0.3;
+  background: transparent;
+  border: 1px solid currentColor;
+  box-shadow:
+    inset 0 0 2px #121714ab,
+    0 0 0 1px #12171496,
+    0 1px 5px #0b100ec9;
 }
 #hint,
 #selection,
@@ -234,6 +238,7 @@ h1,
   background: #ffffff18;
 }
 #launch,
+#outfit,
 #team-lock {
   min-width: 0;
   border: 0;
@@ -245,8 +250,12 @@ h1,
 #launch:enabled + #team-lock {
   display: none;
 }
-#wall {
-  max-width: 68%;
+#outfit div + div {
+  margin-top: 8px;
+}
+#developer select {
+  width: 65%;
+  min-width: 0;
   color: inherit;
   font: inherit;
   padding: 6px 8px;
@@ -284,7 +293,7 @@ h1,
   cursor: pointer;
 }
 #starts label:hover,
-#wall:hover {
+#developer select:hover {
   border-color: #ffffff80;
 }
 #starts label:has(:checked) {
@@ -315,12 +324,12 @@ h1,
   height: 26px;
 }
 #daytime:focus-visible,
-#wall:focus-visible,
+#developer select:focus-visible,
 #starts label:has(:focus-visible) {
   outline: 2px solid #ffd194;
   outline-offset: 3px;
 }
-#developer div:last-child {
+#developer > div:last-child {
   border-top: 1px solid #ffffff23;
   padding-top: 10px;
   color: #c8cec9;

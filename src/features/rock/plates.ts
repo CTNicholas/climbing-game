@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { BufferAttribute, BufferGeometry, Float32BufferAttribute } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, mix } from '../../core/math'
 import type { RockHeight } from '../../core/rig'
@@ -47,6 +47,7 @@ const breaks: Break[] = [
 export function exfoliate(blade: BufferGeometry, base: RockHeight) {
   const points: number[] = [],
     stone: number[] = [],
+    interior: number[] = [],
     index: number[] = []
   let seed = 981427
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -68,11 +69,14 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
       const n = Math.min(4, Math.floor(t * 5))
       const crack = mix(cuts[n], cuts[n + 1], t * 5 - n)
       const end = clamp(Math.min(t * 6, (1 - t) * 4.1))
-      const edge = width * (0.065 * crack - 0.086 * (1 - end)) + 0.005 * (random() - 0.5)
+      const edge = width * (0.065 * crack - 0.086 * (1 - end)) + 0.003 * (random() - 0.5)
       const depth = Math.max(2 * rise, skirt * (0.43 + 0.57 * end + 0.55 * crack))
-      const crest = 1 - 0.74 * Math.abs(t - peak) + 0.3 * crack + 0.14 * random()
+      const crest = 1.035 - 0.74 * Math.abs(t - peak) + 0.3 * crack + 0.07 * random()
       const lip = rise * (0.34 + 0.66 * end) * (crest + 0.13 * block)
       const heel = lip * (0.13 + block * (0.48 + 0.49 * cuts[2]))
+      const bevel = Math.min(0.00145, 0.045 * lip)
+      const face = depth - 0.23 * rise
+      const ridge = 0.5 + 0.32 * cuts[6] + (t - 0.5) * 0.52 * cuts[3]
       const vertex = (along: number, across: number, high: number, shade: number) => {
         const x = cx + c * along - s * across
         const y = cy + s * along + c * across
@@ -82,16 +86,17 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
       const first = points.length / 3
       const toe = u + shear * depth
       vertex(toe, edge - depth * 0.89, -0.031, 0.29)
-      vertex(toe, edge - depth, heel * 0.34, 0.54)
+      vertex(toe, edge - face - bevel, heel - bevel, 0.65)
       for (let j = down; j > 0; j--) {
-        const f = j / down
-        const high = mix(lip, heel, f) + 0.39 * lip * Math.min(f, 1 - f)
-        vertex(u + shear * f * depth, edge - (depth - 0.23 * rise) * f, high, 0.98 - 0.18 * f ** 3)
+        const f = (j - 0.5) / (down - 0.5)
+        const high = mix(lip, heel, f) + 0.21 * lip * Math.min(f / ridge, (1 - f) / (1 - ridge))
+        if (i > 0 && i < steps && j < down) interior.push(points.length / 3)
+        vertex(u + shear * f * depth, edge - face * f, high, 0.98 - 0.18 * f ** 3)
       }
-      vertex(u, edge - 0.11 * rise, lip, 1.03)
-      vertex(u, edge, lip * 0.96, 1.06)
+      vertex(u, edge - bevel, lip, 1.03)
+      vertex(u, edge, lip - 0.4 * bevel, 1.06)
       vertex(u, edge + 0.29 * rise, lip * 0.53, 0.95)
-      vertex(u, edge + 0.24 * rise, lip * 0.41, 0.69)
+      vertex(u, edge + 0.29 * rise - 0.4 * bevel, lip * 0.53 - bevel, 0.69)
       vertex(u, edge - 0.56 * rise, lip * 0.23, 0.41)
       vertex(u, edge - 0.83 * rise, -0.026, 0.28)
       vertex(mix(u, toe, 0.28), edge - 0.35 * depth, -0.051, 0.27)
@@ -106,6 +111,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
     for (const side of [0, 1]) {
       const first = origin + side * steps * stride
       const centre = points.length / 3
+      interior.push(centre)
       const middle = 3 * (first + 2 + Math.floor(down / 2))
       points.push(points[middle], points[middle + 1], points[middle + 2] - 0.026)
       stone.push(0.61, 0.42, 0.39)
@@ -141,5 +147,9 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight) {
   crust.setAttribute('position', new Float32BufferAttribute(points, 3))
   crust.setAttribute('stone', new Float32BufferAttribute(stone, 3))
   crust.computeVertexNormals()
-  return mergeGeometries([blade, crust])
+  const solid = mergeGeometries([blade, crust])
+  const rim = new Uint8Array(solid.getAttribute('position').count).fill(1)
+  const start = blade.getAttribute('position').count
+  for (const vertex of interior) rim[start + vertex] = 0
+  return solid.setAttribute('rim', new BufferAttribute(rim, 1))
 }

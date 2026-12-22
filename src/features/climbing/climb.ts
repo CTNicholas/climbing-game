@@ -485,11 +485,14 @@ export class Climb {
       vel.y -= dt * 4.9
       vel.lerp(this.velocity, 1 - exp(-dt * (p.falling ? 5 : hand ? 11.5 : 9)))
     }
-    point.addScaledVector(vel, dt)
-    const rock = this.wall.height(point.x, point.y) + (a.hang ? 0.052 : m && !m.commit ? 0.012 : 0)
-    if (point.z < rock) {
-      point.z = rock + 0.0005
-      vel.z = max(0, vel.z)
+    if (!hand && to) this.body.advanceShoe(i, vel, dt, m.commit)
+    else {
+      point.addScaledVector(vel, dt)
+      const rock = this.wall.height(point.x, point.y) + (a.hang ? 0.052 : m && !m.commit ? 0.012 : 0)
+      if (point.z < rock) {
+        point.z = rock + 0.0005
+        vel.z = max(0, vel.z)
+      }
     }
     if (!m?.commit) return
     const close = to && to.point.distanceTo(a.tip) < (m.bracing ? 0.012 : 0.006)
@@ -582,7 +585,8 @@ export class Climb {
     const stagger = clamp(feet - 1) * clamp(p.limbs[3].tip.y - p.limbs[2].tip.y, -0.55, 0.55)
     const x = mix(hx, fx, w + 0.121 * clamp(feet - 1) * clamp(hands - 1)) - 0.165 * stagger
     const y = mix(hy - mix(1.016, 0.924, clamp(feet)), fy + 0.632, w)
-    goal.set(x + this.lean.x * 0.239, y + 0.25 * this.lean.y - 0.148 * this.charge, 0)
+    const stand = 0.11 * clamp(feet - 1) * ramp(0.49, 0.27, y - fy)
+    goal.set(x + this.lean.x * 0.239, y + stand + 0.25 * this.lean.y - 0.148 * this.charge, 0)
     for (const i of limbs) {
       const m = this.movements[i]
       const target = m?.target ?? (this.supports[i].patch ? null : this.supports[i].touch)
@@ -651,6 +655,7 @@ export class Climb {
     this.balance.resolve(dt, p, body.com, acceleration, rope)
     v.addScaledVector(acceleration, dt)
     if (!supported) v.multiplyScalar(exp(-dt * (0.024 + 0.23 * clamp(this.rope.tension / 750))))
+    else if (!hands && v.z > 0) v.z *= exp(-dt * 3 * feet)
     next.copy(p.pelvis).addScaledVector(v, dt)
     if (supported) {
       const removed = body.project(next, this.supports)
@@ -738,7 +743,8 @@ export class Climb {
       if (!hands || i < 2) danger = min(danger, support.slipping)
       if (lost) this.lose(i)
     }
-    p.panic = max(ramp(0.14, 0.86, danger), p.panic * exp(-dt * 8))
+    const warning = 0.25 * ramp(0.05, 0.2, danger) + 0.75 * ramp(0.36, 0.98, danger)
+    p.panic = max(warning, p.panic * exp(-dt * 8))
     if (p.panic < 0.001) p.panic = 0
     this.body.solve(dt, this.time, this.supports, this.drawing)
 

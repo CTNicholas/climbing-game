@@ -3,6 +3,25 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { Pose } from '../../../core/rig'
 import { ContactLight } from '../contact-light'
+import { CrackLight } from '../crack-light'
+
+test('crack light fades up without reuploading a steady mask and clears the moment the cam is gone', () => {
+  const glow = new CrackLight()
+  const slots = [new Vector3(-0.3, 1, -0.03), new Vector3(-0.29, 1.01, -0.025)]
+  glow.update([], 1)
+  assert.equal(glow.area.w, 0)
+  glow.update(slots, 0.06)
+  assert.ok(glow.area.w > 0 && glow.area.w < 0.5)
+  const version = glow.map.version
+  glow.update(slots, 0.2)
+  assert.equal(glow.area.w, 1)
+  assert.equal(glow.map.version, version)
+  glow.update(slots.slice(1), 0.01)
+  assert.ok(glow.map.version > version)
+  assert.equal(glow.area.w, 1)
+  glow.update([], 0)
+  assert.equal(glow.area.w, 0)
+})
 
 test('each climber shades the wall at their own fingertips and boots, clearing the other layer on leave', () => {
   const light = new ContactLight()

@@ -4,6 +4,7 @@ import { pitchChoice, pitchURL } from './launch'
 export function bindTeam(team: RopeTeam, notify: (message: string, duration?: number) => void) {
   const section = document.querySelector<HTMLElement>('#team')!
   const launch = document.querySelector<HTMLFieldSetElement>('#launch')!
+  const top = document.querySelector<HTMLSelectElement>('#top')!
   const invite = document.querySelector<HTMLButtonElement>('#invite')!
   const leave = document.querySelector<HTMLButtonElement>('#leave')!
   const field = document.querySelector<HTMLInputElement>('#invite-link')!
@@ -32,12 +33,13 @@ export function bindTeam(team: RopeTeam, notify: (message: string, duration?: nu
     invite.hidden = seat === 1
     invite.disabled = pending
     invite.textContent = sharing ? 'Copy link' : pending ? 'Connecting…' : 'Invite a friend'
-    const color = seat === 1 ? 'rust' : 'green'
+    const kit =
+      top.value && top.value !== 'team' ? top.selectedOptions[0].text : seat === 1 ? 'rust' : 'green'
     const messages = {
       solo: '',
       connecting: 'Tying in…',
       waiting: sharing ? `Waiting for a partner.${scope}` : 'Waiting for your partner.',
-      paired: `Tied in together. You’re in ${color}.`,
+      paired: `Tied in together. You’re in ${kit}.`,
       reconnecting: 'Reconnecting… You can keep climbing.',
       failed: team.error,
     }
@@ -64,6 +66,9 @@ export function bindTeam(team: RopeTeam, notify: (message: string, duration?: nu
     }
   }
   field.onclick = () => field.select()
+  top.addEventListener('change', () => {
+    if (team.state === 'paired') render()
+  })
   leave.onclick = () => team.leave()
   team.onChange = render
   section.hidden = false

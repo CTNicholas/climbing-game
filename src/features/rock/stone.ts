@@ -10,10 +10,12 @@ import {
 } from 'three'
 import { loadTexture } from '../../core/texture'
 import { Granite, shearUV } from './geology'
+import { facets } from './facets'
 import { Strip } from './surface'
 import { Chalk } from './chalk'
 import { Dust } from './dust'
 import { ContactLight, type ContactSource } from './contact-light'
+import { CrackLight, crackLight } from './crack-light'
 import type { Pose } from '../../core/rig'
 
 const surfaceVertex = /* glsl */ `
@@ -23,6 +25,8 @@ const surfaceVertex = /* glsl */ `
 const surfaceFragment = /* glsl */ `
   varying vec3 vPoint, vFace, vGeology;
   uniform sampler2D quartz, shear, shearN, veins, veinsN, grain, weather, residue;
+  uniform sampler2D slotMap;
+  uniform vec4 slotArea;
   uniform vec4 projection;
   uniform vec4 contactAO[14];
   uniform vec3 fingerPads[20];
@@ -135,6 +139,7 @@ export class Stone {
   readonly group = new Group()
   readonly ready: Promise<void>
   private light = new ContactLight()
+  private readonly cracks = new CrackLight()
   private readonly residue = new Chalk()
   private readonly dust = new Dust()
 
@@ -162,6 +167,8 @@ export class Stone {
     const maps = {
       projection: { value: new Vector4(...shearUV) },
       residue: { value: this.residue },
+      slotMap: { value: this.cracks.map },
+      slotArea: { value: this.cracks.area },
       ...this.light,
     }
     this.ready = scans.then((loaded) => {
@@ -189,10 +196,12 @@ export class Stone {
           #include <lights_fragment_end>
 
           reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.102,.106,.112)*occlusion;
+          ${crackLight}
         `,
           )
     }
-    for (const geometry of [...wall.tiles, wall.flake]) {
+    const flake = wall.face === 'pillar' ? facets(wall.flake) : wall.flake
+    for (const geometry of [...wall.tiles, flake]) {
       const mesh = new Mesh(geometry, mat)
       mesh.receiveShadow = mesh.castShadow = true
       if (geometry instanceof Strip) {
@@ -219,8 +228,16 @@ export class Stone {
     this.dust.release(at, amount, slip)
   }
 
-  update(p: Pose, dt: number, wind: number, pads: Vector3[], partner?: ContactSource) {
+  update(
+    p: Pose,
+    dt: number,
+    wind: number,
+    pads: Vector3[],
+    openings: readonly Vector3[],
+    partner?: ContactSource,
+  ) {
     this.light.update(p, pads, partner)
+    this.cracks.update(openings, dt)
     this.dust.update(dt, wind)
   }
 }

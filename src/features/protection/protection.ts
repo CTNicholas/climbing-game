@@ -2,17 +2,19 @@ import type { Vector3 } from 'three'
 import type { Climb } from '../climbing'
 import type { Belay } from '../rope'
 import type { CamSite } from './hardware'
-import { findCrack, nearHand } from './fit'
+import { CrackSurvey, findCrack, nearHand } from './fit'
 import { rackHooks } from './rack'
 
 export type GearAction = 'place' | 'clean' | 'rest'
 const success = (message: string) => ({ ok: true, message })
 const reject = (message: string) => ({ ok: false, message })
 const slots = rackHooks.map((_, i) => i)
+const none: readonly Vector3[] = []
 
 export class Protection {
   readonly sites: CamSite[] = []
   occupied: readonly Vector3[] = []
+  private readonly survey = new CrackSurvey()
 
   constructor(
     private game: Climb,
@@ -22,6 +24,24 @@ export class Protection {
   reset() {
     this.sites.length = 0
     this.belay.route([], this.game.pose.tie)
+  }
+
+  private get blocked() {
+    return this.sites.length ? [...this.occupied, ...this.sites.map((s) => s.point)] : this.occupied
+  }
+
+  private supported(hand?: 0 | 1) {
+    const { limbs } = this.game.pose
+    return (limbs[2].contact || limbs[3].contact) && (hand === undefined || limbs[1 - hand].contact)
+  }
+
+  openCracks(): readonly Vector3[] {
+    const { game } = this
+    const draw = game.drawing
+    if (!draw || game.status !== 'climbing' || game.pose.falling || !this.supported(draw.hand)) return none
+    const arm = game.pose.limbs[draw.hand]
+    this.survey.scan(game.wall.height, arm.root, game.movements[draw.hand]!.age)
+    return arm.cam === null ? none : this.survey.open(arm.root, this.blocked)
   }
 
   private route() {
@@ -60,12 +80,8 @@ export class Protection {
     const hand = moving === 0 || moving === 1 ? moving : !left.contact ? 0 : !right.contact ? 1 : preferred
     const target = gesture?.action === 'reach' ? gesture.target?.point : undefined
     if (gesture?.action === 'reach' && !target) return reject('Aim for a crack within reach')
-    if (
-      !game.pose.limbs.slice(2).some((c) => c.contact) ||
-      (hand !== undefined && !game.pose.limbs[1 - hand].contact)
-    )
-      return reject('Keep a hand and a foot on the wall')
-    const blocked = [...this.occupied, ...sites.map((s) => s.point)]
+    if (!this.supported(hand)) return reject('Keep a hand and a foot on the wall')
+    const blocked = this.blocked
     if (draw) {
       const i = draw.hand
       const arm = game.pose.limbs[i]

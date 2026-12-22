@@ -29,7 +29,7 @@ export class Loft {
   readonly stride: number
   readonly size: number
   readonly rowCount: number
-  private readonly normals: T.BufferAttribute
+  readonly normals: T.BufferAttribute
   private readonly positionArray: Float32Array
   private readonly normalArray: Float32Array
   private readonly rowBefore: Uint32Array

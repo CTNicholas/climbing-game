@@ -88,7 +88,8 @@ await browserRun(
         stance = await state(),
         start = stance.limbs[i]
       assert.ok(u >= 0 && u < 1440 && v >= 0 && v < 900, `limb ${i} outside viewport`)
-      await page.mouse.move(start.pixel[0], start.pixel[1])
+      const [fromX, fromY] = dragging && i < 2 ? await xy(...start.tip) : start.pixel
+      await page.mouse.move(fromX, fromY)
       if (dragging) await page.mouse.down()
       else await choose(i)
       await page.mouse.move(u, v, { steps: 16 })

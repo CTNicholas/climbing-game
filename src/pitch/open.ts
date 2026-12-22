@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { Granite, Stone } from '../features/rock'
 import { Climb, step } from '../features/climbing'
 import { CameraRig } from '../features/camera'
-import { Input, bindTeam, pitchChoice } from '../features/controls'
+import { Input, bindOutfit, bindTeam, pitchChoice } from '../features/controls'
 import { Daylight, Valley } from '../features/scenery'
 import { Belay, ReturnStrand } from '../features/rope'
 import { loadHand } from '../features/climber'
@@ -46,8 +46,12 @@ async function openPitch() {
   const gear = new Protection(game, belay)
   const rig = new CameraRig(wall, game.pose)
   const p = game.pose
-  const [model] = await Promise.all([hand, stone.ready, valley.ready])
-  const green = new Avatar(wall.height, model, false)
+  const player = hand.then(async (model) => {
+    const avatar = new Avatar(wall.height, model, false)
+    await day.prepare(avatar.climber.group, rig.camera)
+    return avatar
+  })
+  const [model, green] = await Promise.all([hand, player, stone.ready, valley.ready])
   day.scene.add(valley.group, stone.group, belay.group, green.group)
   const team = new RopeTeam()
   let rust: Avatar | undefined, strand: ReturnStrand | undefined
@@ -65,6 +69,7 @@ async function openPitch() {
     accumulator = 0,
     previous = 0
   const input = new Input(canvas, game, rig, sound, reset, day.clock)
+  const view = { firstPerson: false, handMask: 0, outfit: bindOutfit() }
   input.onGear = (action, hand) => gear.act(action, hand)
   function reset() {
     gear.reset()
@@ -165,6 +170,7 @@ async function openPitch() {
 
   let lowFrames = 0,
     started = false
+  let openings: readonly Vector3[] = []
   function frame(now: number) {
     const elapsed = last ? (now - last) / 1000 : 0
     last = now
@@ -177,7 +183,7 @@ async function openPitch() {
     rig.partner = remote?.pose.pelvis ?? null
     belay.partnerLoad = remote?.load ?? 0
     gear.occupied = remote?.sites.map((s) => s.point) ?? []
-    if (input.paused && !remote && !strand?.visible) {
+    if (input.paused && !view.handMask && !openings.length && !remote && !strand?.visible) {
       accumulator = 0
       team.publish(now, snapshot, true)
       requestAnimationFrame(frame)
@@ -202,7 +208,9 @@ async function openPitch() {
     if (strand) strand.visible = !!remote
     const local = guest ? rust! : green
     const other = guest ? green : rust
-    local.update(p, gear.sites, t, dt, rig.firstPerson)
+    view.firstPerson = rig.firstPerson
+    view.handMask = input.handMask
+    local.update(p, gear.sites, t, dt, view)
     if (remote && other && strand) {
       other.update(remote.pose, remote.sites, t, dt)
       strand.draw(
@@ -214,11 +222,13 @@ async function openPitch() {
     belay.draw(p.tie)
     team.publish(now, snapshot, input.paused || rig.free)
     valley.update(t, wind)
+    openings = gear.openCracks()
     stone.update(
       p,
       dt,
       wind,
       local.climber.pads,
+      openings,
       remote && other ? { pose: remote.pose, pads: other.climber.pads } : undefined,
     )
     sound.update(rig.camera, p, dt, wind, belay.tension)
