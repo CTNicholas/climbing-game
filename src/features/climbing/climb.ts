@@ -3,7 +3,7 @@ import { Anatomy, reach } from './anatomy'
 import { clamp, mix, ramp } from '../../core/math'
 import { Granite, type Contact } from '../rock'
 import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
-import { Balance, holdQuality, takesWeight, type HoldQuality } from './support'
+import { Balance, holdQuality, plant, takesWeight, type HoldQuality } from './support'
 import { canTouch, nearbyTouch } from './touch'
 import { followAim } from './steering'
 import { Breathing } from './breath'
@@ -316,6 +316,8 @@ export class Climb {
       !right ||
       !takesWeight(left) ||
       !takesWeight(right) ||
+      left.grip === 'smear' ||
+      right.grip === 'smear' ||
       !a.patch ||
       !b.patch ||
       this.velocity.lengthSq() > 0.095 ||
@@ -444,7 +446,8 @@ export class Climb {
     }
   }
 
-  private landed(i: Limb, move: Reach, to: Contact) {
+  private landed(i: Limb, move: Reach, target: Contact) {
+    const to = move.action === 'reach' ? plant(i, target) : target
     this.anchor(i, to)
     this.movements[i] = null
     if (move.action === 'undo') {
@@ -464,10 +467,9 @@ export class Climb {
       if (sameHold(move.replacing, to)) return
     }
     if (from) this.previous.set(i, { from, to })
-    if (this.pose.limbs[i].contact) {
-      this.moves++
-      this.cue(i < 2 ? 'hand' : 'foot', to.point, clamp(0.42 + move.age * 0.58), i, holdQuality(i, to))
-    } else this.cue('slip', to.point, 0.34, i)
+    this.moves++
+    if (to !== target) this.cue('slip', to.point, 0.34, i, 'poor')
+    else this.cue(i < 2 ? 'hand' : 'foot', to.point, clamp(0.42 + move.age * 0.58), i, holdQuality(i, to))
   }
 
   private reachFor(i: Limb, dt: number) {
@@ -767,20 +769,23 @@ export class Climb {
     this.rattle -= dt
     this.stride(dt)
     let hands = 0,
-      feet = 0
+      feet = 0,
+      pulling = false
     for (const i of limbs) {
       if (!p.limbs[i].contact) continue
-      if (i < 2) hands++
-      else feet++
+      if (i < 2) {
+        hands++
+        if (p.limbs[i].grip !== 'smear') pulling = true
+      } else feet++
     }
     this.dynamics(dt, feet, hands)
 
-    if (hands) this.noHands = 0
+    if (pulling) this.noHands = 0
     else {
       const arm = this.movements[0] ?? this.movements[1]
       const braced = feet === 2 && (this.supports[0].touch || this.supports[1].touch)
       if (!braced || arm?.action !== 'reach' || !arm.target || arm.age > 2.5)
-        this.noHands += (dt * max(0, -this.balance.moment.x)) / 81
+        this.noHands += (dt * max(0, -this.balance.moment.x) * (braced ? 0.6 : 1)) / 81
     }
     this.look()
     this.body.torso(dt, headLook, this.velocity, this.time)
@@ -801,8 +806,8 @@ export class Climb {
         continue
       }
       const length = this.body.joint(i, a.tip, targetJoint).distanceTo(a.root)
-      const lost = support.warn(a, length - reach[i], i < 2 ? 0 : this.noHands, dt)
-      if (!hands || i < 2) danger = min(danger, support.slipping)
+      const lost = support.warn(a, length - reach[i], this.noHands, dt)
+      if (!pulling || i < 2) danger = min(danger, support.slipping)
       if (lost) this.lose(i)
     }
     const warning = 0.25 * ramp(0.05, 0.2, danger) + 0.75 * ramp(0.36, 0.98, danger)

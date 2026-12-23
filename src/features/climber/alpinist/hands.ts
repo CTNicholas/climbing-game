@@ -415,10 +415,10 @@ export class Hand {
       chain.contact || cam !== null
         ? 0
         : ramp(0.003, 0.069, chain.tip.z - this.height(chain.tip.x, chain.tip.y))
-    const braced = !chain.contact && cam === null && chain.hang < 0.001 && !free
+    const braced = chain.grip === 'smear' || (!chain.contact && cam === null && chain.hang < 0.001 && !free)
     const grip =
       chain.grip === 'crimp' ? 0.91 : chain.grip === 'jam' ? 0.63 : chain.grip === 'ledge' ? 0.48 : 0.09
-    const hook = chain.contact ? min(1, grip + chain.load / 2050) : braced ? 0 : 0.18
+    const hook = braced ? 0 : chain.contact ? min(1, grip + chain.load / 2050) : 0.18
     this.hook += (hook - this.hook) * (dt ? 1 - exp(-25 * dt) : 1)
     this.wrist(chain, dt, braced)
     this.settle(chain, time)

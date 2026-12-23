@@ -108,7 +108,7 @@ h1,
     0 0 0 1px #12171496,
     0 1px 5px #0b100ec9;
 }
-#hold-quality[data-quality='poor'] span,
+#hold-quality[data-quality='poor'] span:not(:first-child),
 #hold-quality[data-quality='medium'] span:last-child {
   background: transparent;
   border: 1px solid currentColor;

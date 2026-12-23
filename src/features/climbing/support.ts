@@ -11,8 +11,14 @@ const lever = new Vector3(),
   t = new Vector3()
 
 const solidPurchase = 0.81
-export const takesWeight = (c: Contact) => c.grip !== 'none' && c.purchase >= 0.16
+const minimumPurchase = 0.16
+export const takesWeight = (c: Contact) => c.grip !== 'none' && c.purchase >= minimumPurchase
 export type HoldQuality = 'poor' | 'medium' | 'good'
+
+export function plant(i: Limb, c: Contact): Contact {
+  if (takesWeight(c)) return c
+  return { ...c, grip: 'smear', purchase: i < 2 ? minimumPurchase : max(0.42, c.purchase) }
+}
 
 export function holdQuality(i: Limb, c: Contact): HoldQuality {
   if (c.purchase < (i < 2 ? 0.44 : 0.54)) return 'poor'
@@ -87,7 +93,7 @@ export class Support {
       patch = this.patch!
     if (i < 2) {
       const under = clamp((a.root.y - a.tip.y) * 1.05)
-      const quality = patch.purchase * (patch.grip === 'sloper' ? 0.63 : 1)
+      const quality = patch.purchase * (patch.grip === 'sloper' || patch.grip === 'smear' ? 0.63 : 1)
       this.capacity =
         this.share * (65 + 705 * quality ** 0.81) * (1 - 0.43 * under) * (1 - 0.68 * a.fatigue * a.fatigue)
     } else {
@@ -102,6 +108,7 @@ export class Support {
     if (i < 2) {
       f.y = max(-0.22 * this.capacity, f.y)
       f.z = min(this.capacity * 0.34, f.z)
+      if (this.patch!.grip === 'smear') f.z = max(0, f.z)
     } else {
       f.z = max(0, f.z)
       f.y = max(0, f.y)

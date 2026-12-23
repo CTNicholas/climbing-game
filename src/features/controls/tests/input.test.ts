@@ -420,8 +420,8 @@ test('a poor hand can catch the nearest medium lip when no good lip is within re
   }
 })
 
-test('a nearby medium edge leaves an exact medium grip and a resting palm where they landed', () => {
-  for (const [x, y, loaded] of [
+test('a nearby medium edge leaves an exact medium grip and a one-bar palm where they landed', () => {
+  for (const [x, y, medium] of [
     [0.31, 1.3, true],
     [0.49, 1.52, false],
   ] as const) {
@@ -430,15 +430,16 @@ test('a nearby medium edge leaves an exact medium grip and a resting palm where 
     tick(150)
     const hand = game.pose.limbs[1]
     const target = rock.contact(x, y, false)
-    assert.ok(loaded ? target.purchase >= 0.44 && target.purchase < 0.81 : target.purchase < 0.16)
+    assert.ok(medium ? target.purchase >= 0.44 && target.purchase < 0.81 : target.purchase < 0.16)
     const aim = at(target.point)
     fireEvent.pointerDown(canvas, at(hand.tip))
     fireEvent.pointerMove(canvas, aim)
     fireEvent.pointerUp(canvas, aim)
     tick(110)
     assert.ok(hand.tip.distanceTo(target.point) < 0.0001)
-    assert.equal(hand.contact, loaded)
-    assert.equal(game.moves, Number(loaded))
+    assert.ok(hand.contact && hand.load > 0)
+    assert.equal(hand.grip, medium ? target.grip : 'smear')
+    assert.equal(game.moves, 1)
     dom.window.close()
   }
 })
@@ -558,6 +559,25 @@ test('sliding across the visible underside of a lip keeps the shoe aimed at its 
   dom.window.close()
 })
 
+test('releasing a hand over the underside of a projecting flake plants on the rim instead of dropping into air', () => {
+  const wall = splitPillar()
+  const { dom, canvas, game, rig, tick, at } = onWall(wall)
+  const hand = game.pose.limbs[1]
+  const start = at(hand.tip)
+  const under = { ...start, clientX: 686, clientY: 396 }
+  const hit = rig.pick(under.clientX, under.clientY)!.point
+  assert.ok(wall.height(hit.x, hit.y) - hit.z > 0.03)
+  fireEvent.pointerDown(canvas, start)
+  fireEvent.pointerMove(canvas, under)
+  tick(35)
+  fireEvent.pointerUp(canvas, under)
+  tick(120)
+  assert.ok(hand.contact && !hand.hang && game.moves === 1)
+  assert.ok(hand.tip.distanceTo(hit) < 0.065)
+  assert.equal(hand.tip.z, wall.height(hand.tip.x, hand.tip.y))
+  dom.window.close()
+})
+
 test('releasing a quick drag lets the trailing shoe finish at that spot without another click', () => {
   const { dom, canvas, input, game, tick, at } = onWall()
   const shoe = game.pose.limbs[2]
@@ -622,9 +642,9 @@ test('releasing beyond arm span ends the drag at the wall instead of following t
   assert.equal(input.steering.live, null)
   assert.ok(!rig.locked)
   tick(120)
-  assert.ok(game.supports[1].touch && !arm.hang && arm.tip.distanceTo(stop) < 0.18)
+  assert.ok(game.supports[1].patch && !arm.hang && arm.tip.distanceTo(stop) < 0.18)
   assert.equal(game.moving, null)
-  assert.equal(game.moves, 0)
+  assert.equal(game.moves, 1)
   dom.window.close()
 })
 
@@ -731,6 +751,76 @@ test('a held direction leaves the previous grade readable while the next limb st
   dom.window.close()
 })
 
+test('a quick Space tap or click can still catch a lip the moving fingers just crossed, but waiting or moving on misses', () => {
+  const wall = copperRift()
+  for (const [duration, pause, space, grade] of [
+    [33, 0, false, 'good'],
+    [46, 0, true, 'medium'],
+    [74, 0, true, 'good'],
+    [33, 35, false, 'none'],
+    [52, 0, false, 'none'],
+  ] as const) {
+    const { dom, canvas, input, game, tick } = onWall(wall)
+    const click = { pointerId: 1, clientX: 80, clientY: 90, button: 0 }
+    const place = () => {
+      fireEvent.pointerDown(canvas, click)
+      fireEvent.pointerUp(canvas, click)
+    }
+    fireEvent.keyDown(document, { code: 'KeyW' })
+    tick(82)
+    place()
+    for (let t = 0; t < 60 && game.moving !== null; t++) tick()
+    tick(duration)
+    assert.equal(input.steering.live, 1)
+    const aimed = game.movements[1]!.target!
+    assert.ok(aimed.purchase < 0.44)
+    if (pause) fireEvent.keyUp(document, { code: 'KeyW' })
+    tick(pause)
+    if (space) {
+      fireEvent.keyDown(document, { code: 'Space' })
+      tick(10)
+      fireEvent.keyUp(document, { code: 'Space' })
+    } else place()
+    const target = game.movements[1]!.target!
+    if (grade === 'none') assert.equal(target, aimed)
+    else {
+      assert.ok(target.purchase >= (grade === 'good' ? 0.81 : 0.44), `tick ${duration}: ${target.purchase}`)
+      assert.ok(target.point.y < aimed.point.y && target.point.distanceTo(aimed.point) <= 0.055)
+      assert.equal(target.point.x, aimed.point.x)
+    }
+    tick(50)
+    assert.ok(game.pose.limbs[1].tip.distanceTo(target.point) < 0.001)
+    assert.equal(game.moves, 2)
+    assert.equal(game.falls, 0)
+    dom.window.close()
+  }
+})
+
+test('a drag can settle back onto a crossed edge but cannot snap back across a gap or change a precise landing', () => {
+  const wall = copperRift()
+  for (const [y, correction] of [
+    [1.624, true],
+    [1.666, false],
+    [1.576, false],
+  ] as const) {
+    const { dom, canvas, game, tick, at } = onWall(wall)
+    const hand = game.pose.limbs[1]
+    const edge = wall.contact(0.56, 1.585, false)
+    const drop = at(wall.contact(0.56, y, false).point)
+    fireEvent.pointerDown(canvas, at(hand.tip))
+    fireEvent.pointerMove(canvas, at(edge.point))
+    tick(24)
+    fireEvent.pointerMove(canvas, drop)
+    tick(3)
+    const before = game.movements[1]!.target!
+    assert.ok(Math.abs(before.point.y - y) < 0.001)
+    fireEvent.pointerUp(canvas, drop)
+    tick(85)
+    assert.ok(hand.tip.distanceTo(correction ? edge.point : before.point) < 0.001, `released at ${y}`)
+    dom.window.close()
+  }
+})
+
 test('a single click after steering to the limit ends the move even if the key is still down', () => {
   for (const [i, select, code] of [
     [2, 'KeyA', 'KeyW'],
@@ -751,8 +841,9 @@ test('a single click after steering to the limit ends the move even if the key i
     assert.equal(input.steering.live, null)
     tick(140)
     fireEvent.keyUp(document, { code })
-    assert.equal(game.moving, null)
-    assert.ok(game.supports[i].touch && game.pose.limbs[i].tip.distanceTo(stop) < 0.18, `limb ${i}`)
+    assert.notEqual(game.moving, i)
+    assert.equal(game.moves, 1)
+    assert.ok(game.supports[i].patch && game.pose.limbs[i].tip.distanceTo(stop) < 0.18, `limb ${i}`)
     dom.window.close()
   }
 })

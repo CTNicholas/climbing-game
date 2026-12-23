@@ -37,6 +37,10 @@ export class Steering {
   private travel = 0
   private offset = new Vector2()
   private pending: { target: Contact | null; released: boolean } | null = null
+  private readonly crossed = {
+    good: { lip: null as Contact | null, time: 0 },
+    medium: { lip: null as Contact | null, time: 0 },
+  }
   constructor(
     private game: Climb,
     private readonly nearby?: (target: Contact, below: boolean) => Iterable<Contact>,
@@ -76,6 +80,42 @@ export class Steering {
     return this.live
   }
 
+  private aim(i: Limb, target: Contact | null) {
+    const move = this.game.movements[i]!
+    const last = move.target
+    if (
+      !target ||
+      !last ||
+      last === move.old ||
+      move.draw ||
+      i >= 2 ||
+      last.point.distanceToSquared(target.point) > 0.055 ** 2
+    ) {
+      this.crossed.good.lip = this.crossed.medium.lip = null
+    } else {
+      const grade = holdQuality(i, last)
+      if (grade !== 'poor' && this.game.preview(i, last) === 'good') {
+        this.crossed[grade].lip = last
+        this.crossed[grade].time = this.game.time
+      }
+    }
+    this.game.aim(i, target)
+  }
+
+  private recentLip(i: Limb, target: Contact) {
+    const tip = this.game.pose.limbs[i].tip
+    for (const { lip, time } of [this.crossed.good, this.crossed.medium]) {
+      if (!lip || this.game.time - time > 0.16) continue
+      if (
+        lip.point.distanceToSquared(target.point) > 0.055 ** 2 ||
+        Math.abs(lip.point.z - target.point.z) > 0.03
+      )
+        continue
+      if (Math.hypot(tip.x - lip.point.x, tip.y - lip.point.y) > 0.055) continue
+      if (this.game.preview(i, lip) === 'good') return lip
+    }
+  }
+
   point(patch: Contact | null) {
     const i = this.begin()
     if (i === null) {
@@ -83,7 +123,7 @@ export class Steering {
       this.pending = { target: patch, released: false }
     } else {
       this.pending = null
-      this.game.aim(i, patch)
+      this.aim(i, patch)
     }
     return true
   }
@@ -120,7 +160,7 @@ export class Steering {
     const u = i < 2 ? xAim : this.game.body.toeX(i, xAim)
     const ceiling = i < 2 ? 5.6 : Math.min(5.6, this.game.body.maxToeHeight(i, u))
     const v = clamp(origin.y + this.offset.y, -2.25, ceiling)
-    this.game.aim(i, this.game.wall.contact(u, v, i >= 2))
+    this.aim(i, this.game.wall.contact(u, v, i >= 2))
   }
 
   grip(pointing = false) {
@@ -152,6 +192,7 @@ export class Steering {
           best = lip
           break
         }
+        best ??= this.recentLip(i, to)
       }
       if (best) this.game.aim(i, best)
     }

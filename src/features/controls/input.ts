@@ -352,7 +352,6 @@ export class Input {
     const wall = this.game.wall
     const patch = wall.contact(hit.x, hit.y, i >= 2)
     if (Math.abs(hit.z - patch.point.z) < 0.019) return patch
-    if (i < 2) return null
     const width = clamp(innerHeight * 0.004, 2, 6)
     for (const radius of [width, width * 2, width * 3]) {
       for (const [dx, dy] of [
@@ -362,11 +361,15 @@ export class Input {
         [radius, 0],
       ]) {
         const rim = this.rig.pick(x + dx, y + dy)?.point
-        if (rim && Math.abs(rim.z - wall.height(rim.x, rim.y)) < 0.001)
-          return wall.contact(rim.x, rim.y, true)
+        if (
+          rim &&
+          rim.distanceToSquared(hit) < 0.075 ** 2 &&
+          Math.abs(rim.z - wall.height(rim.x, rim.y)) < 0.001
+        )
+          return wall.contact(rim.x, rim.y, i >= 2)
       }
     }
-    return null
+    return patch
   }
   private closest() {
     let pick: Limb | null = null,

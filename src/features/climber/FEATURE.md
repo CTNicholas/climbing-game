@@ -2,7 +2,7 @@
 
 Dress your climber and see their fingers wrap the rock.
 
-Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths. On a hold the palm rolls to clear a sharp lip under the index or little finger while the pads curl over the edge. On blank rock the wrist settles closer to the surface and the palm lies open with the fingers slightly spread. This also applies to a partner's interpolated pose. A falling hand releases from the shoulder through the wrist.
+Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths. On a hold the palm rolls to clear a sharp lip under the index or little finger while the pads curl over the edge. On blank rock the wrist settles closer to the surface. A one-bar palm stays open with the fingers slightly spread even as it takes weight. This also applies to a partner's interpolated pose. A falling hand releases from the shoulder through the wrist.
 
 When a hovering foot angles towards a nearby foothold, the rubber and straps rotate with the ankle while the tip stays on the aim. The same ankle motion is visible to a partner.
 

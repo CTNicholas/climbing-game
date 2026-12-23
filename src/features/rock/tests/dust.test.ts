@@ -54,7 +54,7 @@ test('a catch blooms outward, loose dust falls below the touch and an idle wall 
   assert.ok(drift(true) < -0.035)
 })
 
-test('only a committed placement gives one cue, with a brush for a rest and a catch for a hold', () => {
+test('only a committed placement gives one cue, with a brush for a one-bar palm and a catch for an edge', () => {
   const events: string[] = []
   const game = new Climb(rock, new Belay(rock.height, station), (name, _, __, i) => {
     if (i === 0) events.push(name)
@@ -85,5 +85,5 @@ test('only a committed placement gives one cue, with a brush for a rest and a ca
   run()
   assert.deepEqual(events, ['slip', 'hand'])
   assert.ok(game.pose.limbs[0].tip.equals(blank.point))
-  assert.equal(game.moves, 0)
+  assert.equal(game.moves, 1)
 })

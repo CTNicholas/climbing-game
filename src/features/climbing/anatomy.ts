@@ -446,7 +446,7 @@ export class Anatomy {
       const tremor = c.strain
         ? c.strain * (0.7 * sin(time * (hand ? 45 : 34) + i * 2.1) + 0.3 * sin(time * 57 - i * 1.7))
         : 0
-      const braced = hand && !c.contact && !!supports?.[i].touch
+      const braced = hand && (c.grip === 'smear' || (!c.contact && !!supports?.[i].touch))
       if (c.hang) {
         const w = this.wrists[i]
         c.end.z = max(c.end.z, this.h(c.end.x - w.x, c.end.y - w.y) + w.z + 0.012)

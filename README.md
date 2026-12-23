@@ -16,7 +16,9 @@ This demo shows you how to implement a multiplayer climbing game builder with [L
 
 Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. Change direction at any point before committing. Read the rock and the limb itself: there are no hold labels or targeting rings.
 
-After a hand or shoe grips, **three empty bars mean poor, two yellow bars mean medium and three green bars mean good**. They fade away within a second. Aim for the lip itself. The fingers can catch a good edge within three screen pixels and two centimetres. If there’s no good edge that close, a poor grip can catch a medium one. Miss just above a green edge and the fingers can settle down onto it by two extra pixels. A hovering shoe tilts slightly towards a good foothold without moving the toe. On blank stone the hand rests palm-flat or the shoe presses against the wall. Neither takes weight or shows a grade.
+After a hand or shoe grips, **one coral bar means poor, two yellow bars mean medium and three green bars mean good**. The bars fade within a second. Even on smooth stone, a flat palm or shoe can take a little weight. A palm can press against the rock but can't pull you in.
+
+Aim for the lip itself. The fingers can catch a good edge within three screen pixels and two centimetres. If there’s no good edge that close, a poor grip can catch a medium one. Miss just above a green edge and the fingers can settle down onto it by two extra pixels. A quick press can still catch an edge the fingers just passed. Pause to place precisely. A hovering shoe tilts slightly towards a good foothold without moving the toe.
 
 For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness. The shoe lifts to clear projecting rock as it moves sideways. In a wide, low stance the climber stands a little taller as both feet take weight.
 

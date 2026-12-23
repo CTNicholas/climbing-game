@@ -171,8 +171,8 @@ test('only landing on a new weight-bearing hold reports its quality, even after 
     [3, 0.086, 0.073, 'poor'],
     [2, -0.646, -0.023, 'medium'],
     [2, -0.4, 0.47, 'good'],
-    [0, 0.198, 1.66, null],
-    [3, 0.35, 0.4, null],
+    [0, 0.198, 1.66, 'poor'],
+    [3, 0.35, 0.4, 'poor'],
   ] as const) {
     const landings: string[] = []
     const { game, input, run } = start((_name, _point, _strength, limb, grade) => {
@@ -186,7 +186,7 @@ test('only landing on a new weight-bearing hold reports its quality, even after 
     assert.deepEqual(landings, [])
     run(90)
     assert.ok(game.supports[i].touch)
-    const expected = quality ? [`${i}:${quality}`] : []
+    const expected = [`${i}:${quality}`]
     assert.deepEqual(landings, expected)
     input.cancel(true)
     run(120)
@@ -194,7 +194,7 @@ test('only landing on a new weight-bearing hold reports its quality, even after 
   }
 })
 
-test('a hand or shoe can touch blank stone for several breaths without taking weight or scoring', () => {
+test('a hand or shoe plants on blank stone for several breaths as a one-bar friction hold', () => {
   for (const [i, x, y] of [
     [0, 0.198, 1.66],
     [3, 0.35, 0.4],
@@ -209,16 +209,18 @@ test('a hand or shoe can touch blank stone for several breaths without taking we
     assert.equal(game.preview(i, patch), 'poor')
     assert.ok(input.grip())
     run(120)
+    assert.equal(c.grip, 'smear')
+    assert.ok(c.load > 0)
+    assert.equal(game.moves, 1)
     for (let n = 0; n < 720; n++) {
       run(1)
       assert.ok(c.tip.distanceTo(patch.point) < 0.001, `limb ${i} moved off blank rock`)
-      assert.equal(c.load, 0)
       assert.equal(c.hang, 0)
-      assert.ok(!c.contact && !game.supports[i].patch)
+      assert.ok(c.contact && game.supports[i].patch)
     }
     assert.equal(game.status, 'climbing')
     assert.equal(game.moving, null)
-    assert.equal(game.moves, 0)
+    assert.equal(game.moves, 1)
     assert.ok(c.normal.equals(patch.normal))
     input.select(i)
     input.point(original)
@@ -226,7 +228,7 @@ test('a hand or shoe can touch blank stone for several breaths without taking we
     assert.ok(input.grip())
     run(100)
     assert.ok(c.contact && c.tip.equals(original.point) && c.load > 0)
-    assert.equal(game.moves, 1)
+    assert.equal(game.moves, 2)
   }
 })
 
@@ -261,19 +263,20 @@ test('a reach at the arm limit settles an open palm on the nearest reachable sto
     assert.ok(brace.point.distanceTo(target.point) < 0.17, `too far from ${where}`)
     for (let n = 0; n < 130; n++) {
       run(1)
-      assert.ok(!arm.contact && !arm.load && !arm.hang && !game.supports[i].patch, where)
+      assert.ok(arm.contact && !arm.hang && game.supports[i].patch, where)
       assert.ok(arm.tip.distanceTo(brace.point) < 0.006, `left ${where} after ${n} ticks`)
       assert.ok(Math.abs(arm.root.distanceTo(arm.bend) - upper[i]) < 1e-6)
       assert.ok(Math.abs(arm.end.distanceTo(arm.bend) - lower[i]) < 1e-6)
     }
-    assert.equal(game.moves, 0)
+    assert.equal(game.moves, 1)
     input.cancel(true)
     run(120)
     assert.ok(arm.contact && arm.tip.equals(from) && !game.falls, `undo missed ${where}`)
+    assert.equal(game.moves, 0)
   }
 })
 
-test('two sound footholds give time to finish a reach with the other palm resting on blank rock', () => {
+test('two sound footholds give time to finish a reach with the other palm pressing on blank rock', () => {
   const { game, input, run, limbs } = start()
   const blank = rock.contact(0.198, 1.66, false)
   const ledge = game.supports[0].patch!
@@ -285,23 +288,23 @@ test('two sound footholds give time to finish a reach with the other palm restin
   input.select(1)
   input.point(ledge)
   run(240)
-  assert.ok(limbs[0].tip.equals(blank.point) && !limbs[0].contact && !limbs[0].load)
+  assert.ok(limbs[0].tip.equals(blank.point) && limbs[0].contact && limbs[0].load > 0)
   assert.ok(limbs[2].load + limbs[3].load > 500)
   assert.equal(game.pose.panic, 0)
   assert.ok(input.grip())
   run(120)
   assert.ok(limbs[1].contact && limbs[1].tip.equals(ledge.point))
-  assert.equal(game.moves, 1)
+  assert.equal(game.moves, 2)
   assert.equal(game.falls, 0)
   input.select(1)
   input.point(ledge)
   run(600)
   assert.ok(!game.falls && game.pose.panic > 0.85, 'the warning follows the braced reach')
   run(30)
-  assert.equal(game.falls, 1, 'a resting palm is not a permanent handhold')
+  assert.equal(game.falls, 1, 'a palm can push against the wall but cannot pull the climber back in')
 })
 
-test('a flick past the wall reach before the first tick ends in a touch, not a free grip or a drop', () => {
+test('a flick past reach before the first tick finds a one-bar contact near the limb, never a distant free grip', () => {
   for (const i of [1, 3] as const) {
     const { game, input, run, limbs } = start()
     const from = limbs[i].tip.clone()
@@ -316,14 +319,15 @@ test('a flick past the wall reach before the first tick ends in a touch, not a f
     assert.ok(touch && touch.point.distanceTo(from) > 0.15, `limb ${i} never reached the wall`)
     assert.ok(touch.point.distanceTo(beyond.point) > 0.2)
     run(100)
-    assert.ok(limbs[i].tip.distanceTo(touch.point) < 0.006 && !limbs[i].load)
+    assert.ok(limbs[i].tip.distanceTo(touch.point) < 0.006 && limbs[i].contact)
+    assert.equal(limbs[i].grip, 'smear')
     assert.equal(game.moving, null)
-    assert.equal(game.moves, 0)
+    assert.equal(game.moves, 1)
     assert.equal(game.falls, 0)
   }
 })
 
-test('an unweighted touch survives cancel and undo but cannot support a rope rest or arrest a fall', () => {
+test('a one-bar palm survives cancel and undo but cannot take a rope rest or arrest a deliberate fall', () => {
   const { game, input, run, limbs } = start()
   const original = game.supports[0].patch!
   const blank = rock.contact(0.198, 1.66, false)
@@ -333,7 +337,7 @@ test('an unweighted touch survives cancel and undo but cannot support a rope res
     run(65)
     assert.ok(input.grip())
     run(95)
-    assert.ok(limbs[0].tip.equals(blank.point) && !limbs[0].contact)
+    assert.ok(limbs[0].tip.equals(blank.point) && limbs[0].contact && limbs[0].grip === 'smear')
   }
   touch()
   assert.equal(game.sit(station), false)
@@ -342,7 +346,7 @@ test('an unweighted touch survives cancel and undo but cannot support a rope res
   run(28)
   input.cancel()
   run(120)
-  assert.ok(limbs[0].tip.equals(blank.point) && !limbs[0].contact)
+  assert.ok(limbs[0].tip.equals(blank.point) && limbs[0].contact && limbs[0].grip === 'smear')
   input.cancel(true)
   run(120)
   assert.ok(limbs[0].tip.equals(original.point) && limbs[0].contact)

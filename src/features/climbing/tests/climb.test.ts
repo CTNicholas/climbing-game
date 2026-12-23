@@ -153,7 +153,7 @@ test('holds strongly over time, keeps planted contacts and supports hand/foot sh
   segmentLengthInvariants(climb)
 })
 
-test('smooth nearby patch fails while neighboring stronger grip succeeds', () => {
+test('smooth rock plants a weak friction hold while a neighboring edge gives more purchase', () => {
   const { climb } = setup()
   tickFor(climb, 120)
   const limb: Limb = 0
@@ -162,10 +162,13 @@ test('smooth nearby patch fails while neighboring stronger grip succeeds', () =>
 
   const poorResult = placeWithControls(climb, limb, poor, 8, 340)
   const plantedPoor = poorResult.planted && poorResult.planted.point.distanceTo(poor.point) < 0.025
-  assert.ok(!plantedPoor, 'smooth/poor patch should not become a planted hold')
+  assert.ok(plantedPoor && poorResult.stillContact, 'the palm should stay on smooth rock')
+  assert.equal(poorResult.planted!.grip, 'smear')
+  assert.ok(poorResult.planted!.purchase < 0.44)
 
   const strongResult = placeWithControls(climb, limb, strong, 8, 340)
   assert.ok(strongResult.planted, 'strong patch should produce a planted hold')
+  assert.ok(strongResult.planted.purchase > poorResult.planted!.purchase)
   assert.ok(strongResult.stillContact, 'limb should remain in contact on strong patch')
   assert.ok(
     strongResult.plantedDistance < 0.03,

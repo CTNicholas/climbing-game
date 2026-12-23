@@ -4,7 +4,7 @@ Steer hands and feet, balance weight and regain the wall after a fall.
 
 The 120 Hz simulation resolves balance and loads against the actual rock. Selecting a limb does not release it. A fast pointer leads the limb: hands accelerate toward the aim at up to 2.15 m/s and shoes at up to 2 m/s. Releasing a drag or confirming a reach ends steering immediately. The limb finishes the move at its usual speed. A second drag can wait for the first landing without lifting two limbs at once. The shoulders turn and the chest eases back on a cross-body reach to let the elbow travel below the wrist.
 
-On blank stone the climber plants an open palm or rests the shoe. If the aim is beyond reach or a ridge blocks the landing, the limb tries to settle on nearby reachable stone. This touch takes no weight, earns no move or grade and cannot stop a fall. A change of stance must keep the contact out of reach for about 0.9 seconds before it slips away. With both feet planted, a resting palm gives the other hand up to 2.5 seconds to finish a reach before tipping builds. Releasing into open air lets the limb hang.
+Every new reachable placement on granite earns a move and at least one bar. On blank stone the climber presses an open palm or smears the shoe. Aiming beyond reach or into a blocking ridge can give a one-bar contact on nearby reachable stone. A palm can take weight but cannot pull the climber in or start a rope rest. With both shoes planted, a braced palm gives the other hand up to 2.5 seconds to finish a reach before tipping builds. Releasing into open air lets the limb hang. A rope rest still uses an unloaded palm.
 
 Right-click any planted hand or foot to lift it 2.6 cm straight out from the rock. The stance stays aligned with that spot but the limb takes no weight. Each limb remembers its own previous hold, even if another limb moved since. Adjust and re-grip to replace the move, right-click again to return to that previous hold, or cancel the adjustment to keep the newer grip. Without a previous hold, a second right-click returns to the same spot. Re-grips in place, cancellations and returns do not replay the grade. An ordinary uncommitted reach still cancels in one click.
 
@@ -12,7 +12,7 @@ Return and shake-out never advance the move count. Push off with a charged move;
 
 Each scored placement reports the quality of the rock at contact, independent of aim time and current fatigue. Purchase below 0.44 for a hand or 0.54 for a shoe is poor. At 0.81 or above the hold is good. The range in between is medium. Balance, reach and load still determine whether the limb can stay there.
 
-On release, the fingers catch the nearest good contact offered by the view that the arm can comfortably reach. If there is no such lip, a poor weight-bearing hand can catch the nearest reachable medium edge instead. The hand lands on that actual edge and uses its purchase for both support and the grade. A medium edge never pulls a resting palm off blank rock or nudges an already medium grip. Shoes, cam placement, cancellation and returns use their original targets.
+On release, the fingers catch the nearest good contact offered by the view that the arm can comfortably reach. If there is no such lip, a poor weight-bearing hand can catch the nearest reachable medium edge instead. If both checks miss, moving fingers can settle back onto a good or medium lip they crossed in the last 160 ms, within 5.5 cm of the aim and fingertips and 3 cm in depth. Pausing, crossing a gap or aiming at a medium or good hold rules out that fallback. The hand lands on the actual edge and uses its purchase for support and the grade. Shoes, cam placement, cancellation and returns use their original targets.
 
 When a hip lifts, that foot gains height as the leg opens sideways. For example, leaning left onto both hands lets the right shoe reach higher out to the right. The same rule applies on the other side. On a high step the knee opens to the side, clear of the elbow, and the heel turns out of projecting rock. Holding up follows the visible shoe, easing it out of a deep recess at full stretch.
 
@@ -47,7 +47,7 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/starts.ts`: Pair stable four-limb stances for each starting level and side.
 - `src/features/climbing/steering.ts`: Select a limb, limit reach speed and resolve queued drags and nearby good or medium grips on release.
 - `src/features/climbing/support.ts`: Distinguish touch from support, grade purchase and calculate loads, tremor and slip risk.
-- `src/features/climbing/touch.ts`: Check unloaded contact range and find a nearby resting point on the actual wall.
+- `src/features/climbing/touch.ts`: Check contact range and find nearby rock for a fallback placement.
 - `src/features/climbing/tests/climb.test.ts`: Exercise balance, contact limits, falls and recovery.
 - `src/features/climbing/tests/elbow.test.ts`: Sweep each arm across the body and back, checking elbow clearance and continuity.
 - `src/features/climbing/tests/gaze.test.ts`: Check breathing, quiet weight shifts and neck motion through a climb.

@@ -161,7 +161,7 @@ test('after a reach into open air each shoulder rolls back, the wrist follows th
   }
 })
 
-test('an unweighted hand rests palm-down with spread fingers instead of crimping smooth granite', () => {
+test('a one-bar friction grip keeps the palm down and fingers spread instead of crimping smooth granite', () => {
   for (const [i, x, y] of [
     [0, 0.198, 1.66],
     [1, 0.38, 1.53],
@@ -180,7 +180,7 @@ test('an unweighted hand rests palm-down with spread fingers instead of crimping
       climb.tick()
       hand.update(arm, frame ? 1 / 60 : 0, climb.time)
     }
-    assert.ok(arm.tip.equals(target.point) && !arm.contact && !arm.hang)
+    assert.ok(arm.tip.equals(target.point) && arm.contact && arm.grip === 'smear' && !arm.hang)
     const bones = hand.mesh.skeleton.bones
     const bends = origins.slice(0, 4).map((k) => {
       const first = bones[k + 1].position.clone().sub(bones[k].position)
