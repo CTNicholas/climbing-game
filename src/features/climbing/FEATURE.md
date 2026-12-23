@@ -6,7 +6,7 @@ The 120 Hz simulation resolves balance and loads against the actual rock. Select
 
 On blank stone the climber plants an open palm or rests the shoe. If the aim is beyond reach or a ridge blocks the landing, the limb tries to settle on nearby reachable stone. This touch takes no weight, earns no move or grade and cannot stop a fall. A change of stance must keep the contact out of reach for about 0.9 seconds before it slips away. With both feet planted, a resting palm gives the other hand up to 2.5 seconds to finish a reach before tipping builds. Releasing into open air lets the limb hang.
 
-Right-click a hand or right-click after placing one to lift it just clear of that point. Adjust and re-grip to replace the move, right-click again to return to the previous hold, or cancel the adjustment to keep the newer grip. Re-grips in place, cancellations and returns do not replay the grade. Ordinary reaches still cancel and foot placements undo in one click.
+Right-click any planted hand or foot to lift it 2.6 cm straight out from the rock. The stance stays aligned with that spot but the limb takes no weight. Each limb remembers its own previous hold, even if another limb moved since. Adjust and re-grip to replace the move, right-click again to return to that previous hold, or cancel the adjustment to keep the newer grip. Without a previous hold, a second right-click returns to the same spot. Re-grips in place, cancellations and returns do not replay the grade. An ordinary uncommitted reach still cancels in one click.
 
 Return and shake-out never advance the move count. Push off with a charged move; plant both hands by the upper station to finish.
 

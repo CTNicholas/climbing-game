@@ -229,6 +229,15 @@ await browserRun(
     report.drag = placed.limbs[2].tip
     await capture('step')
     await page.mouse.click(1310, 185, { button: 'right' })
+    await seconds(0.42)
+    const lifted = await state()
+    const hovering = lifted.limbs[2]
+    const [toeX, toeY, toeZ] = placed.limbs[2].tip
+    assert.ok(lifted.live === 2 && lifted.moves === 1 && !hovering.touching && !hovering.on && !hovering.load)
+    assert.ok(
+      Math.hypot(hovering.tip[0] - toeX, hovering.tip[1] - toeY) < 0.003 && hovering.tip[2] > toeZ + 0.015,
+    )
+    await page.mouse.click(1310, 185, { button: 'right' })
     await seconds(0.9)
     const undone = await state()
     assert.ok(undone.moves === 0 && undone.limbs[2].on)

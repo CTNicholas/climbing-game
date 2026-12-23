@@ -40,6 +40,7 @@ type Reach = {
   replacing?: Contact
   bracing?: boolean
   handling?: boolean
+  hovering?: boolean
   draw?: Draw
 }
 const goal = new Vector3(),
@@ -78,7 +79,7 @@ export class Climb {
   private rattle = 0
   private hasCaught = false
   private seat: Seat | null = null
-  private previous: { limb: Limb; from: Contact; to: Contact } | null = null
+  private readonly previous = new Map<Limb, { from: Contact; to: Contact }>()
 
   constructor(
     readonly wall: Granite,
@@ -109,7 +110,7 @@ export class Climb {
     this.topped = this.rattle = 0
     this.status = 'climbing'
     this.seat = null
-    this.previous = null
+    this.previous.clear()
     this.hasCaught = this.charging = p.falling = false
     p.effort = p.panic = 0
     this.body.sway.setScalar(0)
@@ -157,7 +158,7 @@ export class Climb {
 
   letGo() {
     if (this.status === 'sent' || this.seat) return
-    this.previous = null
+    this.previous.clear()
     for (const i of limbs) {
       this.anchor(i, null)
       this.movements[i] = null
@@ -194,7 +195,7 @@ export class Climb {
     const old = this.supports[i].touch
     this.movements[i] = { old, target: old, age: 0, commit: false, released: 0, action: 'reach' }
   }
-  reopenHand(i: 0 | 1) {
+  reopen(i: Limb) {
     if (this.status !== 'climbing') return null
     const move = this.movements[i]
     if (move) {
@@ -206,13 +207,17 @@ export class Climb {
     const hold = this.supports[i].touch
     if (this.moving !== null || !hold) return null
     this.lift(i)
-    if (this.previous?.limb === i && this.previous.to === hold)
-      this.movements[i]!.replacing = this.previous.from
+    const adjustment = this.movements[i]!
+    adjustment.hovering = true
+    const previous = this.previous.get(i)
+    if (previous?.to === hold) adjustment.replacing = previous.from
     return hold.point
   }
   aim(i: Limb, target: Contact | null) {
     const move = this.movements[i]
-    if (move?.action === 'reach' && !move.commit) move.target = target
+    if (move?.action !== 'reach' || move.commit) return
+    move.hovering = false
+    move.target = target
   }
   place(i: Limb, cancel = false) {
     const move = this.movements[i]
@@ -232,6 +237,7 @@ export class Climb {
       move.bracing = false
       move.target = move.old
     }
+    move.hovering = false
     move.commit = true
     move.released = 0
     if (move.action !== 'reach' || !move.target) this.swing[i].setScalar(0)
@@ -244,15 +250,16 @@ export class Climb {
       if (this.movements[active]!.action === 'reach') this.place(active, true)
       return
     }
-    if (!this.previous) return
-    const { limb, from, to } = this.previous
+    const latest = Array.from(this.previous).at(-1)
+    if (!latest) return
+    const [limb, { from, to }] = latest
     if (this.supports[limb].touch !== to) return
     this.lift(limb)
     this.undoPlacement(limb, from)
   }
 
   private undoPlacement(limb: Limb, from: Contact) {
-    this.previous = null
+    this.previous.delete(limb)
     const move = this.movements[limb]!
     move.action = 'undo'
     move.target = from
@@ -446,16 +453,17 @@ export class Climb {
     }
     if (move.action !== 'reach') return
     if (move.old && sameHold(move.old, to)) {
-      if (this.previous?.to === move.old) this.previous.to = to
+      const previous = this.previous.get(i)
+      if (previous?.to === move.old) previous.to = to
       return
     }
     const from = move.replacing ?? move.old
+    this.previous.delete(i)
     if (move.replacing) {
-      this.previous = null
       if (move.old && takesWeight(move.old)) this.moves--
       if (sameHold(move.replacing, to)) return
     }
-    this.previous = from ? { limb: i, from, to } : null
+    if (from) this.previous.set(i, { from, to })
     if (this.pose.limbs[i].contact) {
       this.moves++
       this.cue(i < 2 ? 'hand' : 'foot', to.point, clamp(0.42 + move.age * 0.58), i, holdQuality(i, to))
@@ -479,14 +487,20 @@ export class Climb {
     a.hang = hand && !to ? min(1, a.hang + dt * 3.8) : max(0, a.hang - dt * 4.5)
     const point = a.hang ? a.end : a.tip
     if (to) {
-      if (!hand && m.action === 'reach') this.body.stepTarget(i, to.point, wish)
+      if (!hand && m.action === 'reach' && !m.hovering) this.body.stepTarget(i, to.point, wish)
       else wish.copy(to.point)
       if (a.hang) {
         this.body.joint(i, to.point, wish)
         const around = ramp(0.24, 0.86, a.hang)
         wish.x += s * max(0, 0.25 - s * (wish.x - a.root.x)) * around
         wish.z = mix(wish.z, a.root.z + 0.14, around)
-      } else if (hand && m.action === 'reach' && !m.bracing && (!m.commit || this.preview(i, to) === 'out')) {
+      } else if (
+        hand &&
+        m.action === 'reach' &&
+        !m.bracing &&
+        !m.hovering &&
+        (!m.commit || this.preview(i, to) === 'out')
+      ) {
         this.body.limitHandAim(i, wish)
       }
       const d = point.distanceTo(wish)
@@ -543,7 +557,7 @@ export class Climb {
       vel.y -= dt * 4.9
       vel.lerp(this.velocity, 1 - exp(-dt * (p.falling ? 5 : hand ? 11.5 : 9)))
     }
-    if (!hand && to) this.body.advanceShoe(i, vel, dt, m.commit)
+    if (!hand && to) this.body.advanceShoe(i, vel, dt, m.commit || !!m.hovering)
     else {
       point.addScaledVector(vel, dt)
       const rock = this.wall.height(point.x, point.y) + (a.hang ? 0.052 : m && !m.commit ? 0.012 : 0)
@@ -605,9 +619,10 @@ export class Climb {
       const s = this.supports[i],
         m = this.movements[i]
 
-      const patch = s.patch ?? (m?.action === 'return' || m?.action === 'undo' ? m.target : null)
+      const patch =
+        s.patch ?? (m?.hovering || m?.action === 'return' || m?.action === 'undo' ? m.target : null)
       if (!patch || !takesWeight(patch)) continue
-      const w = s.share,
+      const w = m?.hovering ? 1 : s.share,
         a = patch.point
       depth += w * a.z
       if (i < 2) {
@@ -635,6 +650,7 @@ export class Climb {
     goal.set(x + this.lean.x * 0.239, y + stand + 0.25 * this.lean.y - 0.148 * this.charge, 0)
     for (const i of limbs) {
       const m = this.movements[i]
+      if (m?.hovering) continue
       const target = m?.target ?? (this.supports[i].patch ? null : this.supports[i].touch)
       if (!target) continue
       const a = p.limbs[i]
@@ -670,7 +686,7 @@ export class Climb {
       body = this.body
     const rope = this.rope.step(dt, p.tie, v, supported && hands > 0 && !p.falling)
     if (!supported && !p.falling) {
-      this.previous = null
+      this.previous.clear()
       this.movements.fill(null)
       for (const a of p.limbs) a.cam = null
       this.status = 'falling'

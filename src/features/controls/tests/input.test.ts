@@ -262,6 +262,65 @@ test('right click lifts the last hand in place, lets the cursor steer from there
   dom.window.close()
 })
 
+test('right click lifts either shoe straight out from its new step, then returns it to its own previous step', () => {
+  const wall = copperRift()
+  const { dom, canvas, game, input, tick, at } = onWall(wall)
+  const before = game.pose.limbs.map((c) => c.tip.clone())
+  for (const [i, x, y] of [
+    [2, -0.35, 0.46],
+    [3, 0.51, 0.65],
+  ] as const) {
+    const point = at(wall.contact(x, y, true).point)
+    fireEvent.pointerDown(canvas, at(before[i]))
+    fireEvent.pointerMove(canvas, point)
+    fireEvent.pointerUp(canvas, point)
+    tick(105)
+    assert.ok(game.pose.limbs[i].contact)
+  }
+  assert.equal(game.moves, 2)
+  for (const i of [2, 3] as const) {
+    const shoe = game.pose.limbs[i]
+    const planted = shoe.tip.clone()
+    const click = { ...at(planted), button: 2 }
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    tick(78)
+    assert.equal(input.steering.live, i)
+    assert.ok(!shoe.contact && !game.supports[i].touch && !shoe.load)
+    assert.ok(Math.hypot(shoe.tip.x - planted.x, shoe.tip.y - planted.y) < 0.001)
+    assert.ok(shoe.tip.z > planted.z + 0.015 && shoe.tip.z < planted.z + 0.04)
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    tick(130)
+    assert.ok(shoe.contact && shoe.tip.equals(before[i]))
+    assert.equal(game.moves, 3 - i)
+    assert.equal(game.falls, 0)
+  }
+  dom.window.close()
+})
+
+test('every starting limb hovers over its exact spot without loading it, even at full leg span', () => {
+  const wall = copperRift()
+  for (const i of [0, 1, 2, 3] as const) {
+    const { dom, canvas, input, game, tick, at } = onWall(wall)
+    const limb = game.pose.limbs[i]
+    const spot = limb.tip.clone()
+    const click = { ...at(spot), button: 2 }
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    tick(90)
+    assert.equal(input.steering.live, i)
+    assert.ok(!limb.contact && !game.supports[i].touch && !limb.load)
+    assert.ok(Math.hypot(limb.tip.x - spot.x, limb.tip.y - spot.y) < 0.001, `limb ${i} drifted`)
+    assert.ok(Math.abs(limb.tip.z - spot.z - 0.026) < 0.002, `limb ${i} clearance`)
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    tick(110)
+    assert.ok(limb.contact && limb.tip.equals(spot) && !game.moves && !game.falls)
+    dom.window.close()
+  }
+})
+
 test('a right click on either starting hand lifts just that hand; turning, cancelling and holding stay distinct', () => {
   const { dom, canvas, input, game, rig, tick, at } = onWall()
   for (const i of [0, 1] as const) {

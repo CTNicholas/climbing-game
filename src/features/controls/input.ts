@@ -243,7 +243,7 @@ export class Input {
   }
   private back(mouse = false) {
     this.spaceGrip = null
-    const aim = mouse && this.steering.reopenHand(this.closest())
+    const aim = mouse && this.steering.reopen(this.closest())
     if (aim) {
       this.offsetFrom(aim)
       this.interacted = true

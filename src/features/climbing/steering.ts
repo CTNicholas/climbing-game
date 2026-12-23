@@ -61,11 +61,11 @@ export class Steering {
     this.travel = 0
   }
 
-  reopenHand(picked: Limb | null) {
+  reopen(picked: Limb | null) {
     if (this.pending || this.game.drawing || this.live !== null) return null
-    const i = this.game.moving ?? this.manual ?? (picked === 0 || picked === 1 ? picked : this.last)
-    if (i !== 0 && i !== 1) return null
-    const aim = this.game.reopenHand(i)
+    const i = this.game.moving ?? picked ?? this.manual ?? this.last
+    if (i === null) return null
+    const aim = this.game.reopen(i)
     if (aim) this.select(i)
     return aim
   }
