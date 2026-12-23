@@ -12,10 +12,11 @@ export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: numbe
   velocity.lerp(desired, 1 - Math.exp(-dt * 46)).clampLength(0, desired.length())
 }
 
-export function suggest(game: Climb, last: Limb | null) {
+export function suggest(game: Climb, last: Limb | null, skipLast = false) {
   let best = -Infinity,
     pick: Limb = 0
   for (const i of limbs) {
+    if (skipLast && i === last) continue
     const c = game.pose.limbs[i],
       hand = i < 2
     if (!c.contact) return i
@@ -72,6 +73,20 @@ export class Steering {
     const aim = this.game.reopen(i)
     if (aim) this.select(i)
     return aim
+  }
+
+  offerNext() {
+    const game = this.game
+    if (
+      this.manual !== null ||
+      game.moving !== null ||
+      game.status !== 'climbing' ||
+      game.atBelay ||
+      !game.pose.limbs.every((limb) => limb.contact)
+    )
+      return false
+    game.lift(suggest(game, this.last, true), true)
+    return true
   }
 
   private begin() {

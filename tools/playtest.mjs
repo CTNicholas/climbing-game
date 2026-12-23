@@ -89,11 +89,12 @@ await browserRun(
         start = stance.limbs[i]
       assert.ok(u >= 0 && u < 1440 && v >= 0 && v < 900, `limb ${i} outside viewport`)
       const [fromX, fromY] = dragging ? await xy(...start.tip) : start.pixel
-      await page.mouse.move(fromX, fromY)
+      if (stance.live === null) await page.mouse.move(fromX, fromY)
       if (dragging) await page.mouse.down()
       else await choose(i)
+      if (stance.live !== null) await page.mouse.move(fromX, fromY)
       await page.mouse.move(u, v, { steps: 16 })
-      await seconds(stance.status === 'caught' ? 0.5 : 0.16)
+      await seconds(stance.status === 'caught' ? 0.5 : 0.21)
       const before = await state(),
         l = before.limbs[i]
       assert.equal(before.live, i, `expected limb ${i} to move before grip`)
@@ -199,6 +200,13 @@ await browserRun(
     const gripped = await state()
     assert.ok(gripped.moves === 1 && gripped.limbs[2].on)
     assert.deepEqual(gripped.limbs[2].tip, aimed)
+    assert.ok(gripped.live !== null && gripped.live !== 2 && !gripped.limbs[gripped.live].on)
+    await page.mouse.click(1200, 90, { button: 'right' })
+    await seconds(0.52)
+    const restored = await state()
+    assert.ok(restored.live === null && restored.moves === 1 && restored.limbs.every((l) => l.on))
+    assert.deepEqual(restored.limbs[gripped.live].tip, initial.limbs[gripped.live].tip)
+    assert.deepEqual(restored.limbs[2].tip, aimed)
     report.steering.keyboardGrip = aimed
     await reset(true)
 
@@ -250,6 +258,9 @@ await browserRun(
     await capture('blank')
     await page.mouse.click(blank.u, blank.v)
     await seconds(0.87)
+    assert.notEqual((await state()).live, null)
+    await page.mouse.click(blank.u, blank.v, { button: 'right' })
+    await seconds(0.52)
     const pressed = await state()
     assert.ok(pressed.limbs[0].on && pressed.moves === 1 && pressed.limbs[1].on)
     assert.ok(pressed.limbs[0].load > 0 && pressed.limbs[0].grip === 'smear')
@@ -301,7 +312,7 @@ await browserRun(
     }))
     report.fall = { dropM: before.hip[1] - fall.low, peakN: fall.peakN, afterRegrip: back.status }
     assert.ok(report.fall.dropM > 0.45 && fall.peakN > 480)
-    console.log('Drag, miss, catch and recovery:', report.fall)
+    console.log('Drag, palm press, catch and recovery:', report.fall)
 
     report.ascents = []
     for (let n = 1; n <= 2; n++) {

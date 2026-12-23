@@ -25,7 +25,8 @@ For a high step, open the knee out to the side. The shoe can reach a little high
 If a loaded limb starts shaking, shift your weight or find a better hold. A slipping hand or foot takes about 2.3 seconds to give way. When you hear the heartbeat and the edges of the view start to dim, you still have about two seconds to recover. Even with both hands off, you can reach back to the wall while your feet are planted. A deliberate drop is immediate.
 
 - **WASD** steers the suggested hand or foot. **Tap Space** or **left-click** to place it, independent of cursor position. Keep holding **W** to start lifting the next limb as soon as the first takes weight. Let go during the landing to stop there.
-- **Drag a limb** and release, or click it once, move the pointer and click again. One release is enough, even if the limb is still catching up. If the target is too far away, the limb tries to rest on nearby rock. You can start the next drag while the first is landing.
+- **Click a limb**, move the pointer and click to plant. The next limb lifts just clear of its hold. Keep moving and clicking to climb. **Right-click** to put the moving limb back and stop, keeping the placements you just made.
+- **Drag and release** for a single move, even if the limb is still catching up. If the target is too far away, the limb tries to plant on nearby rock. You can start the next drag while the first is landing.
 - **Grab anywhere on a hand or shoe.** The fingertips or toe keep their original offset from the cursor whether you drag or click twice.
 - **Hover over your climber** to reveal a warm outline where the body hides a hand or shoe. Grab the outline as you would a visible limb.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.

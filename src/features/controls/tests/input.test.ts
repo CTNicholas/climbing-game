@@ -65,6 +65,8 @@ test('help button opens and closes paused dialog', () => {
   fireEvent.click(help)
   assert.equal(dialog.open, true)
   assert.equal(input.paused, true)
+  assert.match(dialog.textContent, /one bar.*poor/i)
+  assert.match(dialog.textContent, /click to advance/i)
   fireEvent.click(back)
   assert.equal(dialog.open, false)
   assert.equal(input.paused, false)
@@ -625,6 +627,123 @@ test('clicking to place a trailing limb ends pointer control immediately and kee
   assert.ok(shoe.contact && shoe.tip.distanceTo(goal) < 0.008)
   assert.equal(game.moves, 1)
   dom.window.close()
+})
+
+test('successive clicks hand off only after landing, steer by cursor delta and right-click returns the offered limb', () => {
+  const wall = copperRift()
+  const { dom, canvas, input, game, tick, at } = onWall(wall)
+  const limbs = game.pose.limbs
+  const click = (point: ReturnType<typeof at>, button = 0) => {
+    fireEvent.pointerDown(canvas, { ...point, button })
+    fireEvent.pointerUp(canvas, { ...point, button })
+  }
+  const step = wall.contact(-0.35, 0.46, true).point
+  const hold = wall.contact(0.48, 1.93, false).point
+  const hand = limbs[1].tip.clone()
+  click(at(limbs[2].tip))
+  const first = at(step)
+  fireEvent.pointerMove(canvas, first)
+  tick(6)
+  click(first)
+  tick(8)
+  assert.ok(!limbs[2].contact && limbs[1].contact && input.steering.live === null)
+  tick(90)
+  assert.ok(limbs[2].contact && limbs[2].tip.distanceTo(step) < 0.001)
+  assert.equal(input.steering.live, 1)
+  assert.ok(!limbs[1].contact && Math.hypot(limbs[1].tip.x - hand.x, limbs[1].tip.y - hand.y) < 0.001)
+  assert.ok(Math.abs(limbs[1].tip.z - hand.z - 0.026) < 0.002)
+  const second = {
+    ...first,
+    clientX: first.clientX + at(hold).clientX - at(hand).clientX,
+    clientY: first.clientY + at(hold).clientY - at(hand).clientY,
+  }
+  fireEvent.pointerMove(canvas, second)
+  assert.ok(game.movements[1]!.target!.point.distanceTo(hold) < 0.001)
+  tick(30)
+  click(second)
+  tick(110)
+  assert.equal(game.moves, 2)
+  assert.ok(limbs[1].contact && limbs[1].tip.distanceTo(hold) < 0.001)
+  const next = input.steering.live
+  assert.ok(next !== null && next !== 1)
+  const origin = game.movements[next]!.old!.point
+  const nudge = { ...second, clientY: second.clientY - 28 }
+  fireEvent.pointerMove(canvas, nudge)
+  tick(40)
+  assert.ok(limbs[next].tip.y > origin.y + 0.06)
+  click(nudge, 2)
+  tick(100)
+  assert.ok(limbs[next].contact && limbs[next].tip.equals(origin))
+  assert.ok(limbs.every((limb) => limb.contact))
+  assert.equal(game.moving, null)
+  assert.equal(game.moves, 2)
+  assert.equal(game.falls, 0)
+  dom.window.close()
+})
+
+test('right-click on an automatically lifted hand preserves its last move and a drag never starts a chain', () => {
+  const wall = copperRift()
+  const { dom, canvas, input, game, tick, at } = onWall(wall)
+  const hand = game.pose.limbs[1]
+  const grip = wall.contact(0.335, 1.338, false).point
+  fireEvent.pointerDown(canvas, at(hand.tip))
+  fireEvent.pointerMove(canvas, at(grip))
+  fireEvent.pointerUp(canvas, at(grip))
+  tick(110)
+  assert.equal(input.steering.live, null)
+  const landed = hand.tip.clone()
+  assert.ok(landed.distanceTo(grip) < 0.001)
+  const start = at(game.pose.limbs[2].tip)
+  const end = at(wall.contact(-0.35, 0.46, true).point)
+  fireEvent.pointerDown(canvas, start)
+  fireEvent.pointerUp(canvas, start)
+  fireEvent.pointerMove(canvas, end)
+  fireEvent.pointerDown(canvas, end)
+  fireEvent.pointerUp(canvas, end)
+  tick(110)
+  assert.equal(input.steering.live, 1)
+  fireEvent.pointerDown(canvas, { ...end, button: 2 })
+  fireEvent.pointerUp(canvas, { ...end, button: 2 })
+  tick(90)
+  assert.ok(hand.contact && hand.tip.equals(landed))
+  assert.equal(game.moves, 2)
+  assert.equal(input.steering.live, null)
+  dom.window.close()
+})
+
+test('right-click during a landing, regripping in place or choosing another limb stops the mouse handoff', () => {
+  const wall = copperRift()
+  for (const stop of ['back', 'stay', 'choose'] as const) {
+    const { dom, canvas, input, game, tick, at } = onWall(wall)
+    const start = at(game.pose.limbs[2].tip)
+    const end = at(wall.contact(-0.35, 0.46, true).point)
+    fireEvent.pointerDown(canvas, start)
+    fireEvent.pointerUp(canvas, start)
+    fireEvent.pointerMove(canvas, end)
+    if (stop === 'stay') fireEvent.pointerMove(canvas, start)
+    const click = stop === 'stay' ? start : end
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    tick(5)
+    if (stop === 'back') {
+      fireEvent.pointerDown(canvas, { ...end, button: 2 })
+      fireEvent.pointerUp(canvas, { ...end, button: 2 })
+    } else if (stop === 'choose') {
+      fireEvent.keyDown(document, { code: 'Space' })
+      fireEvent.keyDown(document, { code: 'KeyS' })
+      fireEvent.keyUp(document, { code: 'KeyS' })
+      fireEvent.keyUp(document, { code: 'Space' })
+    }
+    tick(110)
+    assert.equal(game.moves, stop === 'stay' ? 0 : 1, stop)
+    assert.ok(
+      game.pose.limbs.every((limb) => limb.contact),
+      stop,
+    )
+    assert.equal(game.moving, null, stop)
+    if (stop === 'choose') assert.equal(input.steering.selected, 3)
+    dom.window.close()
+  }
 })
 
 test('releasing beyond arm span ends the drag at the wall instead of following the next mouse move', () => {

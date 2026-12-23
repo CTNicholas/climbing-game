@@ -10,6 +10,8 @@ Right-click any planted hand or foot to lift it 2.6 cm straight out from the roc
 
 Return and shake-out never advance the move count. Push off with a charged move; plant both hands by the upper station to finish.
 
+After a mouse placement the next suggestion excludes the limb that just landed. It hovers over its own current hold, so cancelling restores that hold without undoing any earlier step. The climber waits for all four contacts and stops offering limbs when both hands reach the belay.
+
 Each scored placement reports the quality of the rock at contact, independent of aim time and current fatigue. Purchase below 0.44 for a hand or 0.54 for a shoe is poor. At 0.81 or above the hold is good. The range in between is medium. Balance, reach and load still determine whether the limb can stay there.
 
 On release, the fingers catch the nearest good contact offered by the view that the arm can comfortably reach. If there is no such lip, a poor weight-bearing hand can catch the nearest reachable medium edge instead. If both checks miss, moving fingers can settle back onto a good or medium lip they crossed in the last 160 ms, within 5.5 cm of the aim and fingertips and 3 cm in depth. Pausing, crossing a gap or aiming at a medium or good hold rules out that fallback. The hand lands on the actual edge and uses its purchase for support and the grade. Shoes, cam placement, cancellation and returns use their original targets.

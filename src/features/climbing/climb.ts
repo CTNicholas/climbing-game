@@ -102,6 +102,16 @@ export class Climb {
     const i = this.moving
     return i === null ? undefined : this.movements[i]?.draw
   }
+  get atBelay() {
+    const [left, right] = this.pose.limbs
+    return (
+      this.pose.pelvis.y > 3.21 &&
+      left.contact &&
+      right.contact &&
+      left.tip.y >= finishHeight &&
+      right.tip.y >= finishHeight
+    )
+  }
 
   reset(guest = false, start: Start = 'lower-right') {
     const p = this.pose
@@ -190,10 +200,10 @@ export class Climb {
       : 'good'
   }
 
-  lift(i: Limb) {
+  lift(i: Limb, hovering = false) {
     if (this.status === 'sent' || this.seat || this.moving !== null) return
     const old = this.supports[i].touch
-    this.movements[i] = { old, target: old, age: 0, commit: false, released: 0, action: 'reach' }
+    this.movements[i] = { old, target: old, age: 0, commit: false, released: 0, action: 'reach', hovering }
   }
   reopen(i: Limb) {
     if (this.status !== 'climbing') return null
@@ -206,9 +216,8 @@ export class Climb {
     }
     const hold = this.supports[i].touch
     if (this.moving !== null || !hold) return null
-    this.lift(i)
+    this.lift(i, true)
     const adjustment = this.movements[i]!
-    adjustment.hovering = true
     const previous = this.previous.get(i)
     if (previous?.to === hold) adjustment.replacing = previous.from
     return hold.point
@@ -816,15 +825,7 @@ export class Climb {
     this.edging.update(this, dt)
     this.body.solve(dt, this.time, this.supports, this.drawing, this.edging)
 
-    const stable =
-      hands === 2 &&
-      feet > 0 &&
-      p.pelvis.y > 3.21 &&
-      p.limbs[0].tip.y >= finishHeight &&
-      p.limbs[1].tip.y >= finishHeight &&
-      p.limbs[0].contact &&
-      p.limbs[1].contact &&
-      this.velocity.lengthSq() < 0.18
+    const stable = hands === 2 && feet > 0 && this.atBelay && this.velocity.lengthSq() < 0.18
     this.topped = stable ? this.topped + dt : 0
     if (this.topped > 0.36) {
       this.status = 'sent'

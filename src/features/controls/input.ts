@@ -41,7 +41,7 @@ export class Input {
   private touch: Limb | null = null
   private pointing = false
   private armed = false
-  private waitFor: 'neutral' | { landing: Limb } | null = null
+  private waitFor: 'neutral' | { landing: Limb; clickAt?: number } | null = null
   private spaceGrip: Limb | null = null
   private tap = ''
   private ignoreBack = false
@@ -117,7 +117,7 @@ export class Input {
         this.spaceGrip = null
         if (!this.active && !this.game.drawing && this.steering.live === limb) this.finish()
       }
-      if (!bindings.some((k) => this.key.has(k)) && !this.pad.move.lengthSq()) this.waitFor = null
+      if (!bindings.some((k) => this.key.has(k)) && !this.pad.move.lengthSq()) this.neutral()
     }
     window.onblur = () => {
       this.clear()
@@ -220,6 +220,7 @@ export class Input {
   private choose(i: Limb, source: 'keys' | 'grab' | 'pad' = 'keys') {
     this.spaceGrip = null
     if (this.game.drawing) return
+    if (this.mouseLanding) this.waitFor = null
     this.steering.select(i)
     if (source !== 'grab') this.grabOffset.set(0, 0)
     this.armed = source !== 'pad'
@@ -228,13 +229,23 @@ export class Input {
     this.rig.locked = this.armed && this.game.status === 'caught'
     this.interacted = true
   }
-  private finish() {
+  private get mouseLanding() {
+    return this.waitFor !== 'neutral' && this.waitFor?.clickAt !== undefined
+  }
+  private neutral() {
+    if (!this.mouseLanding) this.waitFor = null
+  }
+  private finish(click = false) {
     this.spaceGrip = null
     if (this.game.drawing) return this.gear('place')
     const landing = this.steering.live
     if (!this.steering.release(this.pointing)) return
     const held = !this.pointing && !this.pad.move.lengthSq() && bindings.some((k) => this.key.has(k))
-    this.waitFor = held && landing !== null ? { landing } : 'neutral'
+    this.waitFor = 'neutral'
+    if (landing !== null) {
+      if (held) this.waitFor = { landing }
+      else if (click) this.waitFor = { landing, clickAt: this.game.moves }
+    }
     this.rig.locked = this.pointing = this.armed = false
   }
   private offsetFrom(point: Vector3) {
@@ -243,6 +254,11 @@ export class Input {
   }
   private back(mouse = false) {
     this.spaceGrip = null
+    if (this.mouseLanding) {
+      this.waitFor = 'neutral'
+      this.backTime = 0
+      return
+    }
     const aim = mouse && this.steering.reopen(this.closest())
     if (aim) {
       this.offsetFrom(aim)
@@ -459,7 +475,8 @@ export class Input {
     if (e.pointerId !== this.id) return
     this.move(e)
     if (this.active === 'back') this.back(true)
-    else if (this.active === 'grip' || (this.active === 'limb' && this.pointing)) this.finish()
+    else if (this.active === 'grip') this.finish(e.pointerType !== 'touch')
+    else if (this.active === 'limb' && this.pointing) this.finish()
     else if (this.active === 'limb' && this.touch !== null) this.choose(this.touch, 'grab')
     this.touch = this.active = null
     this.id = -1
@@ -539,15 +556,19 @@ export class Input {
       }
       return
     }
-    if (!x && !y) this.waitFor = null
+    if (!x && !y) this.neutral()
     if (this.key.has('Space') || this.pad.selecting) {
       this.waitFor = 'neutral'
       return
     }
     if (this.waitFor && this.waitFor !== 'neutral' && this.game.moving === null) {
-      const { landing } = this.waitFor
-      this.waitFor =
-        this.game.pose.limbs[landing].contact && this.steering.selected !== landing ? null : 'neutral'
+      const { landing, clickAt } = this.waitFor
+      this.waitFor = null
+      if (clickAt !== undefined) {
+        if (!this.active && !this.rig.scoping && !x && !y && this.game.moves > clickAt)
+          this.armed = this.pointing = this.steering.offerNext()
+      } else if (!this.game.pose.limbs[landing].contact || this.steering.selected === landing)
+        this.waitFor = 'neutral'
     }
     if (this.waitFor || this.active || this.rig.scoping) return
     if (x || y) {
