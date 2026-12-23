@@ -29,12 +29,16 @@ export class Support {
   overload = 0
   slipping = 0
   private shelf = 0
+  private planted = 0
+  private restingLoad = 0
+  private pressure = 0
 
   set(c: Contact | null) {
     this.touch = c
     this.patch = c && takesWeight(c) ? c : null
     this.force.setScalar(0)
     this.capacity = this.fraction = this.overload = this.slipping = 0
+    this.planted = this.restingLoad = this.pressure = 0
     this.share = 1
   }
 
@@ -44,20 +48,36 @@ export class Support {
     return this.slipping >= 1
   }
 
+  measure(i: Limb, a: Chain, fourContacts: boolean, dt: number) {
+    a.load = this.force.length()
+    this.fraction = a.load / max(1, this.capacity)
+    const weight = a.load / (mass * gravity)
+    if (!this.planted || (fourContacts && this.planted < 0.3)) this.restingLoad = weight
+    else if (fourContacts) this.restingLoad += (weight - this.restingLoad) * (1 - exp(-dt * 8))
+    this.planted += dt
+    const extra = ramp(0.014, 0.035, weight - this.restingLoad)
+    const heavy = i < 2 ? ramp(0.28, 0.41, weight) : ramp(0.46, 0.63, weight)
+    const bearing = ramp(0.09, 0.17, weight) * max(extra, heavy)
+    this.pressure += (bearing - this.pressure) * (1 - exp(-dt * 11))
+  }
+
   warn(a: Chain, overreach: number, tipping: number, dt: number) {
     const weak = ramp(solidPurchase, 0.32, this.patch!.purchase)
-    const pressure = ramp(0.77 - 0.44 * weak, 1 - 0.29 * weak, this.fraction)
+    const effort = ramp(0.77 - 0.44 * weak, 1 - 0.29 * weak, this.fraction)
     const tiring = ramp(0.57, 1, a.fatigue) * ramp(0, 80, a.load)
     const losing = a.fatigue >= 1 || this.overload > 0.183 || overreach > 0.038 || tipping > 0.49
     const slipped = this.slips(losing, dt)
-    const target = max(
-      pressure * (0.45 + weak * 0.25),
+    const strain = max(
+      weak * 0.55,
+      effort * (0.45 + weak * 0.25),
       tiring,
       ramp(0.12, 0.64, tipping),
       ramp(0.012, 0.21, this.overload) * 0.76,
       ramp(0, 0.22, this.slipping),
     )
-    a.strain += (target - a.strain) * (1 - exp(-dt * (target > a.strain ? 14 : 7)))
+    const pressure = max(this.pressure, ramp(0.1, 0.33, tipping) * ramp(65, 125, a.load))
+    const target = strain * ramp(0.17, 0.29, this.planted) * ramp(0.45, 0.82, pressure)
+    a.strain += (target - a.strain) * (1 - exp(-dt * 14))
     if (a.strain < 0.001) a.strain = 0
     return slipped
   }
@@ -161,9 +181,7 @@ export class Balance {
         a.load = 0
         continue
       }
-      const load = s.force.length()
-      a.load = load
-      s.fraction = load / max(1, s.capacity)
+      s.measure(i, a, hands + feet === 4, dt)
       const bend = clamp(1 - a.root.distanceTo(a.end) / (hand ? 0.574 : 0.861))
       const flex = s.fraction * (1 + (hand ? 0.46 : 0.21) * bend)
       const pump = hand ? max(0, flex - 0.34) ** 2 * 0.091 : max(0, flex - 0.63) ** 2 * 0.027

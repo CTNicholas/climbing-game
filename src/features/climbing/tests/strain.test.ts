@@ -8,6 +8,8 @@ import { Climb, step } from '../climb'
 import { lower, upper } from '../anatomy'
 import { Steering } from '../steering'
 
+const rift = copperRift()
+
 function stance(wall = rock) {
   const climb = new Climb(wall, new Belay(wall.height, stationFor(wall)))
   const run = (ticks: number) => {
@@ -40,12 +42,66 @@ function loseBalance(rescue: 1 | 2, wall = rock) {
   return { climb, run, hold }
 }
 
+test('a poor hand or shoe settles quietly, trembles under transferred weight and steadies on the same hold', () => {
+  for (const [wall, i, x, y, lift] of [
+    [rift, 1, 0.56, 1.323, 3],
+    [rift, 3, 0.176, 0.291, 2],
+    [rock, 2, -0.506, -0.037, 3],
+  ] as const) {
+    const { climb, run } = stance(wall)
+    const limb = climb.pose.limbs[i]
+    const hold = wall.contact(x, y, i >= 2)
+    assert.ok(hold.purchase < (i < 2 ? 0.44 : 0.54))
+    climb.lift(i)
+    climb.aim(i, hold)
+    run(65)
+    climb.place(i)
+    for (let t = 0; t < 180; t++) {
+      climb.tick()
+      assert.equal(limb.strain, 0, `limb ${i} shook on placement at tick ${t}`)
+    }
+    const resting = limb.load
+    assert.ok(limb.contact && limb.tip.equals(hold.point) && resting > 50)
+    climb.lift(lift)
+    run(6)
+    assert.ok(limb.strain < 0.02)
+    run(78)
+    assert.ok(limb.load > resting + 30 && limb.strain > 0.3, `limb ${i}: ${limb.load} N, ${limb.strain}`)
+    climb.cancelInput()
+    run(95)
+    assert.ok(limb.contact && limb.tip.equals(hold.point) && Math.abs(limb.load - resting) < 10)
+    assert.ok(limb.strain < 0.02)
+    assert.equal(climb.falls, 0)
+  }
+})
+
+test('lifting a leg that does not load the weak hand does not keep it shaking across repeated steps', () => {
+  const { climb, run } = stance(rift)
+  const hand = climb.pose.limbs[0]
+  climb.lift(0)
+  climb.aim(0, rift.contact(0.387, 1.387, false))
+  run(65)
+  climb.place(0)
+  run(130)
+  const load = hand.load
+  for (let count = 0; count < 3; count++) {
+    climb.lift(2)
+    run(120)
+    assert.ok(Math.abs(hand.load - load) < 10 && hand.strain < 0.02)
+    climb.cancelInput()
+    run(180)
+    assert.ok(hand.contact && hand.strain < 0.02)
+  }
+})
+
 test('load on a poor grip makes only that arm tremble around a fixed fingertip, easing when unloaded', () => {
   const { climb, run } = stance()
   const [arm, good] = climb.pose.limbs
   const grip = climb.supports[0].patch!
   const tip = arm.tip.clone()
   climb.supports[0].set({ ...grip, grip: 'sloper', purchase: 0.26 })
+  run(120)
+  climb.lift(3)
   run(50)
   let distance = 0,
     turns = 0
@@ -177,7 +233,7 @@ test('a late reach can still save the stance more than two seconds after the las
 })
 
 test('after a full second to react to the warning, a hand or foot can still reach a rescue hold on every wall', () => {
-  for (const wall of [rock, splitPillar(), copperRift()]) {
+  for (const wall of [rock, splitPillar(), rift]) {
     for (const rescue of [1, 2] as const) {
       const { climb, run, hold } = loseBalance(rescue, wall)
       const input = new Steering(climb)

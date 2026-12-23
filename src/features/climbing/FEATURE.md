@@ -22,7 +22,9 @@ When a shoe moves inward it lowers as it crosses under the harness. The waist tu
 
 Even on good holds the shoulders shift a little. The head follows a reach gradually, turning relative to the chest with a consistent distance between collar and skull. Breathing starts at about 12 breaths per minute. Effort and a threatened slip quicken it; recovery takes longer.
 
-A loaded weak grip or foothold starts to wobble around its fixed tip. A weak hand can keep trembling while the feet carry the climber. Overload threatens it only when the grip is at capacity, the stance is short of support and the hand would need to hold more than 55% of body weight. Exhaustion and sustained overreach can still break contact.
+Hands and feet settle quietly on landing. A weak hold only trembles as it takes sustained pressure. The climber learns the load on each limb with all four contacts in place. Lifting a shoe can make a hand wobble around its fixed fingertips if the weight shifts there; moving the other leg need not. A heavy hang or tipping onto the toes can do the same. Sharing the weight again quiets the limb without a new placement.
+
+Overload threatens a hand only when the grip is at capacity, the stance is short of support and the hand would need to hold more than 55% of body weight. Exhaustion and sustained overreach can still break contact.
 
 A weight-bearing hand or foot has to slip for about 2.3 seconds before it gives way. With both hands off, planted shoes slow the outward swing so the climber can still reach back to the wall. The warning starts after the wobble and peaks in the final half-second. Shift weight, replant a shoe or regain a grip to relieve the load and clear the warning. Letting go deliberately still drops the climber immediately.
 
@@ -50,4 +52,4 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/tests/starts.test.ts`: Check every starting stance on each wall for both seats.
 - `src/features/climbing/tests/steering.test.ts`: Exercise reach, graded landings, resting palms, shake-out, adjustments, undo and high-step limits.
 - `src/features/climbing/tests/steps.test.ts`: Check standing height, hip rotation, shoe clearance and knee motion across ledges, high steps and crossovers.
-- `src/features/climbing/tests/strain.test.ts`: Check tremor, warning time, late hand and foot rescues, weight shifts and deliberate releases.
+- `src/features/climbing/tests/strain.test.ts`: Check quiet landings, pressure transfer and release, warning time, late hand and foot rescues and deliberate drops.
