@@ -211,11 +211,19 @@ export class Climb {
     if (move) {
       if (!move.commit || move.action !== 'reach' || !move.target) return null
       move.commit = move.bracing = false
+      move.hovering = true
       move.released = 0
       return move.target.point
     }
     const hold = this.supports[i].touch
-    if (this.moving !== null || !hold) return null
+    if (!hold) return null
+    const offered = this.moving
+    if (offered !== null) {
+      const next = this.movements[offered]!
+      if (!next.hovering || !next.old || next.target !== next.old || next.draw) return null
+      this.anchor(offered, next.old)
+      this.movements[offered] = null
+    }
     this.lift(i, true)
     const adjustment = this.movements[i]!
     const previous = this.previous.get(i)

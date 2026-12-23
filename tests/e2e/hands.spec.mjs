@@ -1,6 +1,41 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { browserRun } from '../../tools/views.mjs'
+import { browserRun, wallURL } from '../../tools/views.mjs'
+
+test('a click placement, right click and Left Shift lift the same hand and restore its previous grip', async () => {
+  await browserRun(
+    1280,
+    800,
+    async ({ page, state, seconds, key }) => {
+      await key('c')
+      await seconds(0.8)
+      const start = (await state()).limbs[1].tip
+      const project = (p) => page.evaluate(([x, y]) => window.pitch.project(x, y).slice(0, 2), p)
+      const goal = await project([0.335, 1.338])
+      await page.mouse.click(...(await project(start)))
+      await page.mouse.move(...goal, { steps: 8 })
+      await page.mouse.click(...goal)
+      await seconds(0.83)
+      const planted = await state()
+      assert.ok(planted.moves === 1 && planted.live !== null && planted.live !== 1)
+      const [x, y, z] = planted.limbs[1].tip
+      assert.ok(Math.hypot(x - 0.335, y - 1.338) < 0.01)
+      await page.mouse.click(...goal, { button: 'right' })
+      await seconds(0.45)
+      const { limbs, live } = await state()
+      assert.equal(live, 1)
+      const hand = limbs[1]
+      assert.ok(!hand.on && !hand.touching && !hand.load && limbs[planted.live].on)
+      assert.ok(Math.hypot(hand.tip[0] - x, hand.tip[1] - y, hand.tip[2] - z - 0.026) < 0.002)
+      await page.keyboard.press('ShiftLeft')
+      await seconds(0.85)
+      const restored = await state()
+      assert.ok(restored.live === null && restored.moves === 0 && restored.limbs.every((limb) => limb.on))
+      assert.deepEqual(restored.limbs[1].tip, start)
+    },
+    wallURL('rift'),
+  )
+})
 
 async function limbLight(onEntry = false) {
   if (onEntry) {

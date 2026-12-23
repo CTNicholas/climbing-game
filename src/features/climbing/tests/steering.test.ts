@@ -33,8 +33,10 @@ test('a fast cursor leads each limb, which gathers speed and settles at the late
     input.select(i)
     input.point(rock.contact(x, y, i >= 2))
     let peak = 0
+    let stride = 0
     for (let tick = 1; tick <= 60; tick++) {
       run(1)
+      stride = Math.max(stride, game.swing[i].length())
       const speed = Math.hypot(tip.x - previous.x, tip.y - previous.y) / step
       peak = Math.max(peak, speed)
       if (tick === 5) assert.ok(speed < 1.5, `limb ${i} launched at ${speed} m/s`)
@@ -44,6 +46,8 @@ test('a fast cursor leads each limb, which gathers speed and settles at the late
       }
       previous.copy(tip)
     }
+    const cap = i < 2 ? 2.38 : 2.2
+    assert.ok(stride > cap - 0.1 && stride <= cap + 0.001, `limb ${i} reached ${stride} m/s`)
     assert.ok(peak < 2.4, `limb ${i} peaked at ${peak} m/s`)
     assert.ok(Math.hypot(tip.x - x, tip.y - y) < 0.01)
     assert.equal(input.live, i)
@@ -53,6 +57,23 @@ test('a fast cursor leads each limb, which gathers speed and settles at the late
     assert.ok(tip.distanceTo(from) > 0.18)
     run(60)
     assert.ok(Math.hypot(tip.x - from.x, tip.y - from.y) < 0.01)
+  }
+})
+
+test('held directions gain speed on long reaches without speeding up the first nudge', () => {
+  const { game, input, run } = start()
+  for (const i of [1, 2] as const) {
+    input.select(i)
+    const y = game.pose.limbs[i].tip.y
+    const aim = () => game.movements[i]!.target!.point.y
+    run(2, 0, 1)
+    assert.ok(Math.abs(aim() - y - 2 * 0.27 * step) < 0.00001)
+    run(28, 0, 1)
+    const before = aim()
+    run(4, 0, 1)
+    assert.ok(Math.abs((aim() - before) / (4 * step) - 1.06) < 0.001)
+    input.cancel()
+    run(100)
   }
 })
 

@@ -43,6 +43,7 @@ export class Input {
   private armed = false
   private waitFor: 'neutral' | { landing: Limb; clickAt?: number } | null = null
   private spaceGrip: Limb | null = null
+  private shiftTap = false
   private tap = ''
   private ignoreBack = false
   private backTime = 0
@@ -99,6 +100,7 @@ export class Input {
       if (e.pointerId === this.id) this.clear()
     }
     canvas.onwheel = (e) => {
+      this.shiftTap = false
       e.preventDefault()
       if (this.paused || this.rig.free || !e.deltaY) return
       if (this.key.has('Space')) {
@@ -112,6 +114,10 @@ export class Input {
     window.onkeyup = (e) => {
       if (e.code === 'KeyF' && this.key.has(e.code) && !this.paused && !this.rig.free) this.game.push()
       this.key.delete(e.code)
+      if (e.code === 'ShiftLeft' && this.shiftTap) {
+        this.shiftTap = false
+        if (!this.active && !this.paused && !this.rig.free && !this.rig.scoping) this.back(true)
+      }
       if (e.code === 'Space' && this.spaceGrip !== null) {
         const limb = this.spaceGrip
         this.spaceGrip = null
@@ -186,6 +192,7 @@ export class Input {
     this.active = this.touch = null
     this.pointing = this.armed = this.padBack = this.padPush = false
     this.spaceGrip = null
+    this.shiftTap = false
     this.waitFor = null
     this.tap = ''
     this.backTime = 0
@@ -252,14 +259,15 @@ export class Input {
     this.rig.project(point, screen)
     this.grabOffset.set(screen.x, screen.y).sub(this.cursor)
   }
-  private back(mouse = false) {
+  private back(adjust = false) {
     this.spaceGrip = null
-    if (this.mouseLanding) {
+    if (!adjust && this.mouseLanding) {
       this.waitFor = 'neutral'
       this.backTime = 0
       return
     }
-    const aim = mouse && this.steering.reopen(this.closest())
+    const landing = this.waitFor && this.waitFor !== 'neutral' ? this.waitFor.landing : null
+    const aim = adjust && this.steering.reopen(landing ?? this.closest())
     if (aim) {
       this.offsetFrom(aim)
       this.interacted = true
@@ -306,6 +314,7 @@ export class Input {
     this.notify(result.message + hint)
   }
   private press(e: KeyboardEvent) {
+    if (e.code !== 'ShiftLeft' && !e.repeat) this.shiftTap = false
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (!this.paused && this.developer?.key(e)) return
     if (this.dialog.open && (e.key === 'Escape' || document.activeElement?.tagName === 'INPUT')) return
@@ -345,6 +354,8 @@ export class Input {
     } else if (e.code === 'KeyF') {
       this.game.charging = true
     } else if (!this.active) {
+      if (e.code === 'ShiftLeft')
+        this.shiftTap = !this.rig.scoping && !this.key.has('Space') && this.game.status !== 'sent'
       if (e.code === 'KeyV' || e.code === 'KeyC') this.rig.locked = false
       if (e.code === 'KeyV') this.rig.pov(this.game.pose)
       if (e.code === 'KeyC') this.rig.front()
@@ -405,6 +416,7 @@ export class Input {
     return pick
   }
   private begin(e: PointerEvent) {
+    this.shiftTap = false
     if (this.paused || this.id !== -1 || e.button === 1) return
     this.device(false)
     this.canvas.focus()
@@ -440,8 +452,9 @@ export class Input {
     const dx = e.clientX - this.cursor.x,
       dy = e.clientY - this.cursor.y
     if (!this.active && this.pointing && !this.rig.locked && !this.game.drawing) {
-      const target = this.game.movements[this.steering.selected]?.target
-      if (target) this.offsetFrom(target.point)
+      const move = this.game.movements[this.steering.selected]
+      if (move?.hovering && this.steering.manual === null && Math.hypot(dx, dy) <= 3) return
+      if (move?.target) this.offsetFrom(move.target.point)
     }
     this.cursor.set(e.clientX, e.clientY)
     if (!dx && !dy) return

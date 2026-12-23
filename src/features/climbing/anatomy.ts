@@ -12,7 +12,7 @@ const { max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]
 export const lower = [0.264, 0.264, 0.423, 0.423]
 export const reach = [0.572, 0.572, 0.856, 0.856]
-export const shoeSpeed = 2
+export const shoeSpeed = 2.2
 const folded = [0.161, 0.161, 0.287, 0.287]
 const footDrop = 0.11
 

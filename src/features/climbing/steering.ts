@@ -8,7 +8,7 @@ import { holdQuality, takesWeight } from './support'
 import { nearbyTouch } from './touch'
 
 export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number) {
-  const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.15 : shoeSpeed)
+  const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.38 : shoeSpeed)
   velocity.lerp(desired, 1 - Math.exp(-dt * 46)).clampLength(0, desired.length())
 }
 
@@ -67,8 +67,9 @@ export class Steering {
   }
 
   reopen(picked: Limb | null) {
-    if (this.pending || this.game.drawing || this.live !== null) return null
-    const i = this.game.moving ?? picked ?? this.manual ?? this.last
+    const live = this.live
+    if (this.pending || this.game.drawing || (live !== null && this.manual !== null)) return null
+    const i = live !== null ? this.last : (this.game.moving ?? picked ?? this.manual ?? this.last)
     if (i === null) return null
     const aim = this.game.reopen(i)
     if (aim) this.select(i)
@@ -161,7 +162,8 @@ export class Steering {
     const { root, end, tip } = this.game.pose.limbs[i]
     const aim = this.game.movements[i]!.target?.point ?? tip
     this.travel += dt
-    const step = (dt * (0.27 + 0.69 * ramp(0.035, 0.23, this.travel))) / Math.max(1, amount)
+    const gain = this.game.drawing ? 0.69 : 0.79
+    const step = (dt * (0.27 + gain * ramp(0.035, 0.23, this.travel))) / Math.max(1, amount)
 
     const origin = this.game.drawing ? aim : tip
     let lateral = aim.x - origin.x + x * step

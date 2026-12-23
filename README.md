@@ -25,12 +25,12 @@ For a high step, open the knee out to the side. The shoe can reach a little high
 If a loaded limb starts shaking, shift your weight or find a better hold. A slipping hand or foot takes about 2.3 seconds to give way. When you hear the heartbeat and the edges of the view start to dim, you still have about two seconds to recover. Even with both hands off, you can reach back to the wall while your feet are planted. A deliberate drop is immediate.
 
 - **WASD** steers the suggested hand or foot. **Tap Space** or **left-click** to place it, independent of cursor position. Keep holding **W** to start lifting the next limb as soon as the first takes weight. Let go during the landing to stop there.
-- **Click a limb**, move the pointer and click to plant. The next limb lifts just clear of its hold. Keep moving and clicking to climb. **Right-click** to put the moving limb back and stop, keeping the placements you just made.
+- **Click a limb**, move the pointer and click to plant. The next limb lifts just clear of its hold. Keep moving and clicking to climb. Before you steer that next limb, **right-click or tap Left Shift** to lift the one you just placed instead.
 - **Drag and release** for a single move, even if the limb is still catching up. If the target is too far away, the limb tries to plant on nearby rock. You can start the next drag while the first is landing.
 - **Grab anywhere on a hand or shoe.** The fingertips or toe keep their original offset from the cursor whether you drag or click twice.
 - **Hover over your climber** to reveal a warm outline where the body hides a hand or shoe. Grab the outline as you would a visible limb.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
-- **Right-click a hand or foot** to lift it straight off its hold. Right-click away from the climber to lift the last placement. Move the pointer to adjust and tap Space or click to grip, or **right-click again** to return that limb to its previous hold. Escape keeps the newer hold. An ordinary reach still cancels in one click. Hold the right button still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
+- **Right-click or tap Left Shift** over a hand or foot to lift it straight off its hold. Away from the climber, either lifts the last placement. Move the pointer to adjust and tap Space or click to grip, or **tap either again** to return that limb to its previous hold. Escape keeps the newer hold. An ordinary reach still cancels in one tap. Hold the right button still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
 - **Right-drag** or **IJKL** turns the camera. **C** recenters a turn, then toggles a straight-on view. Hold **Tab** to survey. **V** toggles eye view. The follow camera ignores small shifts of weight. Middle-click and plain scrolling have no camera action.
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
@@ -52,7 +52,7 @@ The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-desi
 
 ### Cams and resting
 
-Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
+Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click or tap Left Shift to cancel. Press **G** again to clip the rope through the carabiner.
 
 If the crack you want is on the other side, select a hand before drawing: **Space + W** for left or **Space + D** for right. Release Space, then press **G**. Not every crack is deep enough or has room for the carabiner.
 

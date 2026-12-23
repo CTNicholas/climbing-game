@@ -681,7 +681,78 @@ test('successive clicks hand off only after landing, steer by cursor delta and r
   dom.window.close()
 })
 
-test('right-click on an automatically lifted hand preserves its last move and a drag never starts a chain', () => {
+test('right-click and Left Shift both lift the hand just clicked down and return it on the second tap', () => {
+  const wall = copperRift()
+  for (const shiftFirst of [false, true]) {
+    const { dom, canvas, game, input, tick, at } = onWall(wall)
+    const hand = game.pose.limbs[1]
+    const original = hand.tip.clone()
+    const spot = at(wall.contact(0.335, 1.338, false).point)
+    const click = (point: ReturnType<typeof at>, button = 0) => {
+      fireEvent.pointerDown(canvas, { ...point, button })
+      fireEvent.pointerUp(canvas, { ...point, button })
+    }
+    const back = (shift: boolean) => {
+      if (!shift) return click(spot, 2)
+      fireEvent.keyDown(document, { code: 'ShiftLeft' })
+      fireEvent.keyDown(document, { code: 'ShiftLeft', repeat: true })
+      fireEvent.keyUp(document, { code: 'ShiftLeft' })
+    }
+    click(at(original))
+    fireEvent.pointerMove(canvas, spot)
+    click(spot)
+    tick(110)
+    const planted = hand.tip.clone()
+    const offered = input.steering.live
+    assert.ok(hand.contact && offered !== null && offered !== 1)
+    const next = game.movements[offered]!.old!.point
+    fireEvent.pointerMove(canvas, { ...spot, clientX: spot.clientX + 1 })
+    back(shiftFirst)
+    tick(70)
+    assert.equal(input.steering.live, 1)
+    assert.ok(game.pose.limbs[offered].contact && game.pose.limbs[offered].tip.equals(next))
+    assert.ok(!hand.contact && !hand.load && !game.supports[1].touch)
+    assert.ok(hand.tip.distanceTo(planted.setZ(planted.z + 0.026)) < 0.002)
+    assert.equal(game.moves, 1)
+    back(!shiftFirst)
+    tick(105)
+    assert.ok(hand.contact && hand.tip.equals(original))
+    assert.equal(game.moving, null)
+    assert.equal(game.moves + game.falls, 0)
+    dom.window.close()
+  }
+})
+
+test('using Shift as a modifier, losing focus and tapping Right Shift never lift a limb', () => {
+  const { dom, canvas, game, tick, at } = onWall()
+  const spot = at(game.pose.limbs[1].tip)
+  fireEvent.pointerMove(canvas, spot)
+  fireEvent.keyDown(document, { code: 'ShiftRight' })
+  fireEvent.keyUp(document, { code: 'ShiftRight' })
+  assert.equal(game.moving, null)
+  fireEvent.keyDown(document, { code: 'ShiftLeft' })
+  fireEvent.pointerDown(canvas, { ...spot, shiftKey: true })
+  const drag = { ...spot, clientX: spot.clientX + 33, shiftKey: true }
+  fireEvent.pointerMove(canvas, drag)
+  tick(15)
+  assert.ok(game.lean.x > 0.2)
+  fireEvent.pointerUp(canvas, drag)
+  fireEvent.keyUp(document, { code: 'ShiftLeft' })
+  assert.equal(game.moving, null)
+  fireEvent.keyDown(document, { code: 'ShiftLeft' })
+  fireEvent.keyDown(document, { code: 'KeyC', shiftKey: true })
+  fireEvent.keyUp(document, { code: 'KeyC' })
+  fireEvent.keyUp(document, { code: 'ShiftLeft' })
+  assert.equal(game.moving, null)
+  fireEvent.keyDown(document, { code: 'ShiftLeft' })
+  fireEvent.blur(window)
+  fireEvent.focus(window)
+  fireEvent.keyUp(document, { code: 'ShiftLeft' })
+  assert.equal(game.moving, null)
+  dom.window.close()
+})
+
+test('right-click preserves the offered hand and reopens the last shoe, and a drag never starts a chain', () => {
   const wall = copperRift()
   const { dom, canvas, input, game, tick, at } = onWall(wall)
   const hand = game.pose.limbs[1]
@@ -693,7 +764,9 @@ test('right-click on an automatically lifted hand preserves its last move and a 
   assert.equal(input.steering.live, null)
   const landed = hand.tip.clone()
   assert.ok(landed.distanceTo(grip) < 0.001)
-  const start = at(game.pose.limbs[2].tip)
+  const shoe = game.pose.limbs[2]
+  const before = shoe.tip.clone()
+  const start = at(before)
   const end = at(wall.contact(-0.35, 0.46, true).point)
   fireEvent.pointerDown(canvas, start)
   fireEvent.pointerUp(canvas, start)
@@ -702,11 +775,19 @@ test('right-click on an automatically lifted hand preserves its last move and a 
   fireEvent.pointerUp(canvas, end)
   tick(110)
   assert.equal(input.steering.live, 1)
+  const placed = shoe.tip.clone()
   fireEvent.pointerDown(canvas, { ...end, button: 2 })
   fireEvent.pointerUp(canvas, { ...end, button: 2 })
   tick(90)
   assert.ok(hand.contact && hand.tip.equals(landed))
   assert.equal(game.moves, 2)
+  assert.equal(input.steering.live, 2)
+  assert.ok(!shoe.contact && shoe.tip.distanceTo(placed.setZ(placed.z + 0.026)) < 0.002)
+  fireEvent.pointerDown(canvas, { ...end, button: 2 })
+  fireEvent.pointerUp(canvas, { ...end, button: 2 })
+  tick(105)
+  assert.ok(shoe.contact && shoe.tip.equals(before) && hand.tip.equals(landed))
+  assert.equal(game.moves, 1)
   assert.equal(input.steering.live, null)
   dom.window.close()
 })
@@ -715,8 +796,11 @@ test('right-click during a landing, regripping in place or choosing another limb
   const wall = copperRift()
   for (const stop of ['back', 'stay', 'choose'] as const) {
     const { dom, canvas, input, game, tick, at } = onWall(wall)
-    const start = at(game.pose.limbs[2].tip)
-    const end = at(wall.contact(-0.35, 0.46, true).point)
+    const shoe = game.pose.limbs[2]
+    const before = shoe.tip.clone()
+    const start = at(before)
+    const goal = wall.contact(-0.35, 0.46, true).point
+    const end = at(goal)
     fireEvent.pointerDown(canvas, start)
     fireEvent.pointerUp(canvas, start)
     fireEvent.pointerMove(canvas, end)
@@ -735,7 +819,15 @@ test('right-click during a landing, regripping in place or choosing another limb
       fireEvent.keyUp(document, { code: 'Space' })
     }
     tick(110)
-    assert.equal(game.moves, stop === 'stay' ? 0 : 1, stop)
+    if (stop === 'back') {
+      assert.equal(input.steering.live, 2)
+      assert.ok(!shoe.contact && shoe.tip.distanceTo(goal.clone().setZ(goal.z + 0.026)) < 0.002)
+      fireEvent.keyDown(document, { code: 'ShiftLeft' })
+      fireEvent.keyUp(document, { code: 'ShiftLeft' })
+      tick(110)
+      assert.ok(shoe.tip.equals(before))
+    }
+    assert.equal(game.moves, stop === 'choose' ? 1 : 0, stop)
     assert.ok(
       game.pose.limbs.every((limb) => limb.contact),
       stop,
@@ -801,12 +893,13 @@ test('holding W continues up the wall one limb per click and key-up during landi
 test('a Space tap plants one limb at a time while W stays down, without flashing the selection prompt', () => {
   const { dom, input, game, tick } = onWall(copperRift())
   fireEvent.keyDown(document, { code: 'KeyW' })
-  for (const [i, duration] of [
-    [2, 82],
-    [1, 68],
+  for (const [i, height] of [
+    [2, 0.46],
+    [1, 1.91],
   ] as const) {
-    tick(duration)
+    for (let t = 0; t < 100 && (game.movements[i]?.target?.point.y ?? -1) < height; t++) tick()
     const target = game.movements[i]!.target!
+    assert.ok(Math.abs(target.point.y - height) < 0.01)
     fireEvent.keyDown(document, { code: 'Space' })
     tick(8)
     fireEvent.keyDown(document, { code: 'Space', repeat: true })
@@ -872,12 +965,12 @@ test('a held direction leaves the previous grade readable while the next limb st
 
 test('a quick Space tap or click can still catch a lip the moving fingers just crossed, but waiting or moving on misses', () => {
   const wall = copperRift()
-  for (const [duration, pause, space, grade] of [
-    [33, 0, false, 'good'],
-    [46, 0, true, 'medium'],
-    [74, 0, true, 'good'],
-    [33, 35, false, 'none'],
-    [52, 0, false, 'none'],
+  for (const [height, pause, space, grade] of [
+    [1.624, 0, false, 'good'],
+    [1.735, 0, true, 'medium'],
+    [1.954, 0, true, 'good'],
+    [1.624, 35, false, 'none'],
+    [1.78, 0, false, 'none'],
   ] as const) {
     const { dom, canvas, input, game, tick } = onWall(wall)
     const click = { pointerId: 1, clientX: 80, clientY: 90, button: 0 }
@@ -886,12 +979,13 @@ test('a quick Space tap or click can still catch a lip the moving fingers just c
       fireEvent.pointerUp(canvas, click)
     }
     fireEvent.keyDown(document, { code: 'KeyW' })
-    tick(82)
+    for (let t = 0; t < 100 && (game.movements[2]?.target?.point.y ?? -1) < 0.46; t++) tick()
     place()
     for (let t = 0; t < 60 && game.moving !== null; t++) tick()
-    tick(duration)
+    for (let t = 0; t < 100 && (game.movements[1]?.target?.point.y ?? -1) < height; t++) tick()
     assert.equal(input.steering.live, 1)
     const aimed = game.movements[1]!.target!
+    assert.ok(Math.abs(aimed.point.y - height) < 0.01)
     assert.ok(aimed.purchase < 0.44)
     if (pause) fireEvent.keyUp(document, { code: 'KeyW' })
     tick(pause)
@@ -903,7 +997,7 @@ test('a quick Space tap or click can still catch a lip the moving fingers just c
     const target = game.movements[1]!.target!
     if (grade === 'none') assert.equal(target, aimed)
     else {
-      assert.ok(target.purchase >= (grade === 'good' ? 0.81 : 0.44), `tick ${duration}: ${target.purchase}`)
+      assert.ok(target.purchase >= (grade === 'good' ? 0.81 : 0.44), `at ${height}: ${target.purchase}`)
       assert.ok(target.point.y < aimed.point.y && target.point.distanceTo(aimed.point) <= 0.055)
       assert.equal(target.point.x, aimed.point.x)
     }
