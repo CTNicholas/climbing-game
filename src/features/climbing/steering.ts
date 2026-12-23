@@ -39,7 +39,7 @@ export class Steering {
   private pending: { target: Contact | null; released: boolean } | null = null
   constructor(
     private game: Climb,
-    private readonly nearby?: (target: Contact) => Iterable<Contact>,
+    private readonly nearby?: (target: Contact, below: boolean) => Iterable<Contact>,
   ) {}
 
   get selected() {
@@ -139,12 +139,19 @@ export class Steering {
     if (i < 2 && this.nearby && grade !== 'good' && to !== this.game.movements[i]!.old) {
       const allowMedium = grade === 'poor' && takesWeight(to)
       let best: Contact | undefined
-      for (const lip of this.nearby(to)) {
+      for (const lip of this.nearby(to, false)) {
         const quality = holdQuality(i, lip)
         if (quality === 'poor' || (quality === 'medium' && (!allowMedium || best))) continue
         if (this.game.preview(i, lip) !== 'good') continue
         best = lip
         if (quality === 'good') break
+      }
+      if (!best && grade === 'poor') {
+        for (const lip of this.nearby(to, true)) {
+          if (holdQuality(i, lip) !== 'good' || this.game.preview(i, lip) !== 'good') continue
+          best = lip
+          break
+        }
       }
       if (best) this.game.aim(i, best)
     }

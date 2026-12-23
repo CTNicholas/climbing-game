@@ -4,6 +4,8 @@ Dress your climber and see their fingers wrap the rock.
 
 Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths. On a hold the palm rolls to clear a sharp lip under the index or little finger while the pads curl over the edge. On blank rock the wrist settles closer to the surface and the palm lies open with the fingers slightly spread. This also applies to a partner's interpolated pose. A falling hand releases from the shoulder through the wrist.
 
+When a hovering foot angles towards a nearby foothold, the rubber and straps rotate with the ankle while the tip stays on the aim. The same ankle motion is visible to a partner.
+
 Each long sleeve is sewn into a curved opening in the jumper. The two panels share the same edge and lighting as the shoulder lifts, rolls forward or drops. The sleeve cap stretches over the outside of the shoulder and gathers under the arm, with a narrow welt at the join. Bent sleeves preserve the outside arc of the elbow and the hollow cuffs follow the wrists. Only the part of the arm below the covered shoulder needs a separate skin mesh. Eye view hides only the local head and neck.
 
 Mix team wool, Alpine knit, glacier fleece, oatmeal rib or ochre stripes with indigo twill, sand or lichen canvas or a graphite shell. The host wears fir green and the guest wears rust by default. The Alpine colours follow the seat. Its diamond band crosses the chest and upper back, rising slightly to meet the curved seams without spilling onto the sleeves. The oatmeal ribs fade before the sleeve changes direction. Cuffs, collar and forearms follow the top, and knee panels and hems follow the trousers. A change recolours just those panels on the local climber, using the original fit, folds and shared relief. The partner keeps their own colours.
@@ -25,7 +27,7 @@ On a steady hold a single finger occasionally readjusts by a few millimetres. St
 - `src/features/climber/outline.ts`: Trace occluded fingers, shoes and open cam slots only on pixels covered by the local climber.
 - `src/features/climber/tests/hands.test.ts`: Verify finger spans, palm contact, load response, cam pinch, shoulder drops and cuff fit.
 - `src/features/climber/tests/sleeves.test.ts`: Check each armhole edge, seam length, shading and skin coverage in motion.
-- `src/features/climber/tests/wardrobe.test.ts`: Check breathing displacement, seam normals, shoulder continuity and independent garment changes.
+- `src/features/climber/tests/wardrobe.test.ts`: Check toe-pivoted shoe rotations, breathing displacement, seam normals, shoulder continuity and independent garment changes.
 - `src/features/climber/wardrobe.ts`: Dress the climber and fit sleeves and trousers around bent joints.
 - `src/features/climber/wardrobe/cuffs.ts`: Join the sleeve and wrist with hollow ribbing.
 - `src/features/climber/wardrobe/loft.ts`: Build garment panels with matching tangent seams.

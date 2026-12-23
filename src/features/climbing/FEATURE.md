@@ -18,6 +18,8 @@ When a hip lifts, that foot gains height as the leg opens sideways. For example,
 
 In a deep stance with both feet weighted, the legs raise the hips and torso by up to 11 cm without moving the contacts. A deliberate crouch still works. Steer a shoe sideways across a blade and it lifts to clear the step before crossing. The shoe checks clearance at the toe, midsole and heel as the ankle turns, including when the direction reverses. It settles on the chosen face on release.
 
+A hovering shoe tips a few degrees towards a reachable good edge within four centimetres. The ankle turns around the toe, clear of the rock. The hint eases off over good stone, away from the edge or on release. It never snaps the shoe to the edge or changes the placement grade.
+
 When a shoe moves inward it lowers as it crosses under the harness. The waist turns gently and the knee stays on its own side. A foot can reach up to 20 cm across the body's centre, with room for the planted shoe where their paths meet. The body follows the reachable step even if the pointer goes farther. The moving shoe, hold preview and planted stance use the same hip slope and fixed leg lengths.
 
 Even on good holds the shoulders shift a little. The head follows a reach gradually, turning relative to the chest with a consistent distance between collar and skull. Breathing starts at about 12 breaths per minute. Effort and a threatened slip quicken it; recovery takes longer.
@@ -38,6 +40,7 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/breath.ts`: Track breathing rate, chest motion and airflow through exertion and recovery.
 - `src/features/climbing/climb.ts`: Advance movement, fatigue, loss of grip, recovery and finish.
 - `src/features/climbing/draw.ts`: Guide the reaching hand to the belt, pick up the cam and follow the aim.
+- `src/features/climbing/edging.ts`: Tip a hovering shoe towards nearby good rock as the toe and hip move into reach.
 - `src/features/climbing/gaze.ts`: Limit head rotation, preserve neck length and clear protruding rock.
 - `src/features/climbing/index.ts`: Public entry points for other features and the pitch.
 - `src/features/climbing/rest.ts`: Track rope-seat position, bracing palm, hand swaps and shake-outs.
@@ -51,5 +54,5 @@ Drawing a cam takes a hand down to the rack and back up to a steerable target. P
 - `src/features/climbing/tests/pitch.test.ts`: Climb all three faces to the belay, including both Copper Rift lines, and replay Sunward Flake at several frame rates.
 - `src/features/climbing/tests/starts.test.ts`: Check every starting stance on each wall for both seats.
 - `src/features/climbing/tests/steering.test.ts`: Exercise reach, graded landings, resting palms, shake-out, adjustments, undo and high-step limits.
-- `src/features/climbing/tests/steps.test.ts`: Check standing height, hip rotation, shoe clearance and knee motion across ledges, high steps and crossovers.
+- `src/features/climbing/tests/steps.test.ts`: Check standing height, hip rotation, toe angling, shoe clearance and knee motion across ledges, high steps and crossovers.
 - `src/features/climbing/tests/strain.test.ts`: Check quiet landings, pressure transfer and release, warning time, late hand and foot rescues and deliberate drops.

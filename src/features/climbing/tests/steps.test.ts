@@ -1,12 +1,51 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
 import { Belay } from '../../rope'
 import { lower, upper } from '../anatomy'
 import { Climb, step } from '../climb'
 import { Steering } from '../steering'
 
 const pillar = splitPillar()
+
+test('a hovering toe tips toward a good edge, eases off away from it and never redirects a step', () => {
+  const wall = copperRift()
+  for (const [i, x, near, edge, away] of [
+    [2, -0.35, 0.52, 0.48, 0.46],
+    [3, 0.51, 0.625, 0.665, 0.563],
+  ] as const) {
+    const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+    const input = new Steering(game)
+    const shoe = game.pose.limbs[i]
+    const run = (ticks: number) => {
+      for (let t = 0; t < ticks; t++) game.tick()
+    }
+    run(120)
+    const neutral = shoe.end.y - shoe.tip.y
+    const cue = () => shoe.end.y - shoe.tip.y - neutral
+    const target = wall.contact(x, near, true)
+    assert.ok(target.purchase < 0.81 && wall.contact(x, edge, true).purchase >= 0.81)
+    input.select(i)
+    input.point(target)
+    run(100)
+    assert.ok(!shoe.contact && !shoe.strain && !shoe.load)
+    assert.ok(Math.hypot(shoe.tip.x - x, shoe.tip.y - near) < 0.001)
+    const tilt = Math.sign(near - edge) * cue()
+    assert.ok(tilt > 0.005 && tilt < 0.019, `toe ${i}: ${tilt} m heel change`)
+    assert.ok(shoe.end.z > wall.height(shoe.end.x, shoe.end.y))
+    input.point(wall.contact(x, away, true))
+    run(1)
+    assert.ok(Math.abs(cue()) > tilt * 0.6)
+    run(90)
+    assert.ok(Math.abs(cue()) < 0.001)
+    input.point(target)
+    run(100)
+    assert.ok(input.release(true))
+    run(110)
+    assert.ok(shoe.contact && shoe.tip.equals(target.point))
+    assert.ok(Math.abs(cue()) < 0.0001 && game.moves === 1)
+  }
+})
 
 test('a shoe clears the projecting blade in both directions and plants on the chosen face', () => {
   const wall = pillar

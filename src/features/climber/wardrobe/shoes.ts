@@ -1,5 +1,7 @@
 import * as T from 'three'
-import type { Chain } from '../../../core/rig'
+import { heelRise, heelSpan, type Chain } from '../../../core/rig'
+
+const neutral = Math.atan2(heelRise, heelSpan)
 
 const last = [
   [0, 0, 0, 0, 0, 0],
@@ -165,10 +167,15 @@ export class Shoes {
   fit(index: number, foot: Chain) {
     const shoe = this.pair[index]
     const dx = foot.end.x - foot.tip.x,
+      dy = foot.end.y - foot.tip.y,
       dz = foot.end.z - foot.tip.z
+    const span = Math.hypot(dx, dz)
+    const pitch = foot.contact ? 0 : T.MathUtils.clamp(neutral - Math.atan2(dy, span), -0.1, 0.1)
+    const c = Math.cos(pitch),
+      s = Math.sin(pitch)
     shoe.position.copy(foot.tip)
-    shoe.rotation.y = Math.atan2(dx, dz)
-    shoe.scale.z = T.MathUtils.clamp(Math.hypot(dx, dz) / 0.164, 0.86, 1.16)
-    shoe.scale.y = T.MathUtils.clamp((foot.end.y - foot.tip.y) / 0.07, 0.81, 1.22)
+    shoe.rotation.set(pitch, Math.atan2(dx, dz), 0, 'YXZ')
+    shoe.scale.z = T.MathUtils.clamp((span * c - dy * s) / 0.164, 0.86, 1.16)
+    shoe.scale.y = T.MathUtils.clamp((dy * c + span * s) / 0.07, 0.81, 1.22)
   }
 }

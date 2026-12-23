@@ -384,13 +384,19 @@ test('a nearby medium edge leaves an exact medium grip and a resting palm where 
   }
 })
 
-test('a precise good grip and a miss four pixels above it both stay where the fingers aimed', () => {
-  for (const dy of [2, -2]) {
-    const { dom, canvas, game, rig, tick, at } = onWall()
+test('only a slight overshoot drops onto green on release; exact grips and farther misses stay put', () => {
+  for (const [wall, x, y, dy, drop] of [
+    [rock, 0.56, 1.323, 2, 0],
+    [rock, 0.56, 1.323, -2, 5],
+    [copperRift(), 0.49, 1.33, 0, 4],
+    [copperRift(), 0.49, 1.33, -3, 0],
+  ] as const) {
+    const { dom, canvas, game, rig, tick, at } = onWall(wall)
     rig.front()
     tick(150)
-    const start = at(game.pose.limbs[1].tip)
-    const aim = at(rock.contact(0.56, 1.323, false).point)
+    const hand = game.pose.limbs[1]
+    const start = at(hand.tip)
+    const aim = at(wall.contact(x, y, false).point)
     aim.clientY += dy
     fireEvent.pointerDown(canvas, start)
     fireEvent.pointerUp(canvas, start)
@@ -399,10 +405,44 @@ test('a precise good grip and a miss four pixels above it both stay where the fi
     assert.ok(dy === 2 ? picked.purchase >= 0.81 : picked.purchase < 0.44)
     fireEvent.pointerDown(canvas, aim)
     fireEvent.pointerUp(canvas, aim)
+    const lip = game.movements[1]!.target!
+    if (drop) {
+      const end = at(lip.point)
+      assert.ok(lip.purchase >= 0.81 && lip.point.y < picked.point.y)
+      assert.ok(lip.point.distanceTo(picked.point) <= 0.025)
+      assert.ok(Math.abs(end.clientX - aim.clientX) <= 1.01)
+      assert.ok(Math.abs(end.clientY - aim.clientY - drop) < 0.01)
+    } else assert.equal(lip, picked)
     tick(110)
-    assert.ok(game.pose.limbs[1].tip.distanceTo(picked.point) < 0.0001)
+    assert.ok(hand.tip.distanceTo(lip.point) < 0.0001)
     dom.window.close()
   }
+})
+
+test('the extra downward catch does not pull onto medium holds', () => {
+  const wall = copperRift()
+  const { dom, canvas, game, rig, tick, at } = onWall(wall)
+  rig.front()
+  tick(150)
+  const hand = game.pose.limbs[1]
+  const weak = wall.contact(0.6, 1.52, false)
+  const start = at(hand.tip)
+  const aim = at(weak.point)
+  const below = rig.pick(aim.clientX, aim.clientY + 4)!.point
+  const yellow = wall.contact(below.x, below.y, false)
+  assert.ok(yellow.purchase >= 0.44 && yellow.purchase < 0.81 && game.preview(1, yellow) === 'good')
+  fireEvent.pointerDown(canvas, start)
+  fireEvent.pointerUp(canvas, start)
+  fireEvent.pointerMove(canvas, aim)
+  const picked = game.movements[1]!.target!
+  assert.ok(picked.purchase < 0.44)
+  fireEvent.pointerDown(canvas, aim)
+  fireEvent.pointerUp(canvas, aim)
+  const released = game.movements[1]!.target!
+  assert.ok(released.purchase < 0.44, `${released.purchase}`)
+  tick(110)
+  assert.ok(hand.tip.distanceTo(released.point) < 0.0001)
+  dom.window.close()
 })
 
 test('hand and shoe outlines are requested only while hovering over the local climber with a free pointer', () => {
@@ -526,6 +566,57 @@ test('releasing beyond arm span ends the drag at the wall instead of following t
   assert.ok(game.supports[1].touch && !arm.hang && arm.tip.distanceTo(stop) < 0.18)
   assert.equal(game.moving, null)
   assert.equal(game.moves, 0)
+  dom.window.close()
+})
+
+test('holding W continues up the wall one limb per click and key-up during landing stops the sequence', () => {
+  const { dom, canvas, input, game, tick } = onWall(copperRift())
+  const click = { pointerId: 1, clientX: 80, clientY: 90, button: 0 }
+  fireEvent.keyDown(document, { code: 'KeyW' })
+  for (const [i, duration] of [
+    [2, 82],
+    [1, 68],
+    [3, 65],
+  ] as const) {
+    const limb = game.pose.limbs[i]
+    const height = limb.tip.y
+    const before = game.moves
+    tick(duration)
+    assert.equal(input.steering.live, i)
+    assert.ok(limb.tip.y > height + 0.3)
+    assert.ok(game.pose.limbs.every((a) => a === limb || a.contact))
+    fireEvent.pointerDown(canvas, click)
+    fireEvent.pointerUp(canvas, click)
+    if (i === 3) fireEvent.keyUp(document, { code: 'KeyW' })
+    for (let j = 0; j < 100 && game.moving !== null; j++) {
+      assert.equal(input.steering.live, null)
+      tick()
+    }
+    assert.ok(limb.contact && game.moves === before + 1)
+  }
+  tick(80)
+  assert.equal(game.moving, null)
+  assert.equal(game.falls, 0)
+  dom.window.close()
+})
+
+test('a held direction leaves the previous grade readable while the next limb starts moving', () => {
+  const { dom, canvas, input, game, tick } = onWall(copperRift())
+  fireEvent.keyDown(document, { code: 'KeyW' })
+  tick(82)
+  const click = { pointerId: 1, clientX: 80, clientY: 90, button: 0 }
+  fireEvent.pointerDown(canvas, click)
+  fireEvent.pointerUp(canvas, click)
+  for (let i = 0; i < 30 && game.moving !== null; i++) tick()
+  assert.equal(game.moves, 1)
+  input.placed(2, 'good')
+  tick(22)
+  input.draw()
+  assert.equal(input.steering.live, 1)
+  assert.ok(queryByRole(document.body, 'img', { name: 'good hold' }))
+  tick(44)
+  input.draw()
+  assert.equal(queryByRole(document.body, 'img', { name: 'good hold' }), null)
   dom.window.close()
 })
 

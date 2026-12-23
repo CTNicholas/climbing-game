@@ -8,6 +8,7 @@ import { canTouch, nearbyTouch } from './touch'
 import { followAim } from './steering'
 import { Breathing } from './breath'
 import { Draw } from './draw'
+import { Edging } from './edging'
 import { Seat } from './rest'
 import { startingStance, type Start } from './starts'
 
@@ -73,6 +74,7 @@ export class Climb {
   private dynoTime = 0
   private topped = 0
   private readonly breathing = new Breathing()
+  private readonly edging = new Edging()
   private rattle = 0
   private hasCaught = false
   private seat: Seat | null = null
@@ -790,7 +792,8 @@ export class Climb {
     const warning = 0.25 * ramp(0.05, 0.2, danger) + 0.75 * ramp(0.36, 0.98, danger)
     p.panic = max(warning, p.panic * exp(-dt * 8))
     if (p.panic < 0.001) p.panic = 0
-    this.body.solve(dt, this.time, this.supports, this.drawing)
+    this.edging.update(this, dt)
+    this.body.solve(dt, this.time, this.supports, this.drawing, this.edging)
 
     const stable =
       hands === 2 &&

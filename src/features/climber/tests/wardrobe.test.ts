@@ -13,6 +13,31 @@ import { Pose } from '../../../core/rig'
 import { Wardrobe } from '../wardrobe'
 import { Loft } from '../wardrobe/loft'
 
+test('a hovering shoe rotates about its toe with the ankle instead of changing rubber thickness', () => {
+  const kit = new Wardrobe()
+  const pose = new Pose()
+  const axes = [new Vector3(1, 0, 0), new Vector3(-1, 0, 0)]
+  const foot = pose.limbs[3]
+  const mesh = kit.footwear[1]
+  foot.contact = false
+  foot.tip.set(0.27, 0.5, 0.32)
+  const angle = new Vector3(1, 0, 0)
+  const up = new Vector3(0, 1, 0)
+  const fit = (pitch: number) => {
+    foot.end.set(0, 0.074, 0.177).applyAxisAngle(angle, pitch).applyAxisAngle(up, -0.63).add(foot.tip)
+    kit.update(pose, 0, axes)
+    assert.ok(mesh.position.equals(foot.tip))
+  }
+  fit(0)
+  const scale = mesh.scale.clone()
+  for (const pitch of [-0.08, 0.08]) {
+    fit(pitch)
+    const sole = new Vector3(0, 0, -1).applyQuaternion(mesh.quaternion)
+    assert.ok(Math.abs(sole.y - Math.sin(pitch)) < 0.001)
+    assert.ok(mesh.scale.distanceTo(scale) < 0.001)
+  }
+})
+
 test('a breath moves the front of the knit a few millimetres without inflating the back', () => {
   const kit = new Wardrobe()
   const torso = kit.group.getObjectByName('Fir • stranded wool')

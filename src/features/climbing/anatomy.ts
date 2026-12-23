@@ -1,9 +1,10 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 import { clamp, mix, ramp } from '../../core/math'
 
-import { limbs, Pose, side } from '../../core/rig'
+import { heelRise, heelSpan, limbs, Pose, side } from '../../core/rig'
 import type { Chain, Limb, RockHeight } from '../../core/rig'
 import type { Draw } from './draw'
+import type { Edging } from './edging'
 import type { Support } from './support'
 import { Gaze } from './gaze'
 
@@ -14,7 +15,6 @@ export const reach = [0.572, 0.572, 0.856, 0.856]
 export const shoeSpeed = 2
 const folded = [0.161, 0.161, 0.287, 0.287]
 const footDrop = 0.11
-const heelSpan = 0.177
 
 const q = new Quaternion(),
   rotation = new Euler()
@@ -133,8 +133,8 @@ export class Anatomy {
         const dx = k ? (clear + turn) * 0.5 : turn
         const heel = sqrt(heelSpan ** 2 - dx * dx)
         if (
-          tip.z + 0.5 * heel < this.h(tip.x + 0.5 * dx, tip.y + 0.037) + 0.026 ||
-          tip.z + heel < this.h(tip.x + dx, tip.y + 0.074) + 0.04
+          tip.z + 0.5 * heel < this.h(tip.x + 0.5 * dx, tip.y + 0.5 * heelRise) + 0.026 ||
+          tip.z + heel < this.h(tip.x + dx, tip.y + heelRise) + 0.04
         ) {
           turn = dx
         } else {
@@ -142,7 +142,7 @@ export class Anatomy {
           if (!k) break
         }
       }
-      out.set(tip.x + clear, tip.y + 0.074, tip.z + sqrt(heelSpan ** 2 - clear * clear))
+      out.set(tip.x + clear, tip.y + heelRise, tip.z + sqrt(heelSpan ** 2 - clear * clear))
     }
     return out
   }
@@ -286,11 +286,12 @@ export class Anatomy {
     const x = tip.x + velocity.x * dt
     const y = tip.y + velocity.y * dt
     const dx = end.x - tip.x
+    const dy = end.y - tip.y
     const dz = end.z - tip.z
     const floor = max(
       this.h(x, y) + (landing ? 0 : 0.012),
-      this.h(x + 0.5 * dx, y + 0.037) + 0.012 - 0.5 * dz,
-      this.h(x + dx, y + 0.074) + 0.024 - dz,
+      this.h(x + 0.5 * dx, y + 0.5 * dy) + 0.012 - 0.5 * dz,
+      this.h(x + dx, y + dy) + 0.024 - dz,
     )
     const rise = (floor - tip.z) / dt
     if (rise > shoeSpeed) velocity.set(0, 0, shoeSpeed)
@@ -428,7 +429,7 @@ export class Anatomy {
     else c.bend.addScaledVector(memory, radius)
   }
 
-  solve(dt: number, time: number, supports?: readonly Support[], draw?: Draw) {
+  solve(dt: number, time: number, supports?: readonly Support[], draw?: Draw, edging?: Edging) {
     const p = this.pose
 
     this.com
@@ -457,6 +458,7 @@ export class Anatomy {
         this.heels[i - 2] = turn
         c.end.x = c.tip.x + heelSpan * sin(turn)
         c.end.z = c.tip.z + heelSpan * Math.cos(turn)
+        edging?.tilt(i, c, this.h)
       } else if (!c.hang) {
         const wrist = this.wrists[i]
         offset.subVectors(c.end, c.tip)

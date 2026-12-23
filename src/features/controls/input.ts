@@ -41,7 +41,7 @@ export class Input {
   private touch: Limb | null = null
   private pointing = false
   private armed = false
-  private waitForNeutral = false
+  private waitFor: 'neutral' | { landing: Limb } | null = null
   private tap = ''
   private ignoreBack = false
   private backTime = 0
@@ -85,7 +85,7 @@ export class Input {
     clock?: Clock,
   ) {
     if (clock) this.developer = new DeveloperMenu(clock, canvas, () => this.reset())
-    this.steering = new Steering(game, (aim) => nearFingertips(game.wall, rig, aim))
+    this.steering = new Steering(game, (aim, below) => nearFingertips(game.wall, rig, aim, below))
     this.help.hidden = this.hint.hidden = false
     canvas.oncontextmenu = (e) => e.preventDefault()
     canvas.onpointerdown = (e) => this.begin(e)
@@ -111,7 +111,7 @@ export class Input {
     window.onkeyup = (e) => {
       if (e.code === 'KeyF' && this.key.has(e.code) && !this.paused && !this.rig.free) this.game.push()
       this.key.delete(e.code)
-      if (!bindings.some((k) => this.key.has(k)) && !this.pad.move.lengthSq()) this.waitForNeutral = false
+      if (!bindings.some((k) => this.key.has(k)) && !this.pad.move.lengthSq()) this.waitFor = null
     }
     window.onblur = () => {
       this.clear()
@@ -164,7 +164,7 @@ export class Input {
   }
   private toggleCamera() {
     this.clear()
-    this.waitForNeutral = true
+    this.waitFor = 'neutral'
     this.rig.toggleFree()
     element('roam').textContent = this.rig.free ? 'Back to climber' : 'Free camera'
     if (this.rig.free) {
@@ -179,6 +179,7 @@ export class Input {
   private clear() {
     this.active = this.touch = null
     this.pointing = this.armed = this.padBack = this.padPush = false
+    this.waitFor = null
     this.tap = ''
     this.backTime = 0
     const pointer = this.id
@@ -202,7 +203,6 @@ export class Input {
     this.noticeUntil = 0
     this.notice.classList.add('fade')
     this.readout.hidden = true
-    this.waitForNeutral = false
   }
   private device(pad: boolean) {
     if (this.padMode === pad) return
@@ -222,9 +222,11 @@ export class Input {
   }
   private finish() {
     if (this.game.drawing) return this.gear('place')
+    const landing = this.steering.live
     if (!this.steering.release(this.pointing)) return
+    const held = !this.pointing && !this.pad.move.lengthSq() && bindings.some((k) => this.key.has(k))
+    this.waitFor = held && landing !== null ? { landing } : 'neutral'
     this.rig.locked = this.pointing = this.armed = false
-    this.waitForNeutral = true
   }
   private offsetFrom(point: Vector3) {
     this.rig.project(point, screen)
@@ -237,11 +239,11 @@ export class Input {
       this.interacted = true
     } else this.steering.cancel(true)
     this.rig.locked = this.pointing = this.armed = !!aim
-    this.waitForNeutral = true
+    this.waitFor = 'neutral'
     this.backTime = 0
   }
   placed(i: Limb, quality: HoldQuality) {
-    this.marks.show(i, quality, this.game.time)
+    this.marks.show(i, quality, this.game.time, this.waitFor !== 'neutral' && this.waitFor?.landing === i)
   }
   notify(message: string, duration = 2.7) {
     this.notice.textContent = message
@@ -263,7 +265,7 @@ export class Input {
         return
       }
       this.clear()
-      this.waitForNeutral = true
+      this.waitFor = 'neutral'
     }
     const clip = this.padMode ? '↑' : 'G'
     const rest = this.padMode ? '↓' : 'T'
@@ -324,8 +326,8 @@ export class Input {
       if (e.code === 'Space') this.wheelTime = -1
       if (id !== -1 && this.key.has('Space')) {
         this.choose(id)
-        this.waitForNeutral = true
-      } else if (id !== -1 && !this.waitForNeutral) this.tap = e.code
+        this.waitFor = 'neutral'
+      } else if (id !== -1 && !this.waitFor) this.tap = e.code
     }
   }
 
@@ -521,12 +523,17 @@ export class Input {
       }
       return
     }
-    if (!x && !y) this.waitForNeutral = false
+    if (!x && !y) this.waitFor = null
     if (this.key.has('Space') || this.pad.selecting) {
-      this.waitForNeutral = true
+      this.waitFor = 'neutral'
       return
     }
-    if (this.waitForNeutral || this.active || this.rig.scoping) return
+    if (this.waitFor && this.waitFor !== 'neutral' && this.game.moving === null) {
+      const { landing } = this.waitFor
+      this.waitFor =
+        this.game.pose.limbs[landing].contact && this.steering.selected !== landing ? null : 'neutral'
+    }
+    if (this.waitFor || this.active || this.rig.scoping) return
     if (x || y) {
       this.interacted = true
       this.armed = this.pointing = this.rig.locked = false

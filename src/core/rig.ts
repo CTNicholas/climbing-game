@@ -3,6 +3,8 @@ import { Quaternion, Vector3 } from 'three'
 export type Limb = 0 | 1 | 2 | 3
 export const limbs: Limb[] = [0, 1, 2, 3]
 export const side = (i: Limb) => (i % 2 ? 1 : -1)
+export const heelSpan = 0.177
+export const heelRise = 0.074
 export type Grip = 'jam' | 'crimp' | 'ledge' | 'sloper' | 'smear' | 'edge' | 'none'
 
 export class Chain {
