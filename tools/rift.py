@@ -85,6 +85,16 @@ def wall():
     return np.rint(4000 * depth * fade ** 2 * (3 - 2 * fade)).astype("<i2")
 
 
+def polyhedron(skin, points, bevel):
+    verts = [skin.verts.new(p) for p in points]
+    inner = bmesh.ops.convex_hull(skin, input=verts)["geom_interior"]
+    bmesh.ops.delete(skin, geom=inner, context="VERTS")
+    edges = dict.fromkeys(e for v in verts if v.is_valid for e in v.link_edges)
+    crests = [e for e in edges if e.calc_face_angle() > 0.54]
+    bmesh.ops.bevel(skin, geom=crests, affect="EDGES", offset=bevel, segments=1,
+                    clamp_overlap=True, profile=0.5)
+
+
 def wedges():
     skin = bmesh.new()
 
@@ -93,13 +103,7 @@ def wedges():
         back = shape.copy()
         back[:, :2] = 0.8 * shape[:, :2] + 0.2 * np.mean(shape[:, :2], axis=0) + shift[:2]
         back[:, 2] = shift[2]
-        verts = [skin.verts.new(p) for p in np.vstack((shape, back))]
-        inner = bmesh.ops.convex_hull(skin, input=verts)["geom_interior"]
-        bmesh.ops.delete(skin, geom=inner, context="VERTS")
-        edges = dict.fromkeys(e for v in verts if v.is_valid for e in v.link_edges)
-        crests = [e for e in edges if e.calc_face_angle() > 0.54]
-        bmesh.ops.bevel(skin, geom=crests, affect="EDGES", offset=bevel, segments=1,
-                        clamp_overlap=True, profile=0.5)
+        polyhedron(skin, np.vstack((shape, back)), bevel)
 
     wedge([
         (0.49, -1.48, -0.13), (0.74, -0.42, 0.438), (0.932, -0.11, 0.465),
@@ -201,18 +205,22 @@ def wedges():
     return skin
 
 
-def fin():
-    skin = wedges()
+def refine(skin, spacing=0.062, hidden=0.16):
     bmesh.ops.triangulate(skin, faces=skin.faces[:])
     for _ in range(8):
         edges = [e for e in skin.edges if e.calc_length() >
-                 (0.062 if e.verts[0].co.z + e.verts[1].co.z > 0.18 else 0.16)]
+                 (spacing if e.verts[0].co.z + e.verts[1].co.z > 0.18 else hidden)]
         if not edges:
             break
         bmesh.ops.subdivide_edges(skin, edges=edges, cuts=1, use_grid_fill=True, use_single_edge=True)
         bmesh.ops.triangulate(skin, faces=[f for f in skin.faces if len(f.verts) > 3])
     assert all(e.is_contiguous for e in skin.edges)
-    xyz = np.array([v.co[:] for v in skin.verts])
+    return np.array([v.co[:] for v in skin.verts])
+
+
+def fin():
+    skin = wedges()
+    xyz = refine(skin)
     x, y, z = xyz.T.copy()
     crease = np.interp(y + 0.35 * z, [0, 0.92, 1.24, 1.67, 1.84, 2.03, 2.38, 2.88, 3.2, 4.4],
                        [0, -0.023, 0.039, -0.011, 0.012, -0.031, 0.058, -0.017, 0.032, 0])
@@ -229,7 +237,7 @@ def fin():
     return pack(skin, xyz)
 
 
-def deposits(depth, vertices, faces):
+def exposed(depth, vertices, faces):
     x, y = x_grid, y_grid
     tree = BVHTree.FromPolygons((vertices[:, :3] / 4000).tolist(), faces.tolist(), all_triangles=True)
 
@@ -238,7 +246,21 @@ def deposits(depth, vertices, faces):
         return hit.z if hit else -2
 
     wedge = np.fromiter((foremost(u, v) for u, v in zip(x.flat, y.flat)), float).reshape(x.shape)
-    stone = np.maximum(depth / 4000 - 0.056 * y, wedge)
+    return np.maximum(depth / 4000 - 0.056 * y, wedge)
+
+
+def deposits(depth, vertices, faces):
+    stone = exposed(depth, vertices, faces)
+    return weathering(stone, [
+        (-1.68, 2.58, 0.19, 0.104), (-1.14, 3.81, 0.21, 0.135), (-0.79, 1.67, 0.135, 0.16),
+        (-0.38, 0.57, 0.115, 0.17), (0.04, 3.017, 0.159, 0.13), (0.34, 1.937, 0.143, 0.086),
+        (0.58, 1.36, 0.096, 0.125), (0.798, 4.697, 0.18, 0.17), (1.134, 2.102, 0.138, 0.134),
+        (1.436, 2.764, 0.22, 0.15), (1.849, 3.62, 0.123, 0.186), (1.737, 0.55, 0.32, 0.13),
+    ], minerals)
+
+
+def weathering(stone, sources, mineral):
+    x, y = x_grid, y_grid
     grit = grain(x, y)
     chip = relief(x, y)
     rough = grain(x * 1.48, y * 0.38)
@@ -251,12 +273,7 @@ def deposits(depth, vertices, faces):
     tilt, cross = np.gradient(stone)
     catch = np.clip(-tilt * 61, 0, 1)
     seams = np.zeros_like(stone)
-    for u, v, width, length in [
-        (-1.68, 2.58, 0.19, 0.104), (-1.14, 3.81, 0.21, 0.135), (-0.79, 1.67, 0.135, 0.16),
-        (-0.38, 0.57, 0.115, 0.17), (0.04, 3.017, 0.159, 0.13), (0.34, 1.937, 0.143, 0.086),
-        (0.58, 1.36, 0.096, 0.125), (0.798, 4.697, 0.18, 0.17), (1.134, 2.102, 0.138, 0.134),
-        (1.436, 2.764, 0.22, 0.15), (1.849, 3.62, 0.123, 0.186), (1.737, 0.55, 0.32, 0.13),
-    ]:
+    for u, v, width, length in sources:
         seams += np.exp(-((x - u + 0.045 * rough) / width) ** 2 - ((y - v) / length) ** 2)
     runnel = grain(5.73 * x + 0.087 * rough + 0.15 * chip, y * 0.319)
     flow = (0.026 + 0.27 * catch + 0.061 * damp) * seams * np.clip(0.62 + 3.6 * rough, 0, 1.5)
@@ -267,23 +284,27 @@ def deposits(depth, vertices, faces):
         flow[j - 1] += 0.989 * (flow[j] - left - right + np.roll(left, -1) + np.roll(right, 1))
     streak = np.clip(0.73 + 1.89 * runnel + 0.86 * rough + 0.31 * grit, 0.24, 1.18)
     iron = np.clip((1 - np.exp(-1.07 * flow)) * streak, 0, 1)
+    return np.stack([iron, mineral(stone, chip, grit, rough), damp], axis=-1)
+
+
+def minerals(stone, chip, grit, rough):
+    x, y = x_grid, y_grid
     fold = x + 0.24 * y - 0.32 * stone
     field = relief(fold * 0.57, y * 0.4) + 0.23 * rough
     band = y - 2.613 - 0.318 * x + 0.16 * stone + 0.33 * chip + 0.047 * grit
     band += np.interp(x, [-3, -1.24, -0.86, -0.52, 0.23, 1.91, 3], [0, 0.11, 0.047, 0.14, -0.016, -0.105, 0])
     vein = np.clip(1.28 - np.abs(band) / np.clip(0.061 + 0.105 * rough, 0.012, 0.11), 0, 1)
-    mineral = np.clip(0.49 + 2.42 * field + 0.6 * chip + 0.421 * vein, 0, 1)
-    return np.stack([iron, mineral, damp], axis=-1)
+    return np.clip(0.49 + 2.42 * field + 0.6 * chip + 0.421 * vein, 0, 1)
 
 
-def save_deposits(mask):
+def save_deposits(mask, path=root / "public" / "stone" / "rift-weather.webp", name="Copper Rift deposits"):
     h, w = mask.shape[:2]
-    image = bpy.data.images.new("Copper Rift deposits", width=w, height=h, alpha=False)
+    image = bpy.data.images.new(name, width=w, height=h, alpha=False)
     image.colorspace_settings.name = "Non-Color"
     pixels = np.ones((h, w, 4), dtype=np.float32)
     pixels[:, :, :3] = mask
     image.pixels.foreach_set(pixels.ravel())
-    image.filepath_raw = str(root / "public" / "stone" / "rift-weather.webp")
+    image.filepath_raw = str(path)
     image.file_format = "WEBP"
     image.save()
     bpy.data.images.remove(image)

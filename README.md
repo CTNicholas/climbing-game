@@ -75,6 +75,20 @@ If the game reports a solo server, start `npm run dev:local` and open the new ad
 
 The client imports Liveblocks only when creating or joining a team. Poses, tension and rope samples use transient presence. See [partners](src/features/partners/FEATURE.md) for the replaceable transport and disconnect rules.
 
+### Generating pitches
+
+Use Blender 5.3 in a separate background process. The generator reads the two CC0 displacement scans cached by the Split Pillar bake in `.work/scans/`. Players don't need Blender.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/pitches.py -- 137 509 911 --proof
+```
+
+Each seed makes a variant of Sundial Arête. The big prow stays in place while the surrounding rock breaks along different planes. Compare `.work/pitches/<seed>/proof.webp` for the silhouette and `manifest.json` for the named solids, depths along each line and triangle count. The previews show the relief before the game's small holds and lighting.
+
+To keep a piece, copy its full entry into the `pieces` object in an edits JSON file. Adjust the XYZ points and bevel in metres, add another named volume or set an unwanted piece to `null`. Re-run with a seed and `--edits path/to/edits.json --proof`. The surrounding pieces keep their own random streams. Keep an edits file outside the seed folder because re-baking replaces the manifest.
+
+Use the same Blender command with `--self-test` after `--` to check the generator. Use `--install 911` alone after `--` to copy a chosen candidate into `public/stone/`. This checks the seed and both file hashes before replacing the Sundial mesh and mineral map. Generating alone never changes a playable wall. Play both lines, check cam sites, then run `npm run check:all` and `npm run perf` before shipping a new bake.
+
 ### Checks and recordings
 
 `npm run check` validates structure, formatting, lint, types and test counts. `npm run check:all` also builds and runs the browser suite against fresh, keyless local services. `npm run check:feature -- camera` scopes the fast checks. See [the project guide](AGENTS.md) and [feature map](FEATURE_MAP.md).

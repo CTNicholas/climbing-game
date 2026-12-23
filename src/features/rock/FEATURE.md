@@ -20,6 +20,8 @@ While you hold a cam, a fine gold rim and a softer light inside the opening mark
 
 Walk the crossed slab cells in ray order. A bounding volume hierarchy handles oblique rays into overlapping pieces. For frequent depth queries, test only the triangles projected into the surrounding two-centimetre cell. The camera and shadow passes draw their own visible ranges of shared geometry. Fade shadows near the edge of the sun's coverage so a straight cutoff doesn't follow the climber across the cliff. Project the scans on contributing axes with explicit gradients and filter the grain and weather maps at grazing angles.
 
+The [offline pitch generator](../../../README.md#generating-pitches) varies the bed and groups of closed, bevelled slabs by seed. Each named group can be pinned or sculpted independently. Weathering follows the resulting exposed surface. Only a selected mesh and its matching mineral map go into the game; no generation runs during play.
+
 ## Files
 
 - `src/features/rock/chalk.ts`: Accumulate faint, capped fingertip marks on the wall.
