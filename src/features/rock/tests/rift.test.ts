@@ -3,9 +3,11 @@ import test from 'node:test'
 import { DoubleSide, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { copperRift, splitPillar } from '../../../../tests/granite'
+import { facets } from '../facets'
 import { Granite } from '../geology'
 
 const rift = copperRift()
+const blocks = new MeshBVH(rift.flake, { indirect: true })
 
 test('a damaged Copper Rift bake names the missing face instead of loading the original', () => {
   assert.throws(() => new Granite(new Uint8Array(384 ** 2), new Uint8Array(64), 'rift'), /Copper Rift/i)
@@ -55,7 +57,6 @@ test('Copper Rift has its own relief on both climbing lines and a fin that leans
 
 test('the fin has a sheltered underside over open air and every slab is closed', () => {
   const ray = new Ray(new Vector3(), new Vector3(0, 1, 0))
-  const solid = new MeshBVH(rift.flake, { indirect: true })
   let shelter = 0
   for (let i = 0; i < 36; i++) {
     for (let j = 0; j < 14; j++) {
@@ -63,7 +64,7 @@ test('the fin has a sheltered underside over open air and every slab is closed',
       if (rift.height(ray.origin.x, ray.origin.y) >= ray.origin.z) continue
       const hit = rift.ray(ray, 1.5)
       if (!hit || hit.distance <= 0.12) continue
-      const roof = solid.raycastFirst(ray, DoubleSide)
+      const roof = blocks.raycastFirst(ray, DoubleSide)
       if (roof?.face && roof.face.normal.y < -0.25 && roof.point.distanceTo(hit.point) < 0.00002) shelter++
     }
   }
@@ -89,6 +90,42 @@ test('the fin has a sheltered underside over open air and every slab is closed',
   assert.equal(boundary.size, 0)
 })
 
+test('the three short runs of broken rock expose solid sides separated by intact granite', () => {
+  const ray = new Ray()
+  for (const [x, y, lean, rows] of [
+    [-0.31, 0.85, 0.153, 80],
+    [0.02, 2.18, -0.027, 69],
+    [0.57, 3.45, -0.48, 52],
+  ]) {
+    let sides = 0
+    let slots = 0
+    for (let j = 0; j < rows; j++) {
+      const v = y + j / 100
+      let side = false
+      let slot = false
+      for (let i = -15; i <= 15; i++) {
+        const u = x + (j * lean) / 100 + i * 0.005
+        const z = rift.height(u, v)
+        if (Math.min(rift.height(u - 0.04, v), rift.height(u + 0.04, v)) > z + 0.023) slot = true
+        if (side) continue
+        ray.origin.set(u, v, z + 0.018)
+        for (const sign of [-1, 1]) {
+          ray.direction.set(sign, 0, 0)
+          const hit = rift.ray(ray, 0.075)
+          if (!hit) continue
+          const slab = blocks.raycastFirst(ray, DoubleSide, 0.001, 0.075)
+          if (slab?.face && Math.abs(slab.face.normal.x) > 0.66 && slab.point.distanceTo(hit.point) < 0.00002)
+            side = true
+        }
+      }
+      if (side) sides++
+      if (slot) slots++
+    }
+    assert.ok(sides > rows * 0.28, `only ${sides} cm of projecting slab sides at ${y}`)
+    assert.ok(slots < rows * 0.54, `a narrow groove runs for ${slots} of ${rows} cm at ${y}`)
+  }
+})
+
 test('the dark mineral knobs stand proud of the slab and their upper edges carry the fingers', () => {
   for (const [x, top] of [
     [-0.63, 4.031],
@@ -98,6 +135,40 @@ test('the dark mineral knobs stand proud of the slab and their upper edges carry
     const lip = rift.contact(x, top, false)
     assert.ok(lip.purchase >= 0.81, `${x}, ${top}: ${lip.grip} ${lip.purchase}`)
     assert.ok(rift.height(x, top - 0.02) - rift.height(x, top + 0.02) > 0.018)
+  }
+})
+
+test('both lines have worn fingertip bevels with distinct light on the lip and the face below', () => {
+  const solid = rift.flake
+  const surface = facets(solid)
+  const contact = solid.getIndex()!.array
+  const drawn = surface.getIndex()!.array
+  const stone = solid.getAttribute('stone')
+  const position = solid.getAttribute('position')
+  const normal = surface.getAttribute('normal')
+  const first = new Int32Array(position.count).fill(-1)
+  const split = [new Set<number>(), new Set<number>()]
+  const worn = [0, 0]
+  const p = new Vector3(),
+    q = new Vector3()
+  for (let k = 0; k < contact.length; k++) {
+    const i = contact[k]
+    if (stone.getX(i) < 1.02 || stone.getY(i) < 0) continue
+    p.fromBufferAttribute(position, i)
+    if (p.x > 0.78 || p.y < 0.1 || p.y > 4.6 || p.z < rift.height(p.x, p.y) - 0.002) continue
+    const line = p.x < -0.55 ? 0 : 1
+    const j = contact[k % 3 === 2 ? k - 2 : k + 1]
+    if (i < j && stone.getX(j) > 1.02) {
+      const width = p.distanceTo(q.fromBufferAttribute(position, j))
+      if (width > 0.0005 && width < 0.0013) worn[line]++
+    }
+    if (first[i] < 0) first[i] = drawn[k]
+    if (p.fromBufferAttribute(normal, first[i]).dot(q.fromBufferAttribute(normal, drawn[k])) < 0.85)
+      split[line].add(i)
+  }
+  for (const line of [0, 1]) {
+    assert.ok(worn[line] > 245, `only ${worn[line]} narrow bevels on line ${line}`)
+    assert.ok(split[line].size > 225, `only ${split[line].size} crisply lit edges on line ${line}`)
   }
 })
 

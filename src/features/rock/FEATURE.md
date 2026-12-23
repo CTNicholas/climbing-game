@@ -4,6 +4,8 @@ Read holds on three granite faces and leave chalk as you climb.
 
 Copper Rift is the default climb. A leaning fin overhangs the right line, with daylight under the lip. Follow the thin shelves onto a sloping rail, or climb the opposite bank from the low bridge. Dark diorite knobs stand proud of the granite; the top of a knob takes weight, not the colour itself. In survey and side views the rock folds back around both banks.
 
+Three runs of offset slabs break up the right line. Look across the face to see the projecting sides, short gaps and unbroken stone between them. The opening to the left of the first stance takes a cam. The small shelves turn over roughly a millimetre of worn stone. Their upper edges catch light separately from the faces below without sharpening the rounded mineral knobs.
+
 Only Copper Rift loads `public/stone/rift.bin` and `public/stone/rift-weather.webp`. The bake traces the exposed faces of the fin and slab and carries iron stains downhill from breaks. The map holds iron, mineral variation and sheltered areas in place of the usual quartz scan. It contains no sunlight. The time of day still lights each facet, catches the crystals and casts shadows into the cracks. Lichen favours damp recesses; the exposed rims stay pale.
 
 Sunward Flake is the original slab with sharp shelves, a curling flake and a horizontal cam slot. Split Pillar has a deep cleft, an overhanging blade and two climbing lines over uneven granite. The blade and smaller wedges have sides, backs and undercuts. Look up from below to see daylight through the breaks. Only this face loads `public/stone/pillar.bin`, the Blender bake of the blade and the broad relief from two rock scans.
@@ -40,5 +42,5 @@ The [offline pitch generator](../../../README.md#generating-pitches) varies the 
 - `src/features/rock/tests/contact-light.test.ts`: Check contact shadows and the timing and reuse of the cam light mask.
 - `src/features/rock/tests/dust.test.ts`: Check dust direction, fading, mark density and repeated contacts.
 - `src/features/rock/tests/pillar.test.ts`: Verify sharp corners, continuous slopes, solid wedges, relief, air gaps, underside hits and exact contact depth.
-- `src/features/rock/tests/rift.test.ts`: Check the leaning fin, open underside, closed triangles, outer banks and purchase on both lines.
+- `src/features/rock/tests/rift.test.ts`: Check the fin, closed slabs, exposed sides, worn rims and purchase on both lines.
 - `src/features/rock/tests/rock.test.ts`: Check grip quality, shelf sharpness, continuous rims and agreement with visible ray hits.

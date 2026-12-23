@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 
 const smooth = Math.cos((48 * Math.PI) / 180)
+const lip = Math.cos((26 * Math.PI) / 180)
 const unlit = 0xffffffff
 
 function before(corner: number) {
@@ -48,7 +49,8 @@ export function facets(solid: BufferGeometry) {
       if (edge < 0) continue
       a.fromArray(normals, k - (k % 3))
       b.fromArray(normals, j - (j % 3))
-      if (!rim[edge] || a.dot(b) > smooth || !a.lengthSq() || !b.lengthSq()) shadeFan(j, group)
+      const limit = rim[edge] === 2 && rim[index[k]] === 2 ? lip : smooth
+      if (!rim[edge] || a.dot(b) > limit || !a.lengthSq() || !b.lengthSq()) shadeFan(j, group)
     }
   }
 

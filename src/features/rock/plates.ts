@@ -92,6 +92,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
   const points: number[] = [],
     stone: number[] = [],
     interior: number[] = [],
+    lips: number[] = [],
     index: number[] = []
   let seed = 981427
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -109,6 +110,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
       s = Math.sin(angle)
     const steps = Math.ceil(width / 0.014),
       down = Math.ceil(skirt / 0.023)
+    const chipped = rift && !knob
     const stride = down + 10
     const block = clamp((width - 0.13) / 0.21)
     const shear = (random() - 0.5) * (knob ? 0.42 : 0.83)
@@ -157,10 +159,13 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
         if (i > 0 && i < steps && j < down) interior.push(points.length / 3)
         vertex(u + shear * f * depth, edge - face * f, high, 0.98 - 0.18 * f ** 3)
       }
-      vertex(u, edge - bevel, lip, 1.03)
-      vertex(u, edge, lip - 0.4 * bevel, 1.06)
-      vertex(u, edge + 0.29 * rise, lip * 0.53, 0.95)
-      vertex(u, edge + 0.29 * rise - 0.4 * bevel, lip * 0.53 - bevel, 0.69)
+      const wear = chipped ? Math.min(0.00108, bevel) : bevel
+      const back = edge + (chipped ? 0.25 : 0.29) * rise
+      vertex(u, edge - wear, lip, 1.03)
+      if (chipped) lips.push(points.length / 3)
+      vertex(u, edge, lip - 0.4 * wear, 1.06)
+      vertex(u, back, lip * 0.53, 0.95)
+      vertex(u, back - 0.4 * wear, lip * 0.53 - wear, 0.69)
       vertex(u, edge - 0.56 * rise, lip * 0.23, 0.41)
       vertex(u, edge - 0.83 * rise, -0.026, 0.28)
       vertex(mix(u, toe, 0.28), edge - 0.35 * depth, -0.051, 0.27)
@@ -216,5 +221,6 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
   const rim = new Uint8Array(solid.getAttribute('position').count).fill(1)
   const start = blade.getAttribute('position').count
   for (const vertex of interior) rim[start + vertex] = 0
+  for (const vertex of lips) rim[start + vertex] = 2
   return solid.setAttribute('rim', new BufferAttribute(rim, 1))
 }

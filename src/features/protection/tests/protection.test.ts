@@ -47,6 +47,18 @@ test('each climber can set a cam in solid rock and sit on the rope at the base o
   }
 })
 
+test('the short pocket left of the Copper Rift start takes a cam between the two broken slabs', () => {
+  const wall = copperRift()
+  const { game } = pitch(false, wall)
+  const target = new Vector3(-0.267, 1.354, 0)
+  const fit = findCrack(wall.height, game.pose, [], 0, target)
+  assert.ok(fit && !fit.horizontal)
+  const { x, y, z } = fit.point
+  assert.ok(Math.hypot(x - target.x, y - target.y) < 0.035)
+  assert.ok(wall.height(x, y) < z)
+  for (const side of [-1, 1]) assert.ok(wall.height(x + side * 0.04, y) > z)
+})
+
 test('a cam reveals only usable lengths of crack once it leaves the belt, on every face', () => {
   for (const wall of [rock, splitPillar(), copperRift()]) {
     const { game, gear, advance } = pitch(false, wall)

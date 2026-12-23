@@ -76,19 +76,22 @@ function joint(d: number, aperture: number, depth: number) {
   return depth * (0.32 * plate(-d - aperture, 0.019, 0.151) - crack)
 }
 
-function fractures(x: number, y: number, chip: number) {
+function fractures(x: number, y: number, chip: number, rift: boolean) {
   const rough = 0.007 * kink(7.8 * y, 62) + 0.004 * noise(x * 21.5, y * 24)
+  const right = y - 1.338 + 0.24 * (x - 0.42) - 0.56 * chip - 0.013 * kink(10.2 * x, 91)
+  const west = x + 0.99 + 0.61 * (y - 1.75) - rough - 0.017 * kink(y * 7.1, 41)
+  const slots =
+    joint(right, 0.012 + 0.17 * chip, 0.039) * ramp(0.236, 0.381, x) * ramp(0.72, 0.54, x) +
+    joint(west, 0.013 - 0.29 * chip, 0.039) * ramp(1.49, 1.67, y) * ramp(1.96, 1.8, y)
+  if (rift) return slots
   const main = x - split(y) + rough + 0.013 * kink(y * 5.1, 11)
   const opening = 0.012 + 0.006 * kink(y * 3.35, -31) + 0.003 * kink(y * 12.4, -7)
   const left = ramp(0.71, 0.94, y) * ramp(1.73, 1.51, y) * (1 - 0.69 * ramp(0.14, 0, abs(y - 1.17)))
-  const right = y - 1.338 + 0.24 * (x - 0.42) - 0.56 * chip - 0.013 * kink(10.2 * x, 91)
-  const west = x + 0.99 + 0.61 * (y - 1.75) - rough - 0.017 * kink(y * 7.1, 41)
   const upper = x - 0.395 + 0.48 * (y - 3.84) - 0.55 * chip + 0.029 * kink(5.8 * y, 3)
   const branch = main + 0.18 * (y - 2.7) + 0.03 * kink(y * 5.2, 4)
   return (
     joint(main, opening, 0.052) * left +
-    joint(right, 0.012 + 0.17 * chip, 0.039) * ramp(0.236, 0.381, x) * ramp(0.72, 0.54, x) +
-    joint(west, 0.013 - 0.29 * chip, 0.039) * ramp(1.49, 1.67, y) * ramp(1.96, 1.8, y) +
+    slots +
     joint(upper, 0.011 - 0.26 * chip, 0.039) * ramp(3.18, 3.55, y) * ramp(4.16, 3.87, y) +
     joint(branch, opening, 0.042) * ramp(2.04, 2.41, y) * ramp(3.01, 2.79, y)
   )
@@ -188,7 +191,7 @@ function relief(x: number, y: number, tile: Uint8Array, baked?: Bake) {
       0.005 * kink(4.7 * u + 1.83 * v, 37) +
       0.0029 * grain)
   const chip = 0.019 * kink(5.6 * x - 1.21 * y, 19) + 0.008 * noise(x * 15, y * 14) + 0.004 * kink(43 * x, 41)
-  z += shelves(x, y, chip, grain) + fractures(x, y, chip)
+  z += shelves(x, y, chip, grain) + fractures(x, y, chip, rift)
   if (baked) {
     const swell = 0.039 * noise(1.7 * x + 0.5 * y, 2.3 * v) - 0.018 * abs(noise(3.1 * u, 4.6 * v))
     if (rift) z += outerBank(x, y) * ramp(5, 2, Math.max(0, abs(y - 2) - 3))
