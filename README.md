@@ -1,14 +1,18 @@
-# Above the Merced
+https://github.com/user-attachments/assets/332822eb-09d2-4945-876a-8e3535731e08
 
-Climb **Copper Rift** solo or with a friend. Get both hands onto the upper break beside the anchor, keep at least one foot on, and settle your weight. The finish is about three metres above the lowest starting grips.
+## Multiplayer climbing game
 
-## Run
+This demo shows you how to implement a multiplayer climbing game builder with [Liveblocks](https://liveblocks.io/).
 
-Use Node 24+, a desktop browser with WebGL 2 and hardware acceleration, and Bun 1.3+ for local co-op. Run `npm ci` once. **`npm run dev:local`** starts the game and a private local Liveblocks server without keys. Open the address Vite prints. Use `npm run dev` for solo play without Bun, normally at http://127.0.0.1:5173/. Click or press a key to enable sound. The game loads assets locally. Opening `index.html` from disk won't work.
+### Set up
 
-`npm run build` creates `dist/`. `npm run preview:local` serves that build with local multiplayer. `npm run preview` serves it without starting local Liveblocks. Set `PORT` to pin the local runner's address. Saved local checkpoints under `builds/` are independent of source edits: `npm run preview -- --outDir builds/rope-team` or substitute `natural-motion`, `live-reach` or `sunward-flake`. Static files alone support solo play.
+- Install all dependencies with `npm install`
+- Create an account on [liveblocks.io](https://liveblocks.io/dashboard)
+- Copy your **secret** key from the [dashboard](https://liveblocks.io/dashboard/apikeys)
+- Create `.env.local` (or `.env`) at the root and add your **secret** key as `LIVEBLOCKS_SECRET_KEY`
+- Run `npm run dev` and go to [http://localhost:5173](http://localhost:5173)
 
-## First moves
+### Info
 
 Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. Change direction at any point before committing. Read the rock and the limb itself: there are no hold labels or targeting rings.
 
@@ -42,7 +46,7 @@ On a standard gamepad, steer with the **left stick** and grip with **X / Square*
 
 The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-design.md) link to the developer's explanation of limb selection and the published Cairn controls. The game uses its own reach, load, contact and cancellation logic.
 
-## Cams and resting
+### Cams and resting
 
 Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click to cancel. Press **G** again to clip the rope through the carabiner.
 
@@ -52,7 +56,7 @@ If the crack you want is on the other side, select a hand before drawing: **Spac
 
 On a controller use **D-pad up** to draw, the **left stick** to aim, **X / Square** to place and **up** to clip. **Down** rests or resumes, **left** retrieves a piece and **right** toggles free flight. In flight the sticks move and turn, up/down change altitude.
 
-## Climb with a friend
+### Climb with a friend
 
 Open **H → Invite a friend → Copy link**. The default team colours are green for the host and rust for the guest. The link puts the guest on the same wall, opposite the host's starting position. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load.
 
@@ -67,11 +71,11 @@ If the game reports a solo server, start `npm run dev:local` and open the new ad
 
 The client imports Liveblocks only when creating or joining a team. Poses, tension and rope samples use transient presence. See [partners](src/features/partners/FEATURE.md) for the replaceable transport and disconnect rules.
 
-## Checks and recordings
+### Checks and recordings
 
 `npm run check` validates structure, formatting, lint, types and test counts. `npm run check:all` also builds and runs the browser suite against fresh, keyless local services. `npm run check:feature -- camera` scopes the fast checks. See [the project guide](AGENTS.md) and [feature map](FEATURE_MAP.md).
 
-### Tracking down dropped frames
+#### Tracking down dropped frames
 
 - `npm run perf` exercises all three production faces in Chrome at 1728 × 1080, DPR 2. Under `.work/perf/`, `performance.json`, `performance-pillar.json` and `performance-rift.json` record startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
 - `npm run profile` builds a separate instrumented game with resolution pinned. `.work/profile/profile.txt` and `profile.json` break down the slow frames by main-thread work and compare paired renders with one cost removed at a time. A slow draw submission alone does not measure GPU time. Compare the paired render timings; don't add them up.
@@ -79,7 +83,7 @@ The client imports Liveblocks only when creating or joining a team. Poses, tensi
 
 The [rope team playtest](docs/rope-team-verification.md) covers automatic framing, granite contacts, cams, two solo finishes, shared load and disconnects. To capture the same images and input log locally, run `EVIDENCE=evidence/rope-team npm run check:all`.
 
-### Earlier motion checkpoint
+#### Earlier motion checkpoint
 
 The [motion clip](evidence/motion/shoulders.mp4) shows a [missed grip](evidence/motion/arm-turned.jpg), the return to the wall and a [high step](evidence/motion/arm-high-step.jpg). The shoulder settles back as the arm drops, and the wrist follows the forearm. Near the top of a step, the hips lift and tilt slightly. From the starting stance this adds about 3.8 cm to the left shoe's reach without lengthening the leg.
 
@@ -95,7 +99,7 @@ The first ascent used **Space** to choose each limb, mouse movement to steer and
 
 These are short, original climbing lines, not a reconstruction of a complete El Capitan route. The walls combine modelled holds and scanned surface detail. The 120 Hz simulation approximates joint constraints, grip, fatigue, body torque, rope slack and elastic arrest. Finger poses follow each hand's physical contact patch; a finger can bridge a crack, and soft tissue can intersect a sharp lip slightly. It is not a climbing safety model. See [pitch notes](docs/pitch.md) and [terrain provenance](docs/valley.md).
 
-## Assets
+### Assets
 
 - [Hand mesh and skin credits](public/hand/CREDITS.txt): a re-proportioned CC0 [WillItBlender hand](https://willitblender.dev/assets/1fda09d0-bcdd-4696-a555-aff3022443ea). The adapted photographic colour and relief maps use [Sciencia58's dorsal photograph](https://commons.wikimedia.org/wiki/File:Hand_male_1.jpg) and [Khunou S's palm photograph](https://commons.wikimedia.org/wiki/File:A_hand.jpg) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Granite: [Rock032](https://ambientcg.com/view?id=Rock032) from ambientCG, plus [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05), [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Lichen Rock](https://polyhaven.com/a/lichen_rock) from Poly Haven, all CC0. Adapted displacement, colour, normal and roughness maps are combined with locally generated mineral grain. `node tools/stone.mjs --weather` rebuilds just the weathering and lichen texture.
