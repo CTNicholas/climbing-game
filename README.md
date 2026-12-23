@@ -62,7 +62,8 @@ If the game reports a solo server, start `npm run dev:local` and open the new ad
 
 - **Same computer:** open the link in a second browser window. A `localhost` or `127.0.0.1` link only works here.
 - **Trusted local network:** after a build, run `PITCH_HOST=0.0.0.0 npm run preview:local`. Open the printed **Network** address yourself before creating the invite. Share the resulting link with one friend on that network. This exposes the preview to the LAN; stop the process when finished.
-- **Over the internet:** use a reachable app origin with a server running the [room endpoint](src/features/partners/server.ts) at `/api/partners`. Supply `LIVEBLOCKS_SECRET_KEY` only to that server. Vite dev and preview load this endpoint for local testing with an exported key. Never publish the key or use a `VITE_` prefix. The bundled seat store is ephemeral and single-process. Use shared transactional leases before running multiple server replicas; do not expose a Vite development server to the public internet.
+- **Hosted Liveblocks:** put `LIVEBLOCKS_SECRET_KEY=` followed by your secret in `.env.local` at the project root and restart `npm run dev` or `npm run preview`. An exported key takes priority. Leave it blank for local play with `npm run dev:local`. Never publish the key or use a `VITE_` prefix.
+- **Over the internet:** use a reachable app origin with a server running the [room endpoint](src/features/partners/server.ts) at `/api/partners`. Supply `LIVEBLOCKS_SECRET_KEY` only to that server. The bundled seat store is ephemeral and single-process. Use shared transactional leases before running multiple server replicas; do not expose a Vite development server to the public internet.
 
 The client imports Liveblocks only when creating or joining a team. Poses, tension and rope samples use transient presence. See [partners](src/features/partners/FEATURE.md) for the replaceable transport and disconnect rules.
 

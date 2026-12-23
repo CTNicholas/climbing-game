@@ -1,9 +1,13 @@
-import { defineConfig, type PreviewServer, type ProxyOptions, type ViteDevServer } from 'vite'
+import { defineConfig, loadEnv, type PreviewServer, type ProxyOptions, type ViteDevServer } from 'vite'
 import { partnerServer } from './src/features/partners/server.ts'
 
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode }) => {
   if (command !== 'serve') return {}
-  const partners = partnerServer(process.env.LIVEBLOCKS_SECRET_KEY, process.env.LIVEBLOCKS_BASE_URL)
+  const local = process.env.LIVEBLOCKS_BASE_URL
+  const secret = local
+    ? process.env.LIVEBLOCKS_SECRET_KEY
+    : loadEnv(mode, process.cwd(), 'LIVEBLOCKS_SECRET_KEY').LIVEBLOCKS_SECRET_KEY
+  const partners = partnerServer(secret, local)
   const proxy: Record<string, ProxyOptions> = {}
   if (partners.target) {
     proxy['^/v8\\?'] = {

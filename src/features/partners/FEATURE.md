@@ -14,6 +14,8 @@ Switching tabs can stop animation frames without leaving the room. Keep the conn
 
 The invite in `#team=` is separate from both the private room ID and a renewable seat ticket. The server keeps two short-lived seats in one process. An explicit leave releases a seat; leases expire after 90 seconds without renewal. Reload rotates a ticket. The server secret never belongs in browser code. A missing endpoint or HTML fallback directs the player to `npm run dev:local`; a full room or expired link keeps its specific error. See the [local and hosted setup](../../../README.md#climb-with-a-friend).
 
+Vite dev and preview read `LIVEBLOCKS_SECRET_KEY` on the server from the environment or `.env.local`. The local multiplayer commands and browser tests use the temporary server's own credentials, independent of the hosted key.
+
 ## Files
 
 - `src/features/partners/frames.ts`: Encode, validate and interpolate bounded pose, gear, weight and strand samples.
