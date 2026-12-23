@@ -14,7 +14,9 @@ Hover over your climber to see hidden hands and shoes through your body and harn
 
 With a cam in hand, the same body mask lets the usable sections of a crack show through your own climber. One point draw traces the hidden interior first and then its faint gold edge, using the remaining mask so that overlapping samples never stack up to a bright patch. It reuses the buffer while the openings stay the same and turns off when there are no openings.
 
-On a steady hold a single finger occasionally readjusts by a few millimetres. Steering or strain interrupts the adjustment. The hand pinches a drawn cam even while clear of the wall. The neck connects the moving collar to the base of the skull. Breathing lifts the front of the knit by about three millimetres over a full breath without inflating the back.
+After a few quiet seconds, one finger lifts, extends and curls back over the lip. Another may follow once the first has settled. The middle finger stays planted. The climber occasionally shifts through one shoulder and, after a longer pause, may give the lighter wrist a few quick flicks around the same hold. This requires a comfortable ledge, another secure hand and two weighted shoes. On the opening Copper Rift stance, look for the first shoulder shift around seven seconds and a wrist shake around fifteen seconds.
+
+Movement, strain, a lost contact or a reset interrupts these gestures. They move only the visible climber and clothing, leaving grip, fatigue, score and steering unchanged. Q still releases the hand for a full shake-out. The hand pinches a drawn cam even while clear of the wall. The neck connects the moving collar to the base of the skull. Breathing lifts the front of the knit by about three millimetres over a full breath without inflating the back.
 
 ## Files
 
@@ -23,9 +25,11 @@ On a steady hold a single finger occasionally readjusts by a few millimetres. St
 - `src/features/climber/alpinist/head.ts`: Shape and fit face, hair and neck.
 - `src/features/climber/alpinist/helmet.ts`: Build the vented shell and straps.
 - `src/features/climber/alpinist/surface.ts`: Share skin shading and mesh construction.
+- `src/features/climber/idle.ts`: Time quiet gestures and fit the shoulder, elbow and wrist around a fixed grip.
 - `src/features/climber/index.ts`: Public entry points for other features and the pitch.
 - `src/features/climber/outline.ts`: Trace occluded fingers, shoes and open cam slots only on pixels covered by the local climber.
 - `src/features/climber/tests/hands.test.ts`: Verify finger spans, palm contact, load response, cam pinch, shoulder drops and cuff fit.
+- `src/features/climber/tests/idle.test.ts`: Check regrips, shoulder shifts, wrist shakes, interruptions and manual shake-out.
 - `src/features/climber/tests/sleeves.test.ts`: Check each armhole edge, seam length, shading and skin coverage in motion.
 - `src/features/climber/tests/wardrobe.test.ts`: Check toe-pivoted shoe rotations, breathing displacement, seam normals, shoulder continuity and independent garment changes.
 - `src/features/climber/wardrobe.ts`: Dress the climber and fit sleeves and trousers around bent joints.

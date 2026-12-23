@@ -184,8 +184,9 @@ export class Hand {
   private readonly previousBend = new Vector3()
   private hook = 0
   private lift = 0
-  private tracked = false
+  private lastTime = 0
   private readjustDigit = -1
+  private followDigit = -1
   private readjustStart = 0
   private readjustDuration = 0
   private readjustAmplitude = 0
@@ -385,28 +386,45 @@ export class Hand {
 
   private settle(chain: Chain, time: number) {
     const moving =
-      this.tracked &&
-      (chain.tip.distanceToSquared(this.previousTip) > 0.000005 ||
+      this.lastTime > 0 &&
+      (time < this.lastTime ||
+        chain.tip.distanceToSquared(this.previousTip) > 0.000005 ||
         chain.end.distanceToSquared(this.previousEnd) > 0.000004 ||
         chain.bend.distanceToSquared(this.previousBend) > 0.000004)
+    this.lastTime = time
     this.previousTip.copy(chain.tip)
     this.previousEnd.copy(chain.end)
     this.previousBend.copy(chain.bend)
-    this.tracked = true
-    if (!time || !chain.contact || moving || chain.load < 48 || chain.strain >= 0.28 || chain.hang > 0.12) {
-      this.readjustDigit = -1
-      this.readjustNext = 0
+    if (
+      !time ||
+      moving ||
+      !chain.contact ||
+      chain.cam !== null ||
+      chain.grip === 'smear' ||
+      chain.load < 48 ||
+      chain.strain ||
+      chain.hang
+    ) {
+      this.readjustDigit = this.followDigit = -1
+      this.readjustStart = this.readjustNext = 0
       return
     }
-    if (!this.readjustNext) this.readjustNext = time + 3.2 + this.side * 0.92
+    if (!this.readjustNext) this.readjustNext = time + 3.7 + this.side * 1.06
     if (time >= this.readjustStart + this.readjustDuration) this.readjustDigit = -1
     if (time < this.readjustNext) return
-    const pick = sin(time * 2.39 + this.side * 0.91)
-    this.readjustDigit = pick < -0.04 ? 0 : pick < 0.58 ? 2 : 3
+    if (this.followDigit >= 0) {
+      this.readjustDigit = this.followDigit
+      this.followDigit = -1
+    } else {
+      const pick = sin(time * 2.39 + this.side * 0.91)
+      this.readjustDigit = pick < -0.32 ? 0 : pick < 0.58 ? 2 : 3
+      if (!this.readjustStart || pick > 0.25) this.followDigit = this.readjustDigit === 2 ? 3 : 2
+    }
     this.readjustStart = time
-    this.readjustDuration = 0.24 + 0.055 * sin(time * 4.61 + this.side * 0.41)
-    this.readjustAmplitude = 0.0032 + 0.0009 * sin(time * 6.13 - this.side * 0.57)
-    this.readjustNext = time + 4.8 + 1.5 * sin(time * 1.77 + this.side * 1.27 + chain.load * 0.0006)
+    this.readjustDuration = 0.34 + 0.045 * sin(time * 4.61 + this.side * 0.41)
+    this.readjustAmplitude = 0.0064 + 0.0007 * sin(time * 6.13 - this.side * 0.57)
+    const pause = 7.7 + 1.7 * sin(time * 1.77 + this.side * 1.27 + chain.load * 0.0006)
+    this.readjustNext = time + (this.followDigit < 0 ? pause : this.readjustDuration + 0.12)
   }
 
   update(chain: Chain, dt: number, time = 0) {
@@ -422,7 +440,8 @@ export class Hand {
     this.hook += (hook - this.hook) * (dt ? 1 - exp(-25 * dt) : 1)
     this.wrist(chain, dt, braced)
     this.settle(chain, time)
-    for (const [i, f] of this.fingers.entries()) {
+    for (let i = 0; i < this.fingers.length; i++) {
+      const f = this.fingers[i]
       const thumb = f.start === 31
       const base = this.bones[f.start].position
       const coupling = cam !== null ? (thumb ? 0.67 : 0.46) : thumb ? 0.71 : 0.64 - 0.49 * this.hook
@@ -452,15 +471,13 @@ export class Hand {
         }
         goal.lerp(v, free)
       }
-      if (this.readjustDigit === i && cam === null) {
-        const elapsed = (time - this.readjustStart) / max(0.0001, this.readjustDuration)
-        if (elapsed > 0 && elapsed < 1) {
-          const pulse = sin(elapsed * Math.PI)
-          const flex = sin(elapsed * Math.PI * 2)
-          goal.x += 0.25 * this.readjustAmplitude * flex
-          goal.y += this.readjustAmplitude * (0.74 * pulse + 0.16 * flex)
-          goal.z += this.readjustAmplitude * (0.5 * pulse - 0.24 * flex)
-        }
+      if (this.readjustDigit === i) {
+        const t = (time - this.readjustStart) / this.readjustDuration
+        const lift = ramp(0, 0.27, t) * ramp(1, 0.52, t) * this.readjustAmplitude
+        const extend = ramp(0.13, 0.54, t) * ramp(0.93, 0.58, t) * this.readjustAmplitude
+        goal.x += (i === 0 ? -0.24 : 0.24) * lift
+        goal.y += 0.92 * extend - 0.28 * lift
+        goal.z += 0.9 * lift
       }
       f.target.lerp(goal, dt ? 1 - exp(-(chain.contact ? 42 : 25) * dt) : 1)
       f.pose(this.bones, coupling, thumb, dt)

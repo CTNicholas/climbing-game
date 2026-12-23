@@ -3,6 +3,7 @@ import { headOffset, neckBase, type Pose, type RockHeight } from '../../core/rig
 import { Hand } from './alpinist/hands'
 import { head, neck } from './alpinist/head'
 import { finish, V } from './alpinist/surface'
+import { Idle } from './idle'
 
 const up = V(0, 1)
 
@@ -14,6 +15,7 @@ export class Alpinist {
   private readonly along = V()
   private readonly align = new THREE.Quaternion()
   private readonly hands: Hand[]
+  private readonly idle = new Idle()
   readonly pads: THREE.Vector3[]
   readonly forearmAxes: THREE.Vector3[]
 
@@ -39,7 +41,9 @@ export class Alpinist {
       this.along.copy(up).applyQuaternion(this.neck.quaternion)
       this.neck.quaternion.premultiply(this.align.setFromUnitVectors(this.along, axis.normalize()))
     }
-    this.hands[0].update(p.limbs[0], dt, time)
-    this.hands[1].update(p.limbs[1], dt, time)
+    this.idle.update(p, time)
+    const quiet = this.idle.fingers ? time : 0
+    this.hands[0].update(this.idle.arm(p, 0), dt, quiet)
+    this.hands[1].update(this.idle.arm(p, 1), dt, quiet)
   }
 }

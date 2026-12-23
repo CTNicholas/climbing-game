@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Chain, Pose } from '../../core/rig'
+import { Idle } from './idle'
 import { Loft } from './wardrobe/loft'
 import { teamKit, topDye, trouserDye, type Outfit } from './wardrobe/outfits'
 import { weave } from './wardrobe/weave'
@@ -21,15 +22,17 @@ const up = new V(),
   frame = new T.Quaternion()
 const yoke = [new V(), new V()]
 
-function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
-  if (!seat) {
+function trunk(cloth: Loft, p: Pose, wind: number, idle?: Idle) {
+  const seat = !idle
+  if (idle) {
     up.set(0, 1, 0).applyQuaternion(p.chestQ)
     for (let i = 0; i < 2; i++) {
       target
         .set(i ? 0.183 : -0.183, 0.04, -0.005)
         .applyQuaternion(p.chestQ)
         .add(p.chest)
-      yoke[i].subVectors(p.limbs[i].root, target)
+      target.x += idle.lean
+      yoke[i].subVectors(idle.arm(p, i).root, target)
     }
   }
   for (let i = 0; i < cloth.rows.length; i++) {
@@ -52,6 +55,7 @@ function trunk(cloth: Loft, p: Pose, wind: number, seat: boolean) {
       .set(0, y - 0.425, 0)
       .applyQuaternion(p.chestQ)
       .add(p.chest)
+    if (idle) target.x += idle.lean
     centre.lerp(target, chest)
     target
       .set(0, y - 0.55, 0)
@@ -196,6 +200,7 @@ function ankle(skin: Loft, chain: Chain, side: number) {
 
 export class Wardrobe {
   readonly group = new T.Group()
+  private readonly idle = new Idle()
   private readonly fabric = {
     body: weave('body'),
     sleeve: weave('sleeve'),
@@ -491,13 +496,15 @@ export class Wardrobe {
 
   update(p: Pose, time: number, forearmAxes: readonly T.Vector3[]) {
     const gust = Math.sin(time * 2.73 + p.pelvis.y * 3) * 0.63 + Math.sin(time * 5.18 + p.pelvis.x * 7) * 0.37
-    trunk(this.sweater, p, gust, false)
-    trunk(this.seat, p, 0, true)
+    this.idle.update(p, time)
+    trunk(this.sweater, p, gust, this.idle)
+    trunk(this.seat, p, 0)
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1
-      const trim = this.cuffs.fit(i, p.limbs[i], forearmAxes[i])
-      limb(this.arms, p.limbs[i], side, p.chestQ, 0, true, 0.075)
-      limb(this.sleeves, p.limbs[i], side, p.chestQ, gust * side, true, trim, this.join)
+      const arm = this.idle.arm(p, i)
+      const trim = this.cuffs.fit(i, arm, forearmAxes[i])
+      limb(this.arms, arm, side, p.chestQ, 0, true, 0.075)
+      limb(this.sleeves, arm, side, p.chestQ, gust * side, true, trim, this.join)
       limb(this.legs, p.limbs[i + 2], side, p.pelvisQ, gust)
       ankle(this.ankles, p.limbs[i + 2], side)
       this.shoes.fit(i, p.limbs[i + 2])
