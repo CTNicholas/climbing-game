@@ -12,7 +12,7 @@
     <main>
       <canvas
         id="view"
-        aria-label="Above the Merced climbing game. Steer a limb with WASD and click to grip, or drag a hand or foot. Press H for controls."
+        aria-label="Above the Merced climbing game. Steer a limb with WASD and tap Space or click to grip, or drag a hand or foot. Press H for controls."
         tabindex="0"
       ></canvas>
       <div id="hold-quality" role="img" aria-label="Hold quality" hidden>
@@ -22,7 +22,7 @@
       <div id="readout" role="status" hidden><strong></strong><span></span></div>
       <div id="notice" class="fade" role="status"></div>
       <div id="hint" hidden>
-        WASD to reach <span>·</span> Click to grip <span>·</span> H for help &amp; invites
+        WASD to reach <span>·</span> Space or click to grip <span>·</span> H for help &amp; invites
       </div>
       <button id="help" type="button" aria-label="Pause and show controls" title="Controls (H)" hidden>
         ?
@@ -79,7 +79,7 @@
         <dl id="keys">
           <div>
             <dt>Reach · grip</dt>
-            <dd><kbd>WASD</kbd> · left click</dd>
+            <dd><kbd>WASD</kbd> · <kbd>Space</kbd> or click</dd>
           </div>
           <div>
             <dt>Choose a limb</dt>

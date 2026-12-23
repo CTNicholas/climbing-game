@@ -42,6 +42,7 @@ export class Input {
   private pointing = false
   private armed = false
   private waitFor: 'neutral' | { landing: Limb } | null = null
+  private spaceGrip: Limb | null = null
   private tap = ''
   private ignoreBack = false
   private backTime = 0
@@ -111,6 +112,11 @@ export class Input {
     window.onkeyup = (e) => {
       if (e.code === 'KeyF' && this.key.has(e.code) && !this.paused && !this.rig.free) this.game.push()
       this.key.delete(e.code)
+      if (e.code === 'Space' && this.spaceGrip !== null) {
+        const limb = this.spaceGrip
+        this.spaceGrip = null
+        if (!this.active && !this.game.drawing && this.steering.live === limb) this.finish()
+      }
       if (!bindings.some((k) => this.key.has(k)) && !this.pad.move.lengthSq()) this.waitFor = null
     }
     window.onblur = () => {
@@ -179,6 +185,7 @@ export class Input {
   private clear() {
     this.active = this.touch = null
     this.pointing = this.armed = this.padBack = this.padPush = false
+    this.spaceGrip = null
     this.waitFor = null
     this.tap = ''
     this.backTime = 0
@@ -211,6 +218,7 @@ export class Input {
     element('buttons').hidden = !pad
   }
   private choose(i: Limb, source: 'keys' | 'grab' | 'pad' = 'keys') {
+    this.spaceGrip = null
     if (this.game.drawing) return
     this.steering.select(i)
     if (source !== 'grab') this.grabOffset.set(0, 0)
@@ -221,6 +229,7 @@ export class Input {
     this.interacted = true
   }
   private finish() {
+    this.spaceGrip = null
     if (this.game.drawing) return this.gear('place')
     const landing = this.steering.live
     if (!this.steering.release(this.pointing)) return
@@ -233,6 +242,7 @@ export class Input {
     this.grabOffset.set(screen.x, screen.y).sub(this.cursor)
   }
   private back(mouse = false) {
+    this.spaceGrip = null
     const aim = mouse && this.steering.reopenHand(this.closest())
     if (aim) {
       this.offsetFrom(aim)
@@ -323,7 +333,10 @@ export class Input {
       if (e.code === 'KeyV') this.rig.pov(this.game.pose)
       if (e.code === 'KeyC') this.rig.front()
       if (e.code === 'KeyQ') this.game.shakeOut()
-      if (e.code === 'Space') this.wheelTime = -1
+      if (e.code === 'Space') {
+        this.wheelTime = -1
+        this.spaceGrip = this.game.drawing || this.rig.scoping ? null : this.steering.live
+      }
       if (id !== -1 && this.key.has('Space')) {
         this.choose(id)
         this.waitFor = 'neutral'
@@ -554,7 +567,8 @@ export class Input {
       time >= this.noticeUntil || (!this.rig.free && (status === 'sent' || status === 'caught')),
     )
     const i = this.steering.live
-    const choosing = ready && !this.rig.scoping && (this.key.has('Space') || this.pad.selecting)
+    const choosing =
+      ready && !this.rig.scoping && ((this.key.has('Space') && this.spaceGrip === null) || this.pad.selecting)
     if (this.selection.hidden === choosing) this.selection.hidden = !choosing
     if (choosing) {
       const label = names[this.steering.selected]

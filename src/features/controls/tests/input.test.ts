@@ -600,6 +600,58 @@ test('holding W continues up the wall one limb per click and key-up during landi
   dom.window.close()
 })
 
+test('a Space tap plants one limb at a time while W stays down, without flashing the selection prompt', () => {
+  const { dom, input, game, tick } = onWall(copperRift())
+  fireEvent.keyDown(document, { code: 'KeyW' })
+  for (const [i, duration] of [
+    [2, 82],
+    [1, 68],
+  ] as const) {
+    tick(duration)
+    const target = game.movements[i]!.target!
+    fireEvent.keyDown(document, { code: 'Space' })
+    tick(8)
+    fireEvent.keyDown(document, { code: 'Space', repeat: true })
+    input.draw()
+    assert.ok(document.getElementById('selection')!.hidden)
+    assert.equal(game.movements[i]!.target, target)
+    fireEvent.keyUp(document, { code: 'Space' })
+    assert.equal(input.steering.live, null)
+    for (let j = 0; j < 60 && game.moving !== null; j++) tick()
+    assert.ok(game.pose.limbs[i].contact && game.pose.limbs[i].tip.equals(target.point))
+  }
+  tick(20)
+  assert.equal(input.steering.live, 3)
+  assert.equal(game.moves, 2)
+  dom.window.close()
+})
+
+test('Space confirms a pointer aim but choosing a limb with Space plus a key or wheel never places it', () => {
+  for (const action of ['place', 'key', 'wheel', 'blur']) {
+    const { dom, input, canvas, game, tick, at } = onWall()
+    const start = at(game.pose.limbs[1].tip)
+    fireEvent.pointerDown(canvas, start)
+    fireEvent.pointerUp(canvas, start)
+    fireEvent.pointerMove(canvas, at(rock.contact(0.335, 1.338, false).point))
+    tick(12)
+    assert.equal(input.steering.live, 1)
+    const target = game.movements[1]!.target!.point
+    fireEvent.keyDown(document, { code: 'Space' })
+    if (action === 'key') {
+      fireEvent.keyDown(document, { code: 'KeyD' })
+      fireEvent.keyUp(document, { code: 'KeyD' })
+    } else if (action === 'wheel') fireEvent.wheel(canvas, { deltaY: 80 })
+    else if (action === 'blur') dom.window.dispatchEvent(new dom.window.Event('blur'))
+    fireEvent.keyUp(document, { code: 'Space' })
+    tick(100)
+    assert.equal(game.moves, action === 'place' ? 1 : 0, action)
+    if (action === 'place') assert.ok(game.pose.limbs[1].tip.equals(target))
+    if (action === 'key') assert.equal(input.steering.live, 1)
+    if (action === 'wheel') assert.equal(input.steering.selected, 2)
+    dom.window.close()
+  }
+})
+
 test('a held direction leaves the previous grade readable while the next limb starts moving', () => {
   const { dom, canvas, input, game, tick } = onWall(copperRift())
   fireEvent.keyDown(document, { code: 'KeyW' })

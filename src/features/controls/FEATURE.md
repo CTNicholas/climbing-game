@@ -2,11 +2,11 @@
 
 Steer limbs, see hold quality, pause for help and choose a wall, start and outfit.
 
-All devices share the same steering state. Select without releasing, move, then commit or cancel. Stick selection needs a neutral crossing. Space plus wheel selects a limb. Wheel alone and middle drag do nothing.
+All devices share the same steering state. Select without releasing, move, then commit or cancel. Tap Space to place the active hand or foot, just like a left click. The aim pauses on key-down and plants on release. Space plus WASD or the wheel selects a limb without placing it; key repeat never commits a second reach. Stick selection needs a neutral crossing. Wheel alone and middle drag do nothing.
 
 Right-click a planted hand or right-click after a hand placement to lift it just clear of the same point, even if it was still arriving. The pointer steers from there without centring the fingers on the cursor. Left-click to regrip or right-click again to return to the hold before that move. Escape abandons the adjustment. Right-click still cancels an ordinary live reach or a cam and undoes a foot placement in one step. Hold the button still for 0.6 seconds to let go. Right-drag turns the view without lifting, undoing or dropping.
 
-There is no aiming marker or grip label. Only deliberate selection shows a limb name. Release a drag, click to confirm a reach or press the gamepad grip button once. Each click fixes one target, even if the limb is still catching up. Keep WASD held to steer the next suggested limb as soon as the first lands on a supporting hold. Release during landing to stop. Misses, cancellations, manual selection and a held stick still need a return to neutral. On rock beyond reach the limb tries to rest where it can touch the wall. Releasing off the wall lets that limb hang.
+There is no aiming marker or grip label. Only deliberate selection shows a limb name. Each click, Space tap, drag release or gamepad grip fixes one target, even if the limb is still catching up. Keep WASD held to steer the next suggested limb as soon as the first lands on a supporting hold. Release during landing to stop. Misses, cancellations, manual selection and a held stick still need a return to neutral. On rock beyond reach the limb tries to rest where it can touch the wall. Releasing off the wall lets that limb hang.
 
 Hover over your climber with a free pointer and an outline of hidden fingers and shoes fades in over 0.18 seconds. Pick or drag a hand or foot through the body just like an exposed one. The outline leaves with the pointer and is off during selection, dragging, pause, rope rest, survey, free flight and eye view. The camera checks the sight line to each palm and shoe against the posed body first so clearly exposed limbs need no extra draws.
 
@@ -42,6 +42,6 @@ Copper Rift opens at the lower right by default. Missing or unknown wall names c
 - `src/features/controls/style.css`: Style the viewport, temporary prompts, developer panel and pause overlay.
 - `src/features/controls/team.ts`: Bind the invitation panel, link sharing, joining and local team feedback.
 - `src/features/controls/tests/gamepad.test.ts`: Verify dead zones, selection, holds and reconnection.
-- `src/features/controls/tests/input.test.ts`: Exercise off-centre grabs, hover, two-click hand adjustments, good and medium catches, shoe targeting, releases, hold feedback, pause, visibility, sound, gear and camera via the DOM.
+- `src/features/controls/tests/input.test.ts`: Exercise held directions, Space taps and chords, off-centre grabs, hover, adjustments, grip catches, shoe targeting, releases, feedback, pause, visibility, sound, gear and camera via the DOM.
 - `src/features/controls/tests/outfit.test.ts`: Check saved and unavailable clothing choices with and without storage access.
 - `src/features/controls/tests/team.test.ts`: Check invitation settings, setup locking, local clothing, clipboard fallback, guest status and leave.
