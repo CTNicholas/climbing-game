@@ -18,11 +18,13 @@ Press **C** to face the wall squarely. The first suggested limb is the left foot
 
 After a hand or shoe grips, **one coral bar means poor, two yellow bars mean medium and three green bars mean good**. The bars fade within a second. Even on smooth stone, a flat palm or shoe can take a little weight. A palm can press against the rock but can't pull you in.
 
-Aim for the lip itself. The fingers can catch a good edge within three screen pixels and two centimetres. If there’s no good edge that close, a poor grip can catch a medium one. Miss just above a green edge and the fingers can settle down onto it by two extra pixels. A quick press can still catch an edge the fingers just passed. Pause to place precisely. A hovering shoe tilts slightly towards a good foothold without moving the toe.
+Aim for the lip itself. When you place a hand or foot, it can catch a better edge within 30 screen pixels. It must be visible, reachable and on the same piece of rock. A close yellow edge beats a separate green one farther away. A quick press can also catch an edge the fingers just passed. A hovering shoe tilts slightly towards a good foothold without moving the toe.
 
 For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness. The shoe lifts to clear projecting rock as it moves sideways. In a wide, low stance the climber stands a little taller as both feet take weight.
 
-If a loaded limb starts shaking, shift your weight or find a better hold. A slipping hand or foot takes about 2.3 seconds to give way. When you hear the heartbeat and the edges of the view start to dim, you still have about two seconds to recover. Even with both hands off, you can reach back to the wall while your feet are planted. A deliberate drop is immediate.
+If a lip is just out of reach, plant one shoe high on a solid edge and keep reaching up for about a second. With a secure supporting hand, the climber lifts the lower shoe and pushes up through the higher leg. Grip the lip, then find a new spot for the free foot. A quick reach leaves both shoes in place.
+
+If a loaded limb starts shaking, shift your weight or find a better hold. A slipping hand or foot usually takes about 2.3 seconds to give way. The heartbeat and dimming edges warn you to recover. Two shoes can buy time to reach back to the wall. A lone shoe slips in under a second and a lone hand tires quickly under full weight. A deliberate drop is immediate.
 
 - **WASD** steers the suggested hand or foot. **Tap Space** or **left-click** to place it, independent of cursor position. Keep holding **W** to start lifting the next limb as soon as the first takes weight. Let go during the landing to stop there.
 - **Click a limb**, move the pointer and click to plant. The next limb lifts just clear of its hold. Keep moving and clicking to climb. Before you steer that next limb, **right-click or tap Left Shift** to lift the one you just placed instead.
@@ -31,6 +33,7 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 - **Hover over your climber** to reveal a warm outline where the body hides a hand or shoe. Grab the outline as you would a visible limb.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
 - **Right-click or tap Left Shift** over a hand or foot to lift it straight off its hold. Away from the climber, either lifts the last placement. Move the pointer to adjust and tap Space or click to grip, or **tap either again** to return that limb to its previous hold. Escape keeps the newer hold. An ordinary reach still cancels in one tap. Hold the right button still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
+- **E** or **Rest** settles your weight onto your feet. Good footing lets tired limbs recover faster and can save a slipping stance. Poor footing only buys time. Move, press **E** again or click **Climb** to resume. This works without a clip and cannot stop a fall once you are off the wall.
 - **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
 - **Right-drag** or **IJKL** turns the camera. **C** recenters a turn, then toggles a straight-on view. Hold **Tab** to survey. **V** toggles eye view. The follow camera ignores small shifts of weight. Middle-click and plain scrolling have no camera action.
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
@@ -39,10 +42,22 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 **F2** or **backtick** opens the developer menu. Pick a rock face and a starting position on the left or right at the bottom, middle or top, then press **Start here**. **R** returns to that start. The choice lives in the URL. The default is Copper Rift, lower right. Choose the setup before inviting a friend.
 
 - **Copper Rift** (`?wall=rift`) has a leaning fin and two lines. From the right, step up twice and reach for the lip of the dark knob above your hands. From the left, start on the low stone bridge and work up the broken shelves. The rusty streaks mark water paths, not holds.
+- **Sundial Arête** (`?wall=sundial`) has fewer good holds on either side of an overhanging prow.
+- **Needle Gate** (`?wall=needle`) takes the right climber inside a narrowing chimney. Find the thin left crimp to reach the high exit. The other climber follows the raised west bank.
+- **Switchback** (`?wall=switchback&start=middle-right`) starts here below a blank sweep of granite. Step down and right to find the way back up.
+- **Pale Glass** (`?wall=glass`) is an open slab with very few green edges. Follow the offset crimps, using them again as footholds.
+- **Black Book** (`?wall=book`) starts in an inside corner. Look diagonally left for small flakes that lead you out of it.
+- **Golden Seam** (`?wall=seam`) follows a crack between pale grey and honey-coloured slabs. Cross the bare rock to the split and look for jams. Only the tighter sections take a cam.
 - **Split Pillar** has a deep cleft and sharp-edged overlapping wedges. Try `?wall=pillar&start=upper-left` to start near the overhang.
 - **Sunward Flake** (`?wall=sunward`) is the original slab with a curling flake and a horizontal cam slot.
 
-Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles without restarting. Choose **Alpine knit** for the diamond pattern across the chest and upper back, cut to the curved sleeve seams. Your choices stay in this tab when you restart or switch faces. They do not change your partner's view.
+Use **F2 → Character** to switch between **Woman** and **Man** without restarting. Both have the same reach, grip and gear. Your rope partner sees your choice and can choose independently.
+
+Change **Top** and **Trousers** in the same menu to preview five tops and four trouser styles. Choose **Alpine knit** for the diamond pattern across the chest and upper back, cut to the curved sleeve seams. This tab remembers your character and clothes across restarts and wall changes. Clothing changes are local; your partner still sees you in team colours.
+
+**Fatigue** in F2 shows how tired the most fatigued hand or foot is. Hold a foot off the wall to watch load build in the other leg, then rest on solid feet to see it fall. There is no fatigue meter in the climbing view.
+
+Open **Vegetation** to set lichen, moss and grass independently for six areas on each face. Grass grows from soil caught on small ledges and in cracks. This tab remembers the settings for each wall; reset restores only the selected area.
 
 Each face opens at golden hour (19:00). Move **Time of day** in five-minute steps, select **Golden hour** to reset the light, or check the climber's breathing rate. The setting is local and survives a restart on the same wall. Use **P** first to change the light on a frozen pose. Turn out toward the valley in free flight or eye view to bring the distant trees into focus.
 
@@ -54,7 +69,7 @@ The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-desi
 
 Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click or tap Left Shift to cancel. Press **G** again to clip the rope through the carabiner.
 
-If the crack you want is on the other side, select a hand before drawing: **Space + W** for left or **Space + D** for right. Release Space, then press **G**. Not every crack is deep enough or has room for the carabiner.
+Choose a hand before drawing, or pass a drawn cam using **Space + W** for left, **Space + D** for right, **Space + scroll** or **RB / R1 + stick**. The hands trade the load when the supporting grip is secure and within reach. Keep at least one shoe planted. Not every crack is deep enough or has room for the carabiner.
 
 **T** sits back on a high clip. One palm stays on the wall while the other arm shakes out. The hands trade places on a longer rest. **T** again regains your holds. **B** retrieves a nearby unloaded cam.
 
@@ -80,14 +95,25 @@ The client imports Liveblocks only when creating or joining a team. Poses, tensi
 Use Blender 5.3 in a separate background process. The generator reads the two CC0 displacement scans cached by the Split Pillar bake in `.work/scans/`. Players don't need Blender.
 
 ```sh
-blender --background --factory-startup --python-exit-code 1 --python tools/pitches.py -- 137 509 911 --proof
+blender --background --factory-startup --python-exit-code 1 --python tools/pitches.py -- 136 137 138 --formation chimney --proof
 ```
 
-Each seed makes a variant of Sundial Arête. The big prow stays in place while the surrounding rock breaks along different planes. Compare `.work/pitches/<seed>/proof.webp` for the silhouette and `manifest.json` for the named solids, depths along each line and triangle count. The previews show the relief before the game's small holds and lighting.
+Use `--formation` to try a `prow` (default), `corner`, `chimney`, `traverse`, `open` slab or `seam`. Each seed varies the relief and jointed solids. Compare `.work/pitches/<seed>/proof.webp` for the silhouette and `manifest.json` for the named solids, depths along each line and triangle count. The previews show the relief before the game's small holds and lighting.
 
 To keep a piece, copy its full entry into the `pieces` object in an edits JSON file. Adjust the XYZ points and bevel in metres, add another named volume or set an unwanted piece to `null`. Re-run with a seed and `--edits path/to/edits.json --proof`. The surrounding pieces keep their own random streams. Keep an edits file outside the seed folder because re-baking replaces the manifest.
 
-Use the same Blender command with `--self-test` after `--` to check the generator. Use `--install 911` alone after `--` to copy a chosen candidate into `public/stone/`. This checks the seed and both file hashes before replacing the Sundial mesh and mineral map. Generating alone never changes a playable wall. Play both lines, check cam sites, then run `npm run check:all` and `npm run perf` before shipping a new bake.
+To reproduce the shipped formations, replace the arguments after `--` with the seed and its recipe. Let the recipe choose the formation:
+
+- `911 --edits tools/sundial.json --proof`
+- `509 --edits tools/needle.json --proof`
+- `327 --edits tools/switchback.json --proof`
+- `1237 --edits tools/glass.json --proof`
+- `1357 --edits tools/book.json --proof`
+- `1759 --formation seam --proof` for Golden Seam, shaped by hand in `tools/seam.py`
+
+Each JSON recipe pairs with hand-shaped rock in the Python file of the same name. `tools/slab.py` holds the shared code for Pale Glass and Black Book, and `tools/massif.py` for Sundial Arête, Needle Gate and Switchback.
+
+Use `--self-test` after `--` to check the generator. Generating alone never changes a playable wall. Run a separate command with, for example, `--install 509 --face needle` after `--` to install the selected pair in `public/stone/`. The installer checks the seed and both hashes. The destination defaults to `sundial`; the other choices are `needle`, `switchback`, `glass`, `book` and `seam`. Play both lines, check cam sites, then run `npm run check:all` and `npm run perf` before shipping a new bake.
 
 ### Checks and recordings
 
@@ -95,7 +121,7 @@ Use the same Blender command with `--self-test` after `--` to check the generato
 
 #### Tracking down dropped frames
 
-- `npm run perf` exercises all three production faces in Chrome at 1728 × 1080, DPR 2. Under `.work/perf/`, `performance.json`, `performance-pillar.json` and `performance-rift.json` record startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
+- `npm run perf` exercises all nine production faces in Chrome at 1728 × 1080, DPR 2. Under `.work/perf/`, `performance.json` (Sunward Flake) and `performance-<face>.json` record startup, first drag, frame times, missed frames, resolution, draws and triangles in follow, drag, survey and eye views. `PERF_MIN_FPS=50 npm run perf` also fails below 50 fps or on a resolution drop.
 - `npm run profile` builds a separate instrumented game with resolution pinned. `.work/profile/profile.txt` and `profile.json` break down the slow frames by main-thread work and compare paired renders with one cost removed at a time. A slow draw submission alone does not measure GPU time. Compare the paired render timings; don't add them up.
 - Run one browser benchmark at a time. Set `EVIDENCE` to keep separate before and after reports. The first-drag measurement in `perf` includes browser automation; `profile` measures pointer-down to the first submitted drag frame.
 

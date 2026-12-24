@@ -1,6 +1,11 @@
 import { clamp, ramp } from '../../core/math'
+import { bookLips } from './book'
+import { glassLips } from './glass'
+import type { BakedFace } from './pillar'
+import { seamLips } from './seam'
+import { switchbackLips } from './switchback'
 
-type Flake = [x: number, y: number, grade: number, halfWidth: number, rise: number, skirt: number]
+export type Flake = [x: number, y: number, grade: number, halfWidth: number, rise: number, skirt: number]
 
 const fractures: Flake[] = [
   [-1.03, -0.34, -0.16, 0.38, 0.028, 0.21],
@@ -79,19 +84,90 @@ function scatteredCrystals() {
   return flakes
 }
 
-const bands = new Map<number, Flake[]>()
-for (const f of [...fractures, ...scatteredCrystals()]) {
-  const [, y, grade, halfWidth, , skirt] = f
-  const extent = Math.abs(grade * halfWidth) + 0.04
-  for (let j = Math.floor((y - skirt - extent) * 12); j <= Math.floor((y + extent) * 12); j++) {
-    const band = bands.get(j) ?? []
-    band.push(f)
-    bands.set(j, band)
+const stations: Flake[] = [
+  [-1.34, 0.253, -0.15, 0.19, 0.027, 0.16],
+  [-0.756, 0.398, 0.24, 0.106, 0.025, 0.123],
+  [-0.512, -0.117, -0.15, 0.29, 0.035, 0.218],
+  [0.258, 0.267, 0.27, 0.156, 0.021, 0.14],
+  [-0.324, 1.402, -0.082, 0.17, 0.02, 0.105],
+  [0.574, 1.459, -0.18, 0.14, 0.029, 0.13],
+  [0.33, 1.582, -0.12, 0.251, 0.024, 0.172],
+  [-0.946, 1.754, -0.11, 0.17, 0.025, 0.12],
+  [-1.263, 1.786, -0.021, 0.231, 0.027, 0.126],
+  [-0.78, 1.863, 0.19, 0.111, 0.017, 0.105],
+  [-1.133, 2.549, 0.145, 0.165, 0.022, 0.126],
+  [-0.031, 2.56, 0.17, 0.113, 0.022, 0.08],
+  [0.014, 2.684, 0.22, 0.162, 0.031, 0.146],
+  [0.631, 2.666, 0.26, 0.175, 0.037, 0.139],
+  [-0.618, 2.834, -0.18, 0.115, 0.025, 0.129],
+  [-1.24, 3.326, -0.183, 0.17, 0.024, 0.202],
+  [-0.904, 3.378, -0.145, 0.158, 0.031, 0.122],
+  [-1.068, 3.761, 0.26, 0.183, 0.03, 0.094],
+  [0.429, 3.759, -0.24, 0.1, 0.024, 0.103],
+  [0.074, 3.821, 0.185, 0.167, 0.032, 0.14],
+  [-0.69, 4.041, -0.15, 0.125, 0.027, 0.092],
+]
+
+function bands(flakes: Flake[]) {
+  const rows = new Map<number, Flake[]>()
+  for (const f of flakes) {
+    const [, y, grade, halfWidth, , skirt] = f
+    const extent = Math.abs(grade * halfWidth) + 0.04
+    for (let j = Math.floor((y - skirt - extent) * 12); j <= Math.floor((y + extent) * 12); j++) {
+      const band = rows.get(j) ?? []
+      band.push(f)
+      rows.set(j, band)
+    }
   }
+  return rows
 }
 
-export function shelves(x: number, y: number, chip: number, grain: number) {
-  const band = bands.get(Math.floor(y * 12))
+const crystals = scatteredCrystals()
+const original = bands([...fractures, ...crystals])
+const sundial = bands([
+  ...stations,
+  ...crystals.filter(([x], i) => x < -1.52 || x > 0.78 || i % 3 === 0),
+  [-1.35, 1.094, -0.22, 0.177, 0.02, 0.109],
+  [-0.873, 0.872, 0.28, 0.123, 0.023, 0.076],
+  [-0.81, 2.238, 0.318, 0.151, 0.021, 0.081],
+  [-0.276, 1.037, 0.23, 0.152, 0.021, 0.11],
+  [0.43, 1.166, -0.32, 0.104, 0.023, 0.092],
+  [-0.148, 1.965, 0.17, 0.194, 0.024, 0.144],
+  [0.53, 2.266, -0.51, 0.119, 0.023, 0.128],
+  [-0.06, 2.936, -0.14, 0.121, 0.023, 0.072],
+  [0.336, 2.985, -0.31, 0.156, 0.02, 0.108],
+  [0.624, 3.123, 0.193, 0.163, 0.019, 0.099],
+  [0.162, 4.116, 0.33, 0.276, 0.025, 0.156],
+])
+const needle = bands([
+  ...stations,
+  ...crystals.filter(([x, y], i) => x < -1.52 || x > 0.78 || ((y < 2.71 || y > 3.34) && i % 6 === 0)),
+  [-1.29, 0.706, -0.287, 0.145, 0.017, 0.175],
+  [-0.722, 1.249, 0.242, 0.094, 0.021, 0.08],
+  [-1.166, 2.082, 0.13, 0.119, 0.023, 0.132],
+  [-0.081, 0.677, 0.26, 0.13, 0.014, 0.073],
+  [0.507, 0.913, 0.224, 0.091, 0.017, 0.084],
+  [-0.273, 1.925, -0.304, 0.111, 0.019, 0.103],
+  [0.465, 2.26, 0.247, 0.126, 0.019, 0.112],
+  [0.493, 3.106, 0.217, 0.066, 0.016, 0.067],
+  [0.292, 4.196, -0.323, 0.178, 0.024, 0.133],
+])
+const switchback = bands([...stations, ...crystals.filter(([x]) => x < -1.53 || x > 1.58), ...switchbackLips])
+const margins = crystals.filter(([x]) => x < -1.55 || x > 1.6)
+const pitches = {
+  sundial,
+  needle,
+  switchback,
+  glass: bands([...stations, ...margins, ...glassLips]),
+  book: bands([...stations, ...margins, ...bookLips]),
+  seam: bands(seamLips),
+  rift: original,
+  pillar: original,
+}
+
+export function shelves(x: number, y: number, chip: number, grain: number, face?: BakedFace) {
+  const rows = face ? pitches[face] : original
+  const band = rows.get(Math.floor(y * 12))
   if (!band) return 0
   let z = 0
   for (const [cx, cy, grade, width, rise, skirt] of band) {

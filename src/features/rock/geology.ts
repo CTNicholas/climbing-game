@@ -1,8 +1,8 @@
-import { type BufferGeometry, DoubleSide, type Ray, Vector3 } from 'three'
+import { type BufferGeometry, DoubleSide, type Intersection, type Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import type { Grip } from '../../core/rig'
 import { clamp, mix, ramp } from '../../core/math'
-import { type BakedFace, bakedGranite } from './pillar'
+import { type BakedFace, bakedGranite, hasDeposits } from './pillar'
 import { exfoliate } from './plates'
 import { shelves } from './shelves'
 import { frontSurface, surfaceGrid, type Strip } from './surface'
@@ -156,9 +156,10 @@ type Bake = ReturnType<typeof bakedGranite>
 
 function relief(x: number, y: number, tile: Uint8Array, baked?: Bake) {
   const away = max(abs(x) - 1.3, abs(y - 2) - 3, 0)
-  const rift = baked?.face === 'rift'
+  const face = baked?.face
+  const folded = baked && hasDeposits(baked.face)
   const edge = 0.111 * kink(y * 0.76, 4) + 0.036 * kink(y * 3.6, 31)
-  const crest = max(0, -x - 2.03 + edge * (rift ? ramp(-3.55, -2.15, x) : 1))
+  const crest = max(0, -x - 2.03 + edge * (folded ? ramp(-3.55, -2.15, x) : 1))
 
   const rib = x - y * 0.041
   let z =
@@ -182,19 +183,21 @@ function relief(x: number, y: number, tile: Uint8Array, baked?: Bake) {
   const u = x - 0.195 * y,
     v = y + 0.19 * x
   const grain = noise(32 * x, 28 * y)
+  const sparse = face !== undefined && face !== 'pillar' && face !== 'rift'
+  const texture = face === 'sundial' ? 0.23 : sparse ? 0.13 : 0.49
   z +=
     ramp(5, 1, away) *
-    (0.49 * displacement(tile, x, y) +
+    (texture * displacement(tile, x, y) +
       0.043 +
       0.029 * noise(1.1 * u, 0.75 * v) -
       0.025 * abs(noise(1.4 * u + 0.4 * v, 1.23 * v)) +
       0.005 * kink(4.7 * u + 1.83 * v, 37) +
-      0.0029 * grain)
+      (sparse ? 0.0014 : 0.0029) * grain)
   const chip = 0.019 * kink(5.6 * x - 1.21 * y, 19) + 0.008 * noise(x * 15, y * 14) + 0.004 * kink(43 * x, 41)
-  z += shelves(x, y, chip, grain) + fractures(x, y, chip, rift)
+  z += shelves(x, y, chip, grain, face) + (sparse ? 0 : fractures(x, y, chip, face === 'rift'))
   if (baked) {
     const swell = 0.039 * noise(1.7 * x + 0.5 * y, 2.3 * v) - 0.018 * abs(noise(3.1 * u, 4.6 * v))
-    if (rift) z += outerBank(x, y) * ramp(5, 2, Math.max(0, abs(y - 2) - 3))
+    if (folded) z += outerBank(x, y) * ramp(5, 2, Math.max(0, abs(y - 2) - 3))
     return z + baked.lift(x, y) + swell * ramp(4, 0.7, away)
   }
   z += buttresses(x, y, chip, grain) * ramp(4, 0.7, away)
@@ -383,7 +386,7 @@ export class Granite {
     this.slab = this.field.geometry
     this.tiles = this.field.tiles
     const base = this.base.bind(this)
-    this.flake = baked ? exfoliate(baked.blade, base, face === 'rift') : exfoliation(base, tile)
+    this.flake = baked ? exfoliate(baked.blade, base, face) : exfoliation(base, tile)
     this.peel = new MeshBVH(this.flake)
     this.front = frontSurface(this.flake)
   }
@@ -398,7 +401,7 @@ export class Granite {
 
   height = (x: number, y: number) => this.front(x, y, this.base(x, y))
 
-  ray(ray: Ray, far = 16) {
+  ray(ray: Ray, far = 16): Pick<Intersection, 'point' | 'distance' | 'face'> | null {
     const a = this.field.raycast(ray, far, interval(xs, ray.origin.x), interval(ys, ray.origin.y))
     return this.peel.raycastFirst(ray, DoubleSide, 0.001, a?.distance ?? far) ?? a
   }

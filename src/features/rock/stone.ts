@@ -6,18 +6,23 @@ import {
   RepeatWrapping,
   ShaderChunk,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   Vector4,
 } from 'three'
 import { loadTexture } from '../../core/texture'
 import { Granite, shearUV } from './geology'
+import { hasDeposits } from './pillar'
 import { facets } from './facets'
 import { Strip } from './surface'
 import { Chalk } from './chalk'
 import { Dust } from './dust'
 import { ContactLight, type ContactSource } from './contact-light'
 import { CrackLight, crackLight } from './crack-light'
-import { riftBounce, riftColour, riftNormal } from './rift-light'
+import { LedgeGrass } from './grass'
+import { colonies, growthColour, growthDefaults, type Growth } from './growth'
+import { deposits, riftBounce, riftColour, riftNormal } from './rift-light'
+import { seamBounce, seamColour, seamGrowth, seamNormal } from './seam-light'
 import type { Pose } from '../../core/rig'
 
 const surfaceVertex = /* glsl */ `
@@ -27,7 +32,8 @@ const surfaceVertex = /* glsl */ `
 const surfaceFragment = /* glsl */ `
   varying vec3 vPoint, vFace, vGeology;
   uniform sampler2D minerals, shear, shearN, veins, veinsN, grain, weather, residue;
-  uniform sampler2D slotMap;
+  uniform sampler2D slotMap, colonyMap;
+  uniform vec2 growth[6];
   uniform vec4 slotArea;
   uniform vec4 projection;
   uniform vec4 contactAO[14];
@@ -88,9 +94,15 @@ const rockColour = /* glsl */ `
   if(weights.x>0.) cutRock=textureGrad(weather,joint.zy,jx.zy,jy.zy);
   if(weights.y>0.) crownRock=textureGrad(weather,joint.xz,jx.xz,jy.xz);
   vec4 rind=faceRock*weights.z+cutRock*weights.x+crownRock*weights.y;
-  #ifdef COPPER_RIFT
+  #ifdef DEPOSIT_MAP
   vec3 fleck = slab(grain,vPoint*1.32,weights);
+  ${deposits}
+  #ifdef SEAM
+  ${seamColour}
+  vec3 bare=rock;
+  #else
   ${riftColour}
+  #endif
   #else
   vec3 fleck = slab(grain,vPoint*.86,weights);
   vec3 cracks = slab(veins,v,weights);
@@ -112,6 +124,10 @@ const rockColour = /* glsl */ `
   rock*=clamp(1.+(rind.b-.51)*.86+(layers.b-.51)*(.32+1.24*mica),.36,1.74)*(.55+.45*seam);
   rock*=mix(vec3(1.),vec3(.56,.57,.54),skin);
   rock *= clamp(1.+(1.29+.32*mica)*(fleck.b-.49),.27,1.76);
+  #endif
+  ${growthColour}
+  #ifdef SEAM
+  ${seamGrowth}
   #endif
   vec3 streak = vPoint*vec3(.059,.013,.034);
   vec3 sx=dFdx(streak), sy=dFdy(streak);
@@ -142,7 +158,9 @@ const rockNormal = /* glsl */ `
         +vec3(0.,cutRock.gr-.502)*weights.x+vec3(crownRock.r-.502,0.,crownRock.g-.502)*weights.y;
   vec2 facet=fleck.rg-.502;
   vec3 grainSlope=vec3(facet,0.)*weights.z+vec3(0.,facet.yx)*weights.x+vec3(facet.x,0.,facet.y)*weights.y;
-  #ifdef COPPER_RIFT
+  #if defined(SEAM)
+  ${seamNormal}
+  #elif defined(DEPOSIT_MAP)
   ${riftNormal}
   #else
   vec2 strata=vec2(-.27,1.)*(layers.g-.502)*(.08+.89*mica);
@@ -150,6 +168,8 @@ const rockNormal = /* glsl */ `
   float crystal=smoothstep(.54,.78,fleck.b)*smoothstep(.13,.45,feldspar.g);
   roughnessFactor = clamp(.295+.65*top.b-.31*crystal+.08*skin+chalk*.15,.33,1.);
   #endif
+  roughnessFactor=mix(roughnessFactor,.98,max(.59*plants.x,plants.y));
+  n+=.64*plants.y*grainSlope;
   n -= stoneNormal*dot(n,stoneNormal);
   normal = normalize(mat3(viewMatrix)*(stoneNormal+n*mix(1.,.5,broad)))*faceDirection;
 `
@@ -161,17 +181,19 @@ export class Stone {
   private readonly cracks = new CrackLight()
   private readonly residue = new Chalk()
   private readonly dust = new Dust()
+  private readonly growth = Array.from({ length: 6 }, () => new Vector2())
+  private readonly grass: LedgeGrass
 
   static async loadScans(face: Granite['face']) {
     const map = async (id: string, colour = false) => {
       const tex = await loadTexture(`${import.meta.env.BASE_URL}stone/${id}.webp`, true)
-      if (id !== 'rift-weather') tex.wrapS = tex.wrapT = RepeatWrapping
+      if (!id.endsWith('-weather')) tex.wrapS = tex.wrapT = RepeatWrapping
       if (id === 'grain' || id === 'weather') tex.anisotropy = 4
       if (colour) tex.colorSpace = SRGBColorSpace
       return { value: tex }
     }
     const [minerals, shear, shearN, veins, veinsN, grain, weather] = await Promise.all([
-      face === 'rift' ? map('rift-weather') : map('quartz', true),
+      hasDeposits(face) ? map(`${face}-weather`) : map('quartz', true),
       map('shear', true),
       map('shear-n'),
       map('veins', true),
@@ -183,8 +205,12 @@ export class Stone {
   }
 
   constructor(wall: Granite, scans = Stone.loadScans(wall.face)) {
+    this.grass = new LedgeGrass(wall)
+    this.setGrowth(growthDefaults(wall.face))
     const maps = {
       projection: { value: new Vector4(...shearUV) },
+      colonyMap: { value: colonies(wall) },
+      growth: { value: this.growth },
       residue: { value: this.residue },
       slotMap: { value: this.cracks.map },
       slotArea: { value: this.cracks.area },
@@ -194,7 +220,8 @@ export class Stone {
       Object.assign(maps, loaded)
     })
     const mat = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.87 })
-    if (wall.face === 'rift') mat.defines = { ...mat.defines, COPPER_RIFT: 1 }
+    if (hasDeposits(wall.face)) mat.defines = { ...mat.defines, DEPOSIT_MAP: 1 }
+    if (wall.face === 'seam') mat.defines = { ...mat.defines, SEAM: 1 }
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, maps)
       shader.vertexShader =
@@ -216,7 +243,9 @@ export class Stone {
             `
           #include <lights_fragment_end>
 
-          #ifdef COPPER_RIFT
+          #if defined(SEAM)
+          ${seamBounce}
+          #elif defined(DEPOSIT_MAP)
           ${riftBounce}
           #else
           reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.102,.106,.112)*occlusion;
@@ -235,7 +264,12 @@ export class Stone {
       }
       this.group.add(mesh)
     }
-    this.group.add(this.dust.points)
+    this.group.add(this.grass.mesh, this.dust.points)
+  }
+
+  setGrowth(settings: readonly Growth[]) {
+    settings.forEach(({ lichen, moss }, i) => this.growth[i].set(lichen, moss))
+    this.grass.setAmounts(settings.map((s) => s.grass))
   }
 
   reset(p: Pose) {

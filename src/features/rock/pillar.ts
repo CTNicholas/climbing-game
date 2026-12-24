@@ -6,14 +6,28 @@ const width = 601,
   count = width * rows,
   scale = 1 / 4000
 
-export type BakedFace = 'pillar' | 'rift'
+const names = {
+  pillar: 'Split Pillar',
+  rift: 'Copper Rift',
+  sundial: 'Sundial Arête',
+  needle: 'Needle Gate',
+  switchback: 'Switchback',
+  glass: 'Pale Glass',
+  book: 'Black Book',
+  seam: 'Golden Seam',
+}
+export type BakedFace = keyof typeof names
+
+export function hasDeposits(face: BakedFace | 'sunward') {
+  return face !== 'sunward' && face !== 'pillar'
+}
 
 export function bakedGranite(bytes: Uint8Array, face: BakedFace) {
   const words = new Uint16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2))
   const vertices = words[count]
   const firstIndex = count + 1 + 4 * vertices
   if (!vertices || words.length <= firstIndex || (bytes.byteLength - 2 * firstIndex) % 6)
-    throw new Error(`Invalid ${face === 'rift' ? 'Copper Rift' : 'Split Pillar'} mesh`)
+    throw new Error(`Invalid ${names[face]} mesh`)
   const data = new Int16Array(bytes.buffer, bytes.byteOffset, firstIndex)
   const position = new Float32Array(vertices * 3)
   const stone = new Float32Array(vertices * 3)

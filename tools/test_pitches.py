@@ -15,6 +15,8 @@ from mathutils.bvhtree import BVHTree
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pitches
+from test_seam import GoldenSeam as GoldenSeam
+from test_slab import Slabs as Slabs
 
 
 def scratch():
@@ -23,6 +25,74 @@ def scratch():
 
 
 class Sundial(unittest.TestCase):
+    def test_bake_and_install_choices_are_distinct(self):
+        for flags, message in [(["911", "--face", "needle"], "--face requires"),
+                               (["--install", "911", "--formation", "corner"], "--install SEED on its own")]:
+            with patch.object(sys, "argv", ["blender", "--", *flags]), redirect_stderr(StringIO()) as error:
+                with self.assertRaises(SystemExit):
+                    pitches.main()
+                self.assertIn(message, error.getvalue())
+
+    def test_formation_is_optional_and_edits_can_still_remove_or_pin_individual_rocks(self):
+        open_face = pitches.pieces(509, formation="open")
+        corner = pitches.pieces(509, formation="corner")
+        chimney = pitches.pieces(509, formation="chimney")
+        for option in [open_face, corner, chimney]:
+            self.assertNotIn("gnomon", option)
+            self.assertIn("split-cap", option)
+        self.assertEqual(open_face["split-cap"], pitches.pieces(509)["split-cap"])
+        self.assertEqual(corner["split-cap"], open_face["split-cap"])
+        self.assertEqual(pitches.pieces(509), pitches.pieces(509, formation="prow"))
+        self.assertNotIn("east-wall", open_face)
+        self.assertNotIn("west-wall", corner)
+        self.assertEqual(chimney["east-wall"], corner["east-wall"])
+        second = pitches.pieces(137, formation="chimney")
+        self.assertNotEqual(second["west-wall"], chimney["west-wall"])
+        sculpt = {"west-wall": second["west-wall"], "east-wall": None}
+        edited = pitches.pieces(509, sculpt, formation="chimney")
+        self.assertNotIn("east-wall", edited)
+        self.assertEqual(edited["west-wall"], second["west-wall"])
+        with self.assertRaises(ValueError):
+            pitches.pieces(509, formation="cave")
+
+    def test_only_a_chimney_encloses_the_climber_with_two_steep_facing_walls(self):
+        for formation, sides in [("open", set()), ("corner", {1}), ("chimney", {-1, 1})]:
+            blocks = pitches.pieces(509, formation=formation)
+            vertices, faces = pitches.mesh(blocks)
+            self.assertLess(len(vertices), 48000)
+            tree = BVHTree.FromPolygons((vertices[:, :3] / 4000).tolist(), faces.tolist(), all_triangles=True)
+            close = set()
+            for sign in (-1, 1):
+                count = 0
+                for y in np.arange(1.14, 2.95, 0.1):
+                    for z in (0.44, 0.57, 0.71):
+                        p, normal, _, d = tree.ray_cast((0.17, y, z), (sign, 0, 0), 0.81)
+                        if p and d > 0.48 and sign * normal.x < -0.72:
+                            count += 1
+                if count >= 40:
+                    close.add(sign)
+            self.assertEqual(close, sides, formation)
+
+    def test_traverse_folds_the_entire_bed_and_closed_pieces_together_across_both_routes(self):
+        blocks = pitches.pieces(327, formation="traverse")
+        self.assertFalse({"meridian", "spire", "notch", "gouge", "east-wall", "needle"} & blocks.keys())
+        with patch.object(pitches, "sheet", return_value=0):
+            original = pitches.wall(327, "traverse")
+        relief = pitches.wall(327, "traverse")
+        change = (relief - original) / 4000
+        self.assertGreater(np.ptp(change[280:667, 151:437]), 0.23)
+        self.assertGreater(np.mean(change[289:623, 174:199] - change[289:623, 392:417]), 0.11)
+        self.assertLess(np.max(abs(np.diff(change[280:667, 151:437], axis=1))), 0.006)
+        for name in ("split-cap", "key-foot", "sill-cap"):
+            pinned = {name: blocks[name]}
+            level, _ = pitches.mesh(pinned)
+            dipped, _ = pitches.mesh(pinned, "traverse")
+            for strip in [level, dipped]:
+                strip[:] = strip[np.lexsort((strip[:, 2], strip[:, 1], strip[:, 0]))]
+            x, y, z = (level[:, :3] / 4000).T
+            raised = change[np.rint(250 + 100 * y).astype(int), np.rint(300 + 100 * x).astype(int)]
+            np.testing.assert_allclose(dipped[:, 2] / 4000, z + raised, atol=0.003)
+
     def test_install_requires_a_separate_selection_after_generation(self):
         with patch.object(pitches, "install") as install:
             for extra in (["137"], ["--proof"], ["--edits", "edits.json"], ["--self-test"]):
@@ -105,6 +175,27 @@ class Geometry(unittest.TestCase):
         delta = np.abs(self.depth.astype(float) - pitches.wall(509)) / 4000
         self.assertGreater(np.mean(delta[230:706, 152:368] > 0.025), 0.09)
 
+    def test_the_chimney_is_cut_into_continuous_banks_and_carries_the_west_socket_with_its_wall(self):
+        back = pitches.wall(137, "chimney")
+        bed = back / 4000 - pitches.rift.y_grid * 0.056
+        for section in (bed[365:548, 135:240], bed[365:548, 418:482]):
+            self.assertGreater(np.percentile(section, 5), 0.58)
+        middle = np.median(bed[365:548, 290:355], axis=1)
+        for bank in (bed[365:548, 135:236], bed[365:548, 423:478]):
+            self.assertGreater(np.median(np.min(bank, axis=1) - middle), 0.46)
+        self.assertFalse(back[[0, -1], :].any() or back[:, [0, -1]].any())
+        np.testing.assert_array_equal(back[295:410, 278:365], self.depth[295:410, 278:365])
+        blocks = pitches.pieces(137, formation="chimney")
+        self.assertEqual(blocks["key-cap"], self.blocks["key-cap"])
+        for name, row, col in [("split", 402, 215), ("sill", 613, 163)]:
+            for suffix in ("foot", "cap"):
+                key = f"{name}-{suffix}"
+                delta = np.subtract(blocks[key]["points"], self.blocks[key]["points"])
+                np.testing.assert_allclose(delta[:, :2], 0)
+                np.testing.assert_allclose(delta[:, 2], (back[row, col] - self.depth[row, col]) / 4000, atol=0.001)
+        retreat = self.depth[485:551, 282:345] - back[485:551, 282:345]
+        self.assertGreater(np.median(retreat), 0.04 * 4000)
+
     def test_both_routes_leave_bedrock_and_the_small_runtime_shelves_exposed(self):
         for left, right in [(152, 229), (256, 368)]:
             for start in [230, 388, 546]:
@@ -162,6 +253,12 @@ class Geometry(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in target.iterdir()), ["sundial-weather.webp", "sundial.bin"])
             for file in target.iterdir():
                 self.assertEqual(file.read_bytes(), (selected / file.name).read_bytes())
+            for face in ("needle", "switchback", "glass", "book"):
+                pitches.install(selected, 137, target, face)
+                for file in pitches.pair:
+                    self.assertEqual((target / file.replace("sundial", face)).read_bytes(), (selected / file).read_bytes())
+            with self.assertRaises(ValueError):
+                pitches.install(selected, 137, target, "rift")
             (target / "sundial.bin").write_bytes(b"previous")
             (selected / "sundial-weather.webp").write_bytes(b"other seed")
             with self.assertRaisesRegex(ValueError, "sundial-weather.webp"):

@@ -18,3 +18,34 @@ export function splitPillar() {
 export function copperRift() {
   return new Granite(shear, readFileSync(new URL('../public/stone/rift.bin', import.meta.url)), 'rift')
 }
+
+export function sundial() {
+  return new Granite(shear, readFileSync(new URL('../public/stone/sundial.bin', import.meta.url)), 'sundial')
+}
+
+export function needleGate() {
+  return new Granite(shear, readFileSync(new URL('../public/stone/needle.bin', import.meta.url)), 'needle')
+}
+
+export function switchback() {
+  return new Granite(
+    shear,
+    readFileSync(new URL('../public/stone/switchback.bin', import.meta.url)),
+    'switchback',
+  )
+}
+
+export function glass() {
+  return new Granite(shear, readFileSync(new URL('../public/stone/glass.bin', import.meta.url)), 'glass')
+}
+
+export function book() {
+  return new Granite(shear, readFileSync(new URL('../public/stone/book.bin', import.meta.url)), 'book')
+}
+
+export function seam() {
+  return new Granite(shear, readFileSync(new URL('../public/stone/seam.bin', import.meta.url)), 'seam')
+}
+
+export const hardPitches = [sundial, needleGate, switchback, glass, book, seam]
+export const allPitches = [() => rock, splitPillar, copperRift, ...hardPitches]

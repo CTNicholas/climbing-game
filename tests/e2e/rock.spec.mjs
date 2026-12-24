@@ -3,6 +3,114 @@ import test from 'node:test'
 import sharp from 'sharp'
 import { browserRun, wallURL } from '../../tools/views.mjs'
 
+test('F2 loads only the selected relief and mineral map on the harder faces', async () => {
+  const path = process.env.EVIDENCE ?? '.work/e2e'
+  await browserRun(
+    1440,
+    900,
+    async ({ page, state, key, seconds, shot }) => {
+      const original = (await state()).limbs
+      let current = 'rift'
+      for (const [face, label] of [
+        ['sundial', 'Sundial Arête'],
+        ['needle', 'Needle Gate'],
+        ['switchback', 'Switchback'],
+        ['glass', 'Pale Glass'],
+        ['book', 'Black Book'],
+        ['seam', 'Golden Seam'],
+      ]) {
+        await key('F2')
+        const menu = page.getByRole('combobox', { name: 'Rock face' })
+        assert.equal(await menu.inputValue(), current)
+        await menu.selectOption({ label })
+        await page.getByRole('button', { name: 'Start here' }).click()
+        await page.waitForURL((url) => url.searchParams.get('wall') === face)
+        await page.waitForFunction(() => window.pitch?.read().time > 0.85)
+        const files = await page.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .map((entry) => new URL(entry.name).pathname.split('/').at(-1))
+            .filter((file) =>
+              /^(rift|pillar|sundial|needle|switchback|glass|book|seam)(-weather\.webp|\.bin)$|^quartz\.webp$/.test(
+                file,
+              ),
+            ),
+        )
+        assert.deepEqual(files.sort(), [`${face}-weather.webp`, `${face}.bin`])
+        const start = await state()
+        assert.ok(start.limbs.every((limb) => limb.on))
+        assert.ok(start.limbs.some((limb, i) => Math.abs(limb.tip[2] - original[i].tip[2]) > 0.05))
+        await shot(`${path}/${face}-follow`)
+        await page.keyboard.down('Tab')
+        await seconds(0.85)
+        await shot(`${path}/${face}-survey`)
+        await page.keyboard.up('Tab')
+        await key('h')
+        assert.ok(await page.getByRole('dialog', { name: label }).isVisible())
+        await key('h')
+        current = face
+      }
+    },
+    process.env.PITCH_URL,
+  )
+})
+
+test('each vegetation slider changes the selected patch of granite without repainting the opposite bank', async () => {
+  await browserRun(
+    1440,
+    900,
+    async ({ page, key, seconds }) => {
+      await key('c')
+      await seconds(0.9)
+      await key('p')
+      const sliders = ['Lichen', 'Moss', 'Grass']
+      const sample = async (selected) => {
+        await key('F2')
+        const editor = page.locator('#vegetation')
+        if (!(await editor.evaluate((node) => node.open))) await editor.locator('summary').click()
+        for (const name of sliders) {
+          await editor.getByRole('slider', { name }).fill(name === selected ? '1' : '0')
+        }
+        await key('F2')
+        await page.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        )
+        return sharp(await page.screenshot())
+          .removeAlpha()
+          .raw()
+          .toBuffer()
+      }
+      const bare = await sample(null)
+      for (const name of sliders) {
+        const frame = await sample(name)
+        const change = (left, right) => {
+          let count = 0
+          for (let y = 270; y < 817; y++) {
+            for (let x = left; x < right; x++) {
+              const p = (y * 1440 + x) * 3
+              if (
+                Math.abs(frame[p] - bare[p]) +
+                  Math.abs(frame[p + 1] - bare[p + 1]) +
+                  Math.abs(frame[p + 2] - bare[p + 2]) >
+                42
+              )
+                count++
+            }
+          }
+          return count
+        }
+        const right = change(565, 1390)
+        const left = change(120, 450)
+        assert.ok(
+          right > (name === 'Grass' ? 160 : 1400) && left < right * 0.05,
+          `${name}: ${right} near, ${left} opposite`,
+        )
+      }
+    },
+    wallURL('rift'),
+  )
+})
+
 test('F2 loads Copper Rift on its own, with a sunlit fin and detail in the sheltered rock', async () => {
   await browserRun(
     1440,

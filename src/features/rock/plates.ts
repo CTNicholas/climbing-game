@@ -2,8 +2,13 @@ import { BufferAttribute, BufferGeometry, Float32BufferAttribute } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, mix } from '../../core/math'
 import type { RockHeight } from '../../core/rig'
+import { bookPlates } from './book'
+import { glassPlates } from './glass'
+import type { BakedFace } from './pillar'
+import { seamPlates } from './seam'
+import { switchbackPlates } from './switchback'
 
-type Break = [x: number, y: number, angle: number, width: number, skirt: number, lift: number]
+export type Break = [x: number, y: number, angle: number, width: number, skirt: number, lift: number]
 
 const breaks: Break[] = [
   [-1.27, -0.19, 0.23, 0.85, 0.4, 0.059],
@@ -88,7 +93,54 @@ const diorite: Break[] = [
   [0.076, 4.088, 0.142, 0.179, 0.114, 0.039],
 ]
 
-export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean) {
+const sundial: Break[] = [
+  [-1.374, 0.592, -0.11, 0.32, 0.21, 0.031],
+  [-0.856, 1.234, -0.31, 0.39, 0.23, 0.026],
+  [-1.299, 2.132, 0.31, 0.357, 0.181, 0.042],
+  [-0.91, 2.49, -0.24, 0.41, 0.197, 0.031],
+  [-1.241, 2.956, 0.37, 0.52, 0.228, 0.028],
+  [-1.194, 4.041, -0.17, 0.263, 0.183, 0.046],
+  [-1.149, 4.504, 0.19, 0.634, 0.283, 0.052],
+  [-0.284, 0.431, -0.427, 0.392, 0.29, 0.051],
+  [0.414, 0.623, 0.349, 0.369, 0.249, 0.039],
+  [0.399, 1.981, -0.283, 0.41, 0.211, 0.038],
+  [-0.106, 2.232, 0.221, 0.226, 0.173, 0.034],
+  [0.09, 3.067, -0.381, 0.301, 0.27, 0.027],
+  [0.29, 3.427, 0.17, 0.602, 0.258, 0.049],
+  [0.023, 4.501, -0.138, 0.767, 0.337, 0.064],
+]
+
+const needle: Break[] = [
+  [-0.893, 0.79, -0.224, 0.323, 0.178, 0.038],
+  [-1.305, 1.192, 0.43, 0.467, 0.12, 0.035],
+  [-0.828, 2.327, -0.317, 0.32, 0.291, 0.042],
+  [-1.314, 2.947, -0.314, 0.26, 0.14, 0.038],
+  [-1.236, 4.016, 0.2, 0.232, 0.185, 0.029],
+  [-1.051, 4.454, -0.137, 0.67, 0.28, 0.048],
+  [-0.355, 0.496, 0.33, 0.236, 0.14, 0.039],
+  [-0.118, 1.077, 0.427, 0.262, 0.187, 0.032],
+  [0.409, 1.942, -0.343, 0.292, 0.272, 0.037],
+  [0.094, 2.348, 0.277, 0.237, 0.133, 0.029],
+  [-0.089, 3.063, 0.356, 0.176, 0.096, 0.021],
+  [0.438, 3.441, -0.219, 0.337, 0.229, 0.046],
+  [0.133, 4.499, 0.184, 0.668, 0.201, 0.055],
+  [0.048, 4.086, -0.32, 0.268, 0.165, 0.036],
+  [0.427, 4.182, 0.244, 0.355, 0.205, 0.036],
+  [-0.947, 2.968, -0.197, 0.211, 0.151, 0.027],
+]
+
+const fields = {
+  pillar: breaks,
+  rift: riftBreaks,
+  sundial,
+  needle,
+  switchback: switchbackPlates,
+  glass: glassPlates,
+  book: bookPlates,
+  seam: seamPlates,
+}
+
+export function exfoliate(blade: BufferGeometry, base: RockHeight, face: BakedFace) {
   const points: number[] = [],
     stone: number[] = [],
     interior: number[] = [],
@@ -110,7 +162,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
       s = Math.sin(angle)
     const steps = Math.ceil(width / 0.014),
       down = Math.ceil(skirt / 0.023)
-    const chipped = rift && !knob
+    const chipped = face !== 'pillar' && !knob
     const stride = down + 10
     const block = clamp((width - 0.13) / 0.21)
     const shear = (random() - 0.5) * (knob ? 0.42 : 0.83)
@@ -193,10 +245,16 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
     }
   }
 
-  for (const joint of rift ? riftBreaks : breaks) {
+  for (const joint of fields[face]) {
     plate(...joint)
+    if (face === 'seam') continue
     const [x, y, angle, width, , rise] = joint
-    const count = rift ? 1 + Math.floor(random() * 4) : 2 + Math.floor(random() * 6)
+    const count =
+      face === 'pillar'
+        ? 2 + Math.floor(random() * 6)
+        : face === 'rift'
+          ? 1 + Math.floor(random() * 4)
+          : Math.floor(random() * 3)
     for (let i = 0; i < count; i++) {
       const along = (random() - 0.5) * width * 1.14
       const across = (random() - 0.41) * 0.19
@@ -211,7 +269,7 @@ export function exfoliate(blade: BufferGeometry, base: RockHeight, rift: boolean
       )
     }
   }
-  if (rift) for (const knob of diorite) plate(...knob, true)
+  if (face === 'rift') for (const knob of diorite) plate(...knob, true)
   const crust = new BufferGeometry()
   crust.setIndex(index)
   crust.setAttribute('position', new Float32BufferAttribute(points, 3))

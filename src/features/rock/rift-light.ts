@@ -1,4 +1,4 @@
-export const riftColour = /* glsl */ `
+export const deposits = /* glsl */ `
   vec2 site=(vPoint.xy*100.+vec2(300.5,250.5))/vec2(601.,901.);
   vec2 limit=abs(site-.5);
   float field=1.-smoothstep(.397,.5,max(limit.x,limit.y));
@@ -6,6 +6,9 @@ export const riftColour = /* glsl */ `
   vec3 ore=mix(bank,texture2D(minerals,site).rgb,field);
   float chip=rind.b-.51;
   float grit=fleck.b-.49;
+`
+
+export const riftColour = /* glsl */ `
   float wet=clamp(ore.b+.21*(1.-vGeology.x)-.6*chip,0.,1.);
   float polish=smoothstep(.64,1.,vGeology.x)*smoothstep(.02,.76,stoneNormal.y);
   float fine=1.-smoothstep(2.4,5.8,distanceOut);
@@ -19,7 +22,7 @@ export const riftColour = /* glsl */ `
   rock=mix(rock,vec3(.397,.378,.349),pale*.8);
   rock=mix(rock,vec3(.314,.149,.052),iron*(.87-.41*polish));
   rock=mix(rock,vec3(.047,.053,.061),diorite);
-  rock=mix(rock,mix(vec3(.066,.074,.048),vec3(.236,.233,.153),smoothstep(.73,.96,rind.a)),skin*.86);
+  rock*=1.-.29*skin;
   rock*=clamp(1.+.54*(bed.g-.34)+.8*(fracture-.27)+.91*chip,.39,1.52);
   rock*=.58+.42*smoothstep(.049,.20,min(fracture,rind.b));
   rock*=clamp(1.+(1.42+.25*mica)*grit,.22,1.79);
