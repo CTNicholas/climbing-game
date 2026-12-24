@@ -30,6 +30,7 @@ export function nearbyTouch(body: Anatomy, wall: Granite, i: Limb, at: Vector3):
       if (Math.abs(x) > 1.78 || y < -2.25 || y > 5.6) continue
       if (foot && (x !== body.toeX(i, x) || y > body.maxToeHeight(i, x))) continue
       tip.set(x, y, wall.height(x, y))
+      if (foot && body.stride.blocks(i, x, y, tip.z)) continue
       const distance = tip.distanceTo(at)
       if (distance >= best) continue
       const length = body.joint(i, tip, joint).distanceTo(root)

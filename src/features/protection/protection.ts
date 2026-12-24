@@ -38,7 +38,14 @@ export class Protection {
   openCracks(): readonly Vector3[] {
     const { game } = this
     const draw = game.drawing
-    if (!draw || game.status !== 'climbing' || game.pose.falling || !this.supported(draw.hand)) return none
+    if (
+      !draw ||
+      draw.passing ||
+      game.status !== 'climbing' ||
+      game.pose.falling ||
+      !this.supported(draw.hand)
+    )
+      return none
     const arm = game.pose.limbs[draw.hand]
     this.survey.scan(game.wall.height, arm.root, game.movements[draw.hand]!.age)
     return arm.cam === null ? none : this.survey.open(arm.root, this.blocked)
@@ -65,6 +72,7 @@ export class Protection {
   act(action: GearAction, preferred?: 0 | 1) {
     const { game, sites } = this
     const draw = game.drawing
+    if (draw?.passing) return reject('Finish passing the cam first')
     if (draw && action !== 'place') return reject('Place the cam or cancel first')
     if (action === 'rest') return this.rest()
     if (game.status === 'resting') return reject('Stand back up before handling gear')

@@ -10,8 +10,7 @@ const offset = new Vector3(),
   anchor = new Vector3()
 const sight = new Ray()
 const { sin, cos, max, min, exp, hypot } = Math
-const homeYaw = 0.56,
-  homePitch = 0.154,
+const homePitch = 0.154,
   homeRadius = 3.6,
   followLift = 0.38
 
@@ -36,9 +35,10 @@ export class CameraRig {
   private readonly eyeSpeed = new Vector3()
   private enteringEye = false
   private baseRadius = homeRadius
-  private yaw = homeYaw
+  private readonly homeYaw: number
+  private yaw = 0
   private pitch = homePitch
-  private yawGoal = homeYaw
+  private yawGoal = 0
   private pitchGoal = homePitch
   private yawSpeed = 0
   private pitchSpeed = 0
@@ -69,6 +69,7 @@ export class CameraRig {
     private wall: Granite,
     p: Pose,
   ) {
+    this.homeYaw = wall.face === 'needle' ? 0.29 : 0.56
     this.roaming = new FreeCamera(this.camera, wall.height)
     this.resize()
     this.reset(p)
@@ -82,7 +83,7 @@ export class CameraRig {
     this.locked = this.eye = this.frontal = this.scoping = false
     this.turned = this.enteringEye = false
     this.wide = 0
-    this.yaw = this.yawGoal = homeYaw
+    this.yaw = this.yawGoal = this.homeYaw
     this.pitch = this.pitchGoal = homePitch
     this.baseRadius = homeRadius
     this.radius = homeRadius
@@ -100,7 +101,7 @@ export class CameraRig {
   front() {
     this.frontal = !this.turned && !this.frontal
     this.turned = this.eye = false
-    this.yawGoal = this.frontal ? 0 : homeYaw
+    this.yawGoal = this.frontal ? 0 : this.homeYaw
     this.pitchGoal = this.frontal ? 0.102 : homePitch
     this.baseRadius = this.frontal ? homeRadius * 1.1 : homeRadius
   }

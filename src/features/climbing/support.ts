@@ -48,8 +48,7 @@ export class Support {
     this.share = 1
   }
 
-  slips(losing: boolean, dt: number) {
-    const duration = this.patch ? 2.3 : 0.9
+  slips(losing: boolean, dt: number, duration = 0.9) {
     this.slipping = clamp(this.slipping + dt * (losing ? 1 / duration : -3.6))
     return this.slipping >= 1
   }
@@ -65,14 +64,16 @@ export class Support {
     const heavy = i < 2 ? ramp(0.28, 0.41, weight) : ramp(0.46, 0.63, weight)
     const bearing = ramp(0.09, 0.17, weight) * max(extra, heavy)
     this.pressure += (bearing - this.pressure) * (1 - exp(-dt * 11))
+    return weight
   }
 
-  warn(a: Chain, overreach: number, tipping: number, dt: number) {
+  warn(a: Chain, overreach: number, tipping: number, dt: number, loneFoot: boolean, relaxing: boolean) {
     const weak = ramp(solidPurchase, 0.32, this.patch!.purchase)
     const effort = ramp(0.77 - 0.44 * weak, 1 - 0.29 * weak, this.fraction)
     const tiring = ramp(0.57, 1, a.fatigue) * ramp(0, 80, a.load)
     const losing = a.fatigue >= 1 || this.overload > 0.183 || overreach > 0.038 || tipping > 0.49
-    const slipped = this.slips(losing, dt)
+    const duration = (loneFoot ? 0.85 : 2.3) * (relaxing ? 1.5 : 1)
+    const slipped = this.slips(loneFoot || losing, dt, duration)
     const strain = max(
       weak * 0.55,
       effort * (0.45 + weak * 0.25),
@@ -129,7 +130,7 @@ export class Balance {
   readonly moment = new Vector3()
   private readonly request = new Vector3()
 
-  resolve(dt: number, p: Pose, com: Vector3, accel: Vector3, rope: Vector3) {
+  resolve(dt: number, p: Pose, com: Vector3, accel: Vector3, rope: Vector3, relaxing = false, crossed = 0) {
     const supports = this.supports
     let hands = 0,
       feet = 0
@@ -145,7 +146,8 @@ export class Balance {
     demand.multiplyScalar(mass).sub(rope)
     const error = this.residual.copy(demand)
     const torque = this.moment.crossVectors(rope, lever.subVectors(p.tie, com))
-    const loadOnFeet = feet > 0 ? (hands > 0 ? 0.69 : 1) : 0
+    const footShare = relaxing ? 0.86 : 0.69
+    const loadOnFeet = feet > 0 ? (hands > 0 ? footShare : 1) : 0
     for (const i of limbs) {
       const s = supports[i]
       if (!s.patch) continue
@@ -178,7 +180,11 @@ export class Balance {
 
     accel.addScaledVector(error, -1 / mass)
     let effort = 0
-    const deficit = max(0, error.y) / (mass * gravity) + torque.length() / 670
+    const twist = torque.y * (1 - 0.65 * clamp(hands - 1) * max(crossed, clamp(feet - 1)))
+    const deficit = max(0, error.y) / (mass * gravity) + hypot(torque.x, twist, torque.z) / 670
+    const relief = relaxing
+      ? ramp(0.4, 0.75, (supports[2].force.y + supports[3].force.y) / (mass * gravity))
+      : 0
     for (const i of limbs) {
       const a = p.limbs[i],
         s = supports[i],
@@ -188,11 +194,16 @@ export class Balance {
         a.load = 0
         continue
       }
-      s.measure(i, a, hands + feet === 4, dt)
+      const weight = s.measure(i, a, hands + feet === 4, dt)
       const bend = clamp(1 - a.root.distanceTo(a.end) / (hand ? 0.574 : 0.861))
       const flex = s.fraction * (1 + (hand ? 0.46 : 0.21) * bend)
-      const pump = hand ? max(0, flex - 0.34) ** 2 * 0.091 : max(0, flex - 0.63) ** 2 * 0.027
-      const recovery = hand ? 0.033 * ramp(0.39, 0.06, flex) : 0.019 * ramp(0.65, 0.18, flex)
+      let pump = hand ? max(0, flex - 0.34) ** 2 * 0.091 : max(0, flex - 0.63) ** 2 * 0.027
+      if (hand && hands === 1) {
+        if (feet) pump += 0.039 * ramp(0.225, 0.44, weight)
+        else pump *= 1 + 4 * ramp(0.82, 0.98, s.force.y / (mass * gravity))
+      } else if (!hand && feet === 1 && hands) pump += 0.032 * ramp(0.415, 0.76, weight)
+      let recovery = hand ? 0.033 * ramp(0.39, 0.06, flex) : 0.019 * ramp(0.65, 0.18, flex)
+      if (relief) recovery += (hand ? 0.072 : 0.046) * relief * ramp(0.85, 0.26, flex)
       a.fatigue = clamp(a.fatigue + dt * (pump - recovery))
 
       const shear = hand ? 0 : max(0, hypot(s.force.x, s.force.y) - s.force.z * s.patch.friction)

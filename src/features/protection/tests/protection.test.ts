@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { allPitches, copperRift, hardPitches, rock, stationFor } from '../../../../tests/granite'
 import { Climb } from '../../climbing'
 import { Belay } from '../../rope'
 import { findCrack } from '../fit'
@@ -25,8 +25,7 @@ function pitch(guest = false, wall = rock) {
   return { game, belay, gear, advance, place }
 }
 
-test('each climber can set a cam in solid rock and sit on the rope at the base of Copper Rift', () => {
-  const wall = copperRift()
+function lowerCams(wall: typeof rock) {
   for (const guest of [false, true]) {
     const { gear, game, advance, place } = pitch(guest, wall)
     assert.ok(place().ok)
@@ -45,6 +44,14 @@ test('each climber can set a cam in solid rock and sit on the rope at the base o
     assert.equal(game.status, 'resting')
     assert.equal(game.falls, 0)
   }
+}
+
+test('each climber can set a cam in solid rock and sit on the rope at the base of Copper Rift', () => {
+  lowerCams(copperRift())
+})
+
+test('the new pitches have working cam and rest positions on both lines', () => {
+  for (const load of hardPitches) lowerCams(load())
 })
 
 test('the short pocket left of the Copper Rift start takes a cam between the two broken slabs', () => {
@@ -60,7 +67,8 @@ test('the short pocket left of the Copper Rift start takes a cam between the two
 })
 
 test('a cam reveals only usable lengths of crack once it leaves the belt, on every face', () => {
-  for (const wall of [rock, splitPillar(), copperRift()]) {
+  for (const load of allPitches) {
+    const wall = load()
     const { game, gear, advance } = pitch(false, wall)
     const near = (p: Vector3) => Math.hypot(p.x - 0.39, p.y - 1.35) < 0.05
     assert.equal(gear.openCracks().length, 0)

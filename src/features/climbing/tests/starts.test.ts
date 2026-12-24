@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { allPitches, stationFor } from '../../../../tests/granite'
 import { Belay } from '../../rope'
 import { Climb } from '../climb'
 
 test('each of the six starts puts both climbers on separate, solid holds at the requested height', () => {
-  for (const wall of [rock, splitPillar(), copperRift()]) {
+  for (const load of allPitches) {
+    const wall = load()
     const rope = new Belay(wall.height, stationFor(wall))
     const game = new Climb(wall, rope)
     for (const level of ['upper', 'middle', 'lower'] as const) {

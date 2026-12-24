@@ -3,8 +3,8 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { Belay } from '../../rope'
 import { CameraRig } from '../camera'
-import { Climb, Steering, step } from '../../climbing'
-import { rock, station } from '../../../../tests/granite'
+import { Climb, starts, Steering, step } from '../../climbing'
+import { needleGate, rock, station, stationFor } from '../../../../tests/granite'
 
 function setViewport(width: number, height: number) {
   Object.defineProperty(globalThis, 'innerWidth', { value: width, configurable: true, writable: true })
@@ -39,6 +39,31 @@ test('pick reaches projected planted contacts', () => {
     checked++
   }
   assert.ok(checked >= 2)
+})
+
+test('the default and recentered views see every starting grip inside the chimney', () => {
+  setViewport(1280, 800)
+  const wall = needleGate()
+  const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+  const rig = new CameraRig(wall, game.pose)
+  for (const start of starts) {
+    game.reset(false, start)
+    for (let i = 0; i < 160; i++) game.tick()
+    rig.reset(game.pose)
+    for (const view of ['start', 'recenter']) {
+      if (view === 'recenter') {
+        rig.turn(-0.9, 0.1)
+        stepRig(game, rig, 50)
+        rig.front()
+        stepRig(game, rig, 100)
+      }
+      for (const limb of game.pose.limbs) {
+        const point = rig.project(limb.tip, new Vector3())
+        const hit = rig.pick(point.x, point.y)
+        assert.ok(hit && hit.point.distanceTo(limb.tip) < 0.025, `${start} ${view} ${limb.tip.toArray()}`)
+      }
+    }
+  }
 })
 
 test('automatic framing keeps climber visible on wide and narrow viewports', () => {

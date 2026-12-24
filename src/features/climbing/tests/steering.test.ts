@@ -67,13 +67,40 @@ test('held directions gain speed on long reaches without speeding up the first n
     const y = game.pose.limbs[i].tip.y
     const aim = () => game.movements[i]!.target!.point.y
     run(2, 0, 1)
-    assert.ok(Math.abs(aim() - y - 2 * 0.27 * step) < 0.00001)
+    assert.ok(Math.abs(aim() - y - 2 * 0.34 * step) < 0.00001)
     run(28, 0, 1)
     const before = aim()
     run(4, 0, 1)
-    assert.ok(Math.abs((aim() - before) / (4 * step) - 1.06) < 0.001)
+    assert.ok(Math.abs((aim() - before) / (4 * step) - 1.13) < 0.001)
     input.cancel()
     run(100)
+  }
+})
+
+test('a limb still moving after 400 ms eases up to a higher speed, by key or pointer', () => {
+  for (const pointing of [false, true]) {
+    const { game, input, run, limbs } = start()
+    const { tip } = limbs[1]
+    const y = tip.y
+    input.select(1)
+    input.point(rock.contact(tip.x + 0.4, y, false))
+    run(120)
+    let early = 0,
+      late = 0,
+      last = 0
+    for (let k = 0; k < 100; k++) {
+      if (pointing) input.point(rock.contact(tip.x - 0.3, y, false))
+      run(1, pointing ? 0 : -1, 0)
+      const speed = game.swing[1].length()
+      if (k < 48) early = Math.max(early, speed)
+      else {
+        late = Math.max(late, speed)
+        assert.ok(speed - last < 0.12, `sped up by ${speed - last} m/s in one tick`)
+      }
+      last = speed
+    }
+    assert.ok(early < (pointing ? 2.45 : 1.25), `already ${early} m/s within 400 ms`)
+    assert.ok(late > early + 0.03 && late < (pointing ? 2.61 : 1.35), `${late} m/s after ${early} m/s`)
   }
 })
 
@@ -161,6 +188,63 @@ test('adjusting a landed grip replaces a single move and never replays a grade o
   assert.ok(hand.contact && hand.tip.equals(original))
   assert.equal(game.moves, 0)
   assert.deepEqual(grades, ['good', 'poor'])
+})
+
+test('a release considers only reachable upgrades, excluding the original contact, and undo returns there', () => {
+  for (const [i, x, y, u, v] of [
+    [1, 0.31, 1.3, 0.335, 1.338],
+    [2, -0.646, -0.023, -0.4, 0.47],
+  ] as const) {
+    const grades: string[] = []
+    const { game, run, limbs } = start((_name, _point, _strength, _i, grade) => {
+      if (grade) grades.push(grade)
+    })
+    const foot = i >= 2
+    const original = game.supports[i].touch!
+    const aim = rock.contact(x, y, foot)
+    const upgrade = rock.contact(u, v, foot)
+    const beyond = { ...upgrade, point: upgrade.point.clone().setY(4) }
+    const nearOld = { ...original, point: original.point.clone().setX(original.point.x + 0.01) }
+    const input = new Steering(game, (target, shoe, better) => {
+      assert.equal(target, aim)
+      assert.equal(shoe, foot)
+      return [beyond, nearOld, aim, upgrade].find(better)
+    })
+    input.select(i)
+    input.point(aim)
+    assert.ok(input.release(true))
+    assert.equal(game.movements[i]!.target, upgrade)
+    run(110)
+    assert.ok(limbs[i].contact && limbs[i].tip.equals(upgrade.point))
+    input.cancel(true)
+    run(120)
+    assert.ok(limbs[i].contact && limbs[i].tip.equals(original.point))
+    assert.deepEqual(grades, ['good'])
+    assert.equal(game.moves, 0)
+  }
+})
+
+test('regripping a one-bar hold in place never searches, even when the pointer repicks the rock', () => {
+  for (const [i, x, y] of [
+    [0, 0.198, 1.66],
+    [3, 0.35, 0.4],
+  ] as const) {
+    const { game, input, run, limbs } = start()
+    input.select(i)
+    input.point(rock.contact(x, y, i >= 2))
+    assert.ok(input.release(true))
+    run(100)
+    const placed = limbs[i].tip.clone()
+    const adjusting = new Steering(game, () => assert.fail('unexpected grip search'))
+    for (const repick of [false, true]) {
+      assert.ok(adjusting.reopen(i))
+      if (repick) adjusting.point(rock.contact(x, y, i >= 2))
+      assert.ok(adjusting.release(true))
+      run(100)
+      assert.ok(limbs[i].contact && limbs[i].tip.equals(placed))
+      assert.equal(game.moves, 1)
+    }
+  }
 })
 
 test('a just-released hand can hover before landing and a quick second cancel restores the old grip', () => {

@@ -4,17 +4,20 @@ import { clamp, mix, ramp } from '../../core/math'
 import { heelRise, heelSpan, limbs, Pose, side } from '../../core/rig'
 import type { Chain, Limb, RockHeight } from '../../core/rig'
 import type { Draw } from './draw'
+import { Crossover } from './crossover'
 import type { Edging } from './edging'
 import type { Support } from './support'
 import { Gaze } from './gaze'
 
-const { max, min, sin, sqrt } = Math
+const { cos, max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]
 export const lower = [0.264, 0.264, 0.423, 0.423]
 export const reach = [0.572, 0.572, 0.856, 0.856]
 export const shoeSpeed = 2.2
+const fastShoe = 2.6
 const folded = [0.161, 0.161, 0.287, 0.287]
 const footDrop = 0.11
+const hipTurn = 1.7
 
 const q = new Quaternion(),
   rotation = new Euler()
@@ -46,15 +49,18 @@ function elbowRoom(arm: Chain, hip: Vector3, side: number) {
   )
 }
 
-function orient(out: Quaternion, x: number, y: number, z: number, k: number) {
+function orient(out: Quaternion, x: number, y: number, z: number, k: number, limit = Infinity) {
   q.setFromEuler(rotation.set(x, y, z, 'YXZ'))
-  out.slerp(q, k)
+  const angle = out.angleTo(q)
+  out.slerp(q, angle * k > limit ? limit / angle : k)
 }
 
 export class Anatomy {
   readonly pose = new Pose()
   readonly com = new Vector3()
   readonly sway = new Vector3()
+  readonly heelLift = [0, 0]
+  readonly stride = new Crossover(this.pose)
   private readonly gaze = new Gaze()
   private readonly clavicles = [new Vector3(), new Vector3()]
   private sideBend = 0
@@ -127,14 +133,20 @@ export class Anatomy {
       }
       out.copy(tip).add(offset)
     } else {
-      let turn = clamp((a.root.x - tip.x) * 0.265 - 0.008 * s, -0.143, 0.143)
+      const lift = this.heelLift[i - 2]
+      const rise = lift ? heelRise * cos(lift) + heelSpan * sin(lift) : heelRise
+      const span = this.shoeSpan(i)
+      const swing = lift ? 0.8 * span : 0.143
+      const pivot = 0.143 * this.stride.turn(i) * (this.stride.front === 2 ? -1 : 1)
+      let turn = clamp((a.root.x - tip.x) * 0.265 - 0.008 * s + pivot, -min(0.143, swing), min(0.143, swing))
+      turn = this.stride.makeRoom(i, turn)
       let clear = 0
       for (let k = 0; k < 6; k++) {
         const dx = k ? (clear + turn) * 0.5 : turn
-        const heel = sqrt(heelSpan ** 2 - dx * dx)
+        const heel = sqrt(span ** 2 - dx * dx)
         if (
-          tip.z + 0.5 * heel < this.h(tip.x + 0.5 * dx, tip.y + 0.5 * heelRise) + 0.026 ||
-          tip.z + heel < this.h(tip.x + dx, tip.y + heelRise) + 0.04
+          tip.z + 0.5 * heel < this.h(tip.x + 0.5 * dx, tip.y + 0.5 * rise) + 0.026 ||
+          tip.z + heel < this.h(tip.x + dx, tip.y + rise) + 0.04
         ) {
           turn = dx
         } else {
@@ -142,9 +154,14 @@ export class Anatomy {
           if (!k) break
         }
       }
-      out.set(tip.x + clear, tip.y + heelRise, tip.z + sqrt(heelSpan ** 2 - clear * clear))
+      out.set(tip.x + clear, tip.y + rise, tip.z + sqrt(span ** 2 - clear * clear))
     }
     return out
+  }
+
+  private shoeSpan(i: Limb) {
+    const lift = this.heelLift[i - 2]
+    return lift ? heelSpan * cos(lift) - heelRise * sin(lift) : heelSpan
   }
 
   private shoulder(i: Limb, dt: number) {
@@ -180,6 +197,8 @@ export class Anatomy {
     const free = p.falling,
       move = free ? 0.17 : 1
     const highFoot = clamp((b.tip.y - a.tip.y) * move, -0.55, 0.55)
+    this.stride.update(dt)
+    const across = this.stride.amount * (this.stride.front === 2 ? 1 : -1)
 
     const hike = (foot: Chain) => ramp(-0.24, -0.11, foot.tip.y - p.pelvis.y)
     const roll = free ? 0 : 0.105 * (hike(b) - hike(a))
@@ -202,14 +221,15 @@ export class Anatomy {
     orient(
       p.pelvisQ,
       free ? 0.2 + this.sway.x : 0.064 + this.sway.x,
-      (free ? 0.98 : mix(0.24, -0.36, opening)) * highFoot + this.sway.y,
+      (free ? 0.98 : mix(0.24, -0.36, opening)) * highFoot + 0.6 * across + this.sway.y,
       0.22 * highFoot + roll + this.sway.z,
       k,
+      free || !dt ? Infinity : hipTurn * dt,
     )
     orient(
       p.chestQ,
       free ? -0.04 + this.sway.x : pitch,
-      twist + this.sway.y + 0.009 * shift,
+      twist + 0.16 * across + this.sway.y + 0.009 * shift,
       0.31 * highHand - lean + (0.009 + 0.004 * p.effort) * shift,
       k,
     )
@@ -229,6 +249,10 @@ export class Anatomy {
           .applyQuaternion(p.pelvisQ)
           .add(p.pelvis)
     }
+    for (const i of [2, 3] as const) {
+      const { x, y } = p.limbs[i].tip
+      this.stride.settle(i, y - this.stepHeight(i, x, p.pelvis, 0.52), dt)
+    }
   }
 
   limitHandAim(i: Limb, aim: Vector3) {
@@ -246,17 +270,10 @@ export class Anatomy {
 
   toeX(i: Limb, x: number) {
     const s = side(i)
-    const other = this.pose.limbs[5 - i]
-    const edge = s * other.tip.x + 0.105
-    let limit = s * this.pose.pelvis.x - 0.2
-    if (other.contact && s * x < edge && limit < edge) {
-      const gap = Math.abs(other.tip.y - this.maxToeHeight(i, other.tip.x))
-      limit = mix(limit, edge, ramp(0.155, 0.095, gap))
-    }
-    return s * max(s * x, limit)
+    return s * max(s * x, s * this.pose.pelvis.x - 0.54)
   }
 
-  maxToeHeight(i: Limb, x: number, centre = this.pose.pelvis) {
+  private stepHeight(i: Limb, x: number, centre: Vector3, crossing: number) {
     const { pelvis, limbs } = this.pose
     const hip = limbs[i].root
     const s = side(i)
@@ -265,8 +282,14 @@ export class Anatomy {
     const slope = clamp(rise / max(0.001, width), 0, 0.3)
     const spread = s * (x - centre.x)
     const extension = max(0, spread - width - folded[i])
-    const crossover = 0.56 * ramp(0.35, -0.18, spread)
-    return centre.y + rise - footDrop - crossover + slope * extension
+    return centre.y + rise - footDrop - crossing * ramp(0.35, -0.18, spread) + slope * extension
+  }
+
+  maxToeHeight(i: Limb, x: number, centre = this.pose.pelvis) {
+    const alone = this.stepHeight(i, x, centre, 0.52)
+    const beside = this.stride.beside(i, x)
+    const matched = min(this.pose.limbs[5 - i].tip.y + 0.02, this.stepHeight(i, x, centre, 0.16))
+    return max(alone + this.stride.headroom(i, x), mix(alone, matched, beside))
   }
 
   stepTarget(i: Limb, at: Vector3, out: Vector3) {
@@ -280,9 +303,12 @@ export class Anatomy {
     if (!landing) {
       const distance = towards.subVectors(end, root).addScaledVector(velocity, dt).length()
       const correction = clamp(distance, folded[i] + 0.012, reach[i] - 0.008) - distance
-      if (correction)
-        velocity.addScaledVector(towards, correction / (distance * dt)).clampLength(0, shoeSpeed)
+      if (correction) {
+        const top = max(shoeSpeed, velocity.length())
+        velocity.addScaledVector(towards, correction / (distance * dt)).clampLength(0, top)
+      }
     }
+    this.stride.through(i, tip, velocity)
     const x = tip.x + velocity.x * dt
     const y = tip.y + velocity.y * dt
     const dx = end.x - tip.x
@@ -292,10 +318,18 @@ export class Anatomy {
       this.h(x, y) + (landing ? 0 : 0.012),
       this.h(x + 0.5 * dx, y + 0.5 * dy) + 0.012 - 0.5 * dz,
       this.h(x + dx, y + dy) + 0.024 - dz,
+      this.stride.over(i, x, y, landing),
+      landing ? -Infinity : this.stride.over(i, x + dx, y + dy) - dz,
     )
     const rise = (floor - tip.z) / dt
     if (rise > shoeSpeed) velocity.set(0, 0, shoeSpeed)
     else velocity.z = max(velocity.z, rise)
+    const along = Math.hypot(velocity.x, velocity.y)
+    const spare = sqrt(max(0, fastShoe ** 2 - velocity.z ** 2))
+    if (along > spare) {
+      velocity.x *= spare / along
+      velocity.y *= spare / along
+    }
     tip.addScaledVector(velocity, dt)
   }
 
@@ -409,7 +443,8 @@ export class Anatomy {
         max(0, depth + 0.007) +
         2 * max(0, c.end.y + 0.15 - towards.y) ** 2 +
         3 * foldedHigh ** 2 +
-        1.7 * room ** 2
+        1.7 * room ** 2 +
+        this.stride.crowding(c, towards, i)
       )
     }
     let chosen = want,
@@ -456,8 +491,9 @@ export class Anatomy {
         const yaw = Math.atan2(c.end.x - c.tip.x, c.end.z - c.tip.z)
         const turn = dt ? clamp(yaw, heel - 7 * dt, heel + 7 * dt) : yaw
         this.heels[i - 2] = turn
-        c.end.x = c.tip.x + heelSpan * sin(turn)
-        c.end.z = c.tip.z + heelSpan * Math.cos(turn)
+        const span = this.shoeSpan(i)
+        c.end.x = c.tip.x + span * sin(turn)
+        c.end.z = c.tip.z + span * cos(turn)
         edging?.tilt(i, c, this.h)
       } else if (!c.hang) {
         const wrist = this.wrists[i]
@@ -500,6 +536,7 @@ export class Anatomy {
         const high = clamp((c.tip.y - p.pelvis.y + 0.8) * 1.65)
 
         pole.set(s * (0.74 + 0.13 * high), 0.11 + 0.29 * high, -0.26 + 0.39 * high)
+        this.stride.aim(i, pole, high)
         if (p.falling) pole.set(s * 0.52, 0.2, -0.84)
       }
 

@@ -18,6 +18,7 @@ import {
   UnsignedByteType,
   Vector3,
 } from 'three'
+import { mix, ramp } from '../../core/math'
 import type { Pose } from '../../core/rig'
 
 export type CamSite = { slot: number; point: Vector3; clip: Vector3; clipped: boolean; horizontal?: boolean }
@@ -30,6 +31,8 @@ const scratch = {
   axisX: new Vector3(),
   axisZ: new Vector3(),
   delta: new Vector3(),
+  point: new Vector3(),
+  clip: new Vector3(),
   local: new Vector3(),
   basis: new Matrix4(),
   inverse: new Quaternion(),
@@ -117,7 +120,11 @@ export class Hardware {
   readonly group = new Group()
   private pool: CamInstance[] = []
   private live = new Uint8Array(MAX)
-  private held: CamSite = { slot: 0, point: new Vector3(), clip: new Vector3(), clipped: false }
+  private held: CamSite = { slot: -1, point: new Vector3(), clip: new Vector3(), clipped: false }
+  private readonly handOffset = new Vector3()
+  private side = 0
+  private swing = 0
+  private seating = 0
 
   constructor() {
     this.group.name = 'hardware'
@@ -193,24 +200,49 @@ export class Hardware {
     const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.15) : 0
     const hand = pose && (pose.limbs[0].cam !== null ? pose.limbs[0] : pose.limbs[1])
     const carrying = hand && hand.cam !== null
+    const { held } = this
     if (carrying) {
-      const { held } = this
+      const side = hand === pose.limbs[0] ? -1 : 1
+      const point = scratch.point.lerpVectors(hand.end, hand.tip, 0.78)
+      point.y += 0.068
+      point.z -= 0.036
+      if (held.slot !== hand.cam || !this.side) this.swing = 0
+      else if (side !== this.side) {
+        this.handOffset.subVectors(held.point, point)
+        this.swing = 0.18
+      }
+      this.seating = 0
+      this.side = side
+      this.swing = Math.max(0, this.swing - step)
+      const blend = ramp(0, 0.18, this.swing)
       held.slot = hand.cam!
-      held.point.lerpVectors(hand.end, hand.tip, 0.78)
-      held.point.y += 0.068
-      held.point.z -= 0.036
+      held.point.copy(point).addScaledVector(this.handOffset, blend)
       held.clip.copy(held.point)
-      held.clip.x += hand === pose.limbs[0] ? -0.075 : 0.075
+      held.clip.x += side * 0.075 * (1 - 2 * blend)
       held.clip.y -= 0.198
       held.clip.z += 0.052
+    } else if (held.slot !== -1) {
+      this.side = 0
+      this.seating += step
+      if (this.seating >= 0.24) held.slot = -1
     }
     for (let i = carrying ? -1 : 0; i < sites.length; i++) {
-      const s = i < 0 ? this.held : sites[i]
+      const s = i < 0 ? held : sites[i]
       if (!Number.isInteger(s.slot) || s.slot < 0 || s.slot >= MAX) continue
       if (!Number.isFinite(s.point.x + s.point.y + s.point.z + s.clip.x + s.clip.y + s.clip.z)) continue
       const item = this.pool[s.slot]
       live[s.slot] = 1
-      scratch.delta.subVectors(s.clip, s.point)
+      let { point, clip } = s
+      let rotation = s.horizontal ? 0 : Math.PI * 0.5
+      if (!carrying && s.slot === held.slot && !s.clipped) {
+        const align = ramp(0, 0.14, this.seating)
+        const press = ramp(0.04, 0.205, this.seating)
+        point = scratch.point.lerpVectors(held.point, s.point, align)
+        point.z = mix(held.point.z, s.point.z, press) + 0.036 * align * (1 - align)
+        clip = scratch.clip.lerpVectors(held.clip, s.clip, ramp(0.03, 0.24, this.seating))
+        if (s.horizontal) rotation = Math.PI * 0.5 * (1 - align)
+      }
+      scratch.delta.subVectors(clip, point)
       if (scratch.delta.lengthSq() < 1e-7) scratch.delta.set(0, -0.17, 0.15)
       scratch.axisY.copy(scratch.delta).normalize().negate()
       scratch.axisX.copy(RIGHT).addScaledVector(scratch.axisY, -RIGHT.dot(scratch.axisY))
@@ -220,10 +252,10 @@ export class Hardware {
       scratch.axisZ.crossVectors(scratch.axisX, scratch.axisY).normalize()
       scratch.basis.makeBasis(scratch.axisX, scratch.axisY, scratch.axisZ)
       item.root.quaternion.setFromRotationMatrix(scratch.basis)
-      item.root.position.copy(s.point)
-      item.root.children[0].rotation.z = s.horizontal ? 0 : Math.PI * 0.5
+      item.root.position.copy(point)
+      item.root.children[0].rotation.z = rotation
       scratch.inverse.copy(item.root.quaternion).invert()
-      scratch.local.subVectors(s.clip, s.point).applyQuaternion(scratch.inverse)
+      scratch.local.subVectors(clip, point).applyQuaternion(scratch.inverse)
       item.biner.position.copy(scratch.local)
       const d = MathUtils.clamp(scratch.local.length(), 0.16, 0.32)
       item.textile.scale.y = (d - 0.04) / 0.165
@@ -237,6 +269,7 @@ export class Hardware {
       item.lock.position.copy(gateBodyCenter).applyQuaternion(item.gate.quaternion).add(item.gate.position)
       item.root.visible = true
     }
+    if (!carrying && !live[held.slot]) held.slot = -1
     for (let i = 0; i < MAX; i++)
       if (!live[i]) {
         this.pool[i].root.visible = false

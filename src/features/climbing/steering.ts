@@ -1,14 +1,29 @@
 import { Vector2, type Vector3 } from 'three'
 import type { Climb } from './climb'
-import { clamp, ramp } from '../../core/math'
+import { clamp, mix, ramp } from '../../core/math'
 import { type Contact } from '../rock'
 import { limbs, side, type Limb } from '../../core/rig'
 import { shoeSpeed } from './anatomy'
-import { holdQuality, takesWeight } from './support'
+import { holdQuality } from './support'
 import { nearbyTouch } from './touch'
 
-export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number) {
-  const desired = offset.multiplyScalar(32).clampLength(0, i < 2 ? 2.38 : shoeSpeed)
+type GripSearch = (
+  target: Contact,
+  foot: boolean,
+  better: (patch: Contact) => 'medium' | 'good' | undefined,
+  crossed?: Contact,
+) => Contact | undefined
+
+function sameSpot(hold: Contact | null | undefined, patch: Contact) {
+  return hold && hold.point.distanceToSquared(patch.point) <= 0.013 ** 2
+}
+
+export const hurry = (moving: number) => ramp(0.4, 1, moving)
+
+export function followAim(i: Limb, velocity: Vector3, offset: Vector3, dt: number, moving = 0) {
+  const k = hurry(moving)
+  const top = i < 2 ? mix(2.38, 2.6, k) : mix(shoeSpeed, 2.3, k)
+  const desired = offset.multiplyScalar(32).clampLength(0, top)
   velocity.lerp(desired, 1 - Math.exp(-dt * 46)).clampLength(0, desired.length())
 }
 
@@ -23,7 +38,8 @@ export function suggest(game: Climb, last: Limb | null, skipLast = false) {
     const behind = c.root.y + (hand ? 0.24 : -0.42) - c.tip.y
     const crossed = hand ? Math.max(0, side(i) * (c.root.x - c.tip.x)) : 0
     const cost = 0.24 * game.supports[i].fraction + c.load / 4200
-    const score = behind + crossed * 0.46 + 0.18 * c.fatigue - cost - (i === last ? 0.19 : 0)
+    const through = i === game.body.stride.trailing ? 0.24 : 0
+    const score = behind + crossed * 0.46 + through + 0.18 * c.fatigue - cost - (i === last ? 0.19 : 0)
     if (score > best) {
       best = score
       pick = i
@@ -33,7 +49,7 @@ export function suggest(game: Climb, last: Limb | null, skipLast = false) {
 }
 
 export class Steering {
-  manual: Limb | null = null
+  private choice: Limb | null = null
   private last: Limb | null = null
   private travel = 0
   private offset = new Vector2()
@@ -44,9 +60,12 @@ export class Steering {
   }
   constructor(
     private game: Climb,
-    private readonly nearby?: (target: Contact, below: boolean) => Iterable<Contact>,
+    private readonly nearby?: GripSearch,
   ) {}
 
+  get manual() {
+    return this.game.drawing?.hand ?? this.choice
+  }
   get selected() {
     return this.manual ?? this.game.moving ?? suggest(this.game, this.last)
   }
@@ -61,7 +80,7 @@ export class Steering {
     if (this.game.status === 'sent') return
     const old = this.live
     if (old !== null && i !== old) this.game.place(old, true)
-    this.manual = i
+    this.choice = i
     this.pending = null
     this.travel = 0
   }
@@ -83,10 +102,10 @@ export class Steering {
       game.moving !== null ||
       game.status !== 'climbing' ||
       game.atBelay ||
-      !game.pose.limbs.every((limb) => limb.contact)
+      !limbs.every((i) => game.pose.limbs[i].contact || i === game.trailing)
     )
       return false
-    game.lift(suggest(game, this.last, true), true)
+    game.lift(game.trailing ?? suggest(game, this.last, true), true)
     return true
   }
 
@@ -139,6 +158,7 @@ export class Steering {
       this.pending = { target: patch, released: false }
     } else {
       this.pending = null
+      this.travel = 0
       this.aim(i, patch)
     }
     return true
@@ -147,11 +167,12 @@ export class Steering {
   drive(x: number, y: number, dt: number) {
     const amount = Math.hypot(x, y)
     if (!amount) {
+      if (this.travel) this.game.ease()
       this.travel = 0
       if (this.pending && this.game.moving === null) {
         const { target, released } = this.pending
         this.pending = null
-        if (this.game.status !== 'climbing') this.manual = null
+        if (this.game.status !== 'climbing') this.choice = null
         else if (this.point(target) && released) this.release(true)
       }
       return
@@ -163,7 +184,9 @@ export class Steering {
     const aim = this.game.movements[i]!.target?.point ?? tip
     this.travel += dt
     const gain = this.game.drawing ? 0.69 : 0.79
-    const step = (dt * (0.27 + gain * ramp(0.035, 0.23, this.travel))) / Math.max(1, amount)
+    const base = this.game.drawing ? 0.27 : 0.34
+    const extra = this.game.drawing ? 0 : 0.17 * hurry(this.travel)
+    const step = (dt * (base + gain * ramp(0.035, 0.23, this.travel) + extra)) / Math.max(1, amount)
 
     const origin = this.game.drawing ? aim : tip
     let lateral = aim.x - origin.x + x * step
@@ -183,7 +206,7 @@ export class Steering {
   grip(pointing = false) {
     const i = this.live
     if (i === null || this.game.drawing) return false
-    const to = this.game.movements[i]!.target
+    const { target: to, old, replacing, hovering } = this.game.movements[i]!
     const tip = this.game.pose.limbs[i].tip
     if (
       !to ||
@@ -193,24 +216,14 @@ export class Steering {
       return false
     }
     const grade = holdQuality(i, to)
-    if (i < 2 && this.nearby && grade !== 'good' && to !== this.game.movements[i]!.old) {
-      const allowMedium = grade === 'poor' && takesWeight(to)
-      let best: Contact | undefined
-      for (const lip of this.nearby(to, false)) {
+    if (this.nearby && grade !== 'good' && !hovering && !sameSpot(old, to) && !sameSpot(replacing, to)) {
+      const better = (lip: Contact) => {
         const quality = holdQuality(i, lip)
-        if (quality === 'poor' || (quality === 'medium' && (!allowMedium || best))) continue
-        if (this.game.preview(i, lip) !== 'good') continue
-        best = lip
-        if (quality === 'good') break
+        if (quality === 'poor' || quality === grade || sameSpot(old, lip) || sameSpot(replacing, lip)) return
+        if (this.game.preview(i, lip) === 'good') return quality
       }
-      if (!best && grade === 'poor') {
-        for (const lip of this.nearby(to, true)) {
-          if (holdQuality(i, lip) !== 'good' || this.game.preview(i, lip) !== 'good') continue
-          best = lip
-          break
-        }
-        best ??= this.recentLip(i, to)
-      }
+      const crossed = i < 2 && grade === 'poor' ? this.recentLip(i, to) : undefined
+      const best = this.nearby(to, i >= 2, better, crossed)
       if (best) this.game.aim(i, best)
     }
     return this.commit(i)
@@ -238,7 +251,7 @@ export class Steering {
   private commit(i: Limb) {
     this.game.place(i)
     this.last = i
-    this.manual = null
+    this.choice = null
     this.travel = 0
     return true
   }
@@ -246,7 +259,7 @@ export class Steering {
   cancel(undo = false) {
     if (undo && this.manual === null && this.live === null) this.game.undo()
     else this.game.cancelInput(undo)
-    this.manual = null
+    this.choice = null
     this.pending = null
     this.travel = 0
   }

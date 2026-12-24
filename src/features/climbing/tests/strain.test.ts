@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
 import type { Limb } from '../../../core/rig'
-import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { allPitches, copperRift, rock, stationFor } from '../../../../tests/granite'
 import { Belay } from '../../rope'
 import { Climb, step } from '../climb'
 import { lower, upper } from '../anatomy'
@@ -233,7 +233,8 @@ test('a late reach can still save the stance more than two seconds after the las
 })
 
 test('after a full second to react to the warning, a hand or foot can still reach a rescue hold on every wall', () => {
-  for (const wall of [rock, splitPillar(), rift]) {
+  for (const load of allPitches) {
+    const wall = load()
     for (const rescue of [1, 2] as const) {
       const { climb, run, hold } = loseBalance(rescue, wall)
       const input = new Steering(climb)
