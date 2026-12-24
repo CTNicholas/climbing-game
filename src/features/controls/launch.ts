@@ -3,8 +3,20 @@ import type { Granite } from '../rock'
 
 type Choice = { wall: Granite['face']; start: Start }
 
+const faces: Choice['wall'][] = [
+  'rift',
+  'sundial',
+  'needle',
+  'switchback',
+  'glass',
+  'book',
+  'seam',
+  'pillar',
+  'sunward',
+]
+
 function face(value: string | null): Choice['wall'] {
-  return value === 'sunward' || value === 'pillar' ? value : 'rift'
+  return faces.find((id) => id === value) ?? 'rift'
 }
 
 export function pitchChoice(): Choice {

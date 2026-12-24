@@ -20,11 +20,11 @@ test('a placement lights one, two or three bars, including a single bar for a fl
     async ({ page, state, key, seconds, shot }) => {
       const marks = page.getByRole('img', { name: /hold/i })
       for (const [i, x, y, quality, count] of [
-        [1, 0.28, 1.29, 'poor', 1],
-        [0, 0.198, 1.66, 'poor', 1],
-        [3, 0.35, 0.4, 'poor', 1],
+        [1, 0.06, 1.04, 'poor', 1],
+        [0, 0.185, 1.789, 'poor', 1],
+        [3, 0.23, 0.5, 'poor', 1],
         [1, 0.47, 1.44, 'medium', 2],
-        [0, 0.48, 1.54, 'medium', 2],
+        [0, -0.21, 1.72, 'medium', 2],
         [1, 0.56, 1.323, 'good', 3],
         [0, -0.222, 1.525, 'good', 3],
         [2, -0.4, 0.47, 'good', 3],
@@ -75,6 +75,97 @@ test('a placement lights one, two or three bars, including a single bar for a fl
   )
 })
 
+test('a hand and a shoe catch a better edge nearly thirty pixels away only after release', async () => {
+  await browserRun(
+    1280,
+    800,
+    async ({ page, state, key, seconds }) => {
+      for (const [i, x, y] of [
+        [0, 0, 1.54],
+        [3, 0.3, 0.46],
+      ]) {
+        await key('r')
+        await key('c')
+        await seconds(0.9)
+        await reach(page, state, i, x, y)
+        await seconds(0.48)
+        const distance = () =>
+          page.evaluate(
+            ([i, x, y]) => {
+              const [u, v] = window.pitch.project(x, y)
+              const [a, b] = window.pitch.project(...window.pitch.read().limbs[i].tip)
+              return Math.hypot(a - u, b - v)
+            },
+            [i, x, y],
+          )
+        const hovering = await distance()
+        assert.ok(hovering < 5, `limb ${i} moved ${hovering}px before release`)
+        assert.equal((await state()).moves, 0)
+        assert.equal(await page.getByRole('img', { name: /hold/i }).isVisible(), false)
+        await page.mouse.up()
+        await page.waitForFunction(() => window.pitch.read().moves === 1, undefined, { timeout: 3000 })
+        const landed = await distance()
+        assert.ok(landed > 22 && landed <= 30.5, `limb ${i} adjusted by ${landed}px`)
+        assert.ok((await state()).limbs[i].on)
+        assert.ok(await page.getByRole('img', { name: 'good hold' }).isVisible())
+      }
+    },
+    wallURL('sunward'),
+  )
+})
+
+test('holding a right-hand reach drives through the high left shoe and leaves the right foot free to climb', async () => {
+  const path = process.env.EVIDENCE ?? '.work/e2e'
+  await browserRun(
+    1280,
+    800,
+    async ({ page, state, key, seconds, shot }) => {
+      await key('c')
+      await seconds(0.9)
+      await reach(page, state, 2, -0.19, 0.74)
+      await seconds(0.62)
+      await page.mouse.up()
+      await seconds(0.87)
+      const stance = await state()
+      assert.equal(stance.moves, 1)
+      assert.ok(stance.limbs.every((c) => c.on) && stance.limbs[2].tip[1] > 0.7)
+
+      await reach(page, state, 1, 0.51, 2.34)
+      await seconds(0.65)
+      const reaching = await state()
+      const goal = reaching.limbs[1].aim
+      assert.ok(reaching.limbs[3].on && goal[1] > reaching.limbs[1].tip[1] + 0.035)
+      await shot(`${path}/step-reach`)
+      await seconds(1.45)
+      const raised = await state()
+      assert.equal(raised.live, 1)
+      assert.equal(raised.moves, 1)
+      assert.ok(!raised.limbs[3].touching && !raised.limbs[3].on && raised.limbs[3].load === 0)
+      assert.deepEqual(raised.limbs[0].tip, stance.limbs[0].tip)
+      assert.deepEqual(raised.limbs[2].tip, stance.limbs[2].tip)
+      assert.ok(raised.limbs[2].load > reaching.limbs[2].load && raised.hip[1] > reaching.hip[1] + 0.06)
+      assert.ok(raised.limbs[1].tip[1] > goal[1] - 0.015)
+      await shot(`${path}/step-rise`)
+      await page.mouse.up()
+      await page.waitForFunction(() => window.pitch.read().moves === 2, undefined, { timeout: 3000 })
+      const landed = await state()
+      assert.ok(landed.limbs[1].on && landed.limbs[1].tip[1] > 2.32)
+      assert.equal(landed.selected, 3)
+      await page.keyboard.down('w')
+      await seconds(0.36)
+      await page.keyboard.up('w')
+      assert.equal((await state()).live, 3)
+      await key('Space')
+      await page.waitForFunction(() => window.pitch.read().moves === 3, undefined, { timeout: 3000 })
+      const recovered = await state()
+      assert.ok(recovered.limbs.every((c) => c.on))
+      assert.equal(recovered.falls, 0)
+      await shot(`${path}/step-replant`)
+    },
+    wallURL('rift'),
+  )
+})
+
 test('one release at the edge of reach plants a weak grip and frees the pointer', async () => {
   await browserRun(
     1280,
@@ -82,7 +173,7 @@ test('one release at the edge of reach plants a weak grip and frees the pointer'
     async ({ page, state, key, seconds }) => {
       await key('c')
       await seconds(0.9)
-      await reach(page, state, 1, 0.82, 1.439)
+      await reach(page, state, 1, 0.89, 1.28)
       await page.mouse.up()
       assert.equal((await state()).live, null)
       await page.waitForFunction(() => window.pitch.read().moves === 1, undefined, { timeout: 3000 })
@@ -90,7 +181,7 @@ test('one release at the edge of reach plants a weak grip and frees the pointer'
       const { limbs, moves } = await state()
       const hand = limbs[1]
       assert.ok(!hand.moving && hand.touching && hand.on && hand.load > 0)
-      assert.ok(Math.hypot(hand.tip[0] - 0.82, hand.tip[1] - 1.439) < 0.15)
+      assert.ok(Math.hypot(hand.tip[0] - 0.89, hand.tip[1] - 1.28) < 0.15)
       assert.equal(moves, 1)
       assert.ok(await page.getByRole('img', { name: 'poor hold' }).isVisible())
       await page.mouse.move(100, 720)
@@ -112,7 +203,7 @@ test('the peripheral warning leaves time to regrip, then an unanswered slip ends
     async ({ page, state, key, seconds, shot }) => {
       await key('c')
       await seconds(0.9)
-      await reach(page, state, 0, 0.198, 1.66)
+      await reach(page, state, 0, 0.225, 1.825)
       await seconds(0.21)
       await page.mouse.up()
       await seconds(0.6)
@@ -130,7 +221,7 @@ test('the peripheral warning leaves time to regrip, then an unanswered slip ends
       }
       const baseline = await page.evaluate(peripheral)
       const leaveLedge = async () => {
-        await reach(page, state, 1, 0.38, 1.53)
+        await reach(page, state, 1, 0.349, 1.776)
         await seconds(0.15)
         await page.mouse.up()
       }

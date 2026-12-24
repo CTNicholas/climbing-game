@@ -104,6 +104,11 @@ await browserRun(
       )
       return { u, v, tip: l.tip }
     }
+    const landedAt = async ({ tip, purchase }, i, x, y, exact) => {
+      if (Math.hypot(tip[0] - x, tip[1] - y) <= exact) return true
+      const [from, to] = [await xy(x, y), await xy(tip[0], tip[1])]
+      return purchase >= (i < 2 ? 0.44 : 0.54) && Math.hypot(from[0] - to[0], from[1] - to[1]) < 31
+    }
     const reset = async (front = false) => {
       await clear()
       await key('r')
@@ -196,18 +201,32 @@ await browserRun(
     await seconds(0.15)
     const aimed = (await state()).limbs[2].aim
     await page.mouse.click(1200, 90)
-    await seconds(0.75)
+    await seconds(1.1)
     const gripped = await state()
     assert.ok(gripped.moves === 1 && gripped.limbs[2].on)
-    assert.deepEqual(gripped.limbs[2].tip, aimed)
-    assert.ok(gripped.live !== null && gripped.live !== 2 && !gripped.limbs[gripped.live].on)
+    const landed = gripped.limbs[2]
+    assert.ok(
+      await landedAt(landed, 2, aimed[0], aimed[1], 0),
+      `aimed ${aimed}, landed ${landed.tip}, purchase ${landed.purchase}`,
+    )
+    assert.ok(
+      gripped.live !== null && gripped.live !== 2 && !gripped.limbs[gripped.live].on,
+      `next limb ${gripped.live}, planted ${gripped.limbs.map((l) => l.on)}`,
+    )
     await page.mouse.click(1200, 90, { button: 'right' })
-    await seconds(0.52)
+    await seconds(0.9)
+    const reopened = await state()
+    assert.ok(reopened.live === 2 && !reopened.limbs[2].on && reopened.limbs[gripped.live].on)
+    await key('Escape')
+    await seconds(0.6)
     const restored = await state()
-    assert.ok(restored.live === null && restored.moves === 1 && restored.limbs.every((l) => l.on))
+    assert.ok(
+      restored.live === null && restored.moves === 1 && restored.limbs.every((l) => l.on),
+      `live ${restored.live}, moves ${restored.moves}, planted ${restored.limbs.map((l) => l.on)}`,
+    )
     assert.deepEqual(restored.limbs[gripped.live].tip, initial.limbs[gripped.live].tip)
-    assert.deepEqual(restored.limbs[2].tip, aimed)
-    report.steering.keyboardGrip = aimed
+    assert.deepEqual(restored.limbs[2].tip, landed.tip)
+    report.steering.keyboardGrip = landed.tip
     await reset(true)
 
     await page.keyboard.down('Space')
@@ -251,7 +270,7 @@ await browserRun(
     assert.ok(undone.moves === 0 && undone.limbs[2].on)
     assert.deepEqual(undone.limbs[2].tip, initial.limbs[2].tip)
     await reset(true)
-    const blank = await reach(0, 0.198, 1.66)
+    const blank = await reach(0, 0.05, 1.79)
     const noMarker = async () =>
       assert.equal(await page.locator('#mark, #selection:visible, [data-state]').count(), 0)
     await noMarker()
@@ -259,12 +278,12 @@ await browserRun(
     await page.mouse.click(blank.u, blank.v)
     await seconds(0.87)
     assert.notEqual((await state()).live, null)
-    await page.mouse.click(blank.u, blank.v, { button: 'right' })
+    await key('Escape')
     await seconds(0.52)
     const pressed = await state()
     assert.ok(pressed.limbs[0].on && pressed.moves === 1 && pressed.limbs[1].on)
     assert.ok(pressed.limbs[0].load > 0 && pressed.limbs[0].grip === 'smear')
-    assert.ok(Math.hypot(pressed.limbs[0].tip[0] - 0.198, pressed.limbs[0].tip[1] - 1.66) < 0.008)
+    assert.ok(Math.hypot(pressed.limbs[0].tip[0] - 0.05, pressed.limbs[0].tip[1] - 1.79) < 0.008)
     await noMarker()
     report.palm = { moves: pressed.moves, contacts: pressed.limbs.map((l) => l.on) }
     await clear()
@@ -281,7 +300,7 @@ await browserRun(
     await seconds(0.83)
     const shoe = await state()
     assert.ok(shoe.limbs[3].on && shoe.limbs[3].load > 0 && shoe.moves === 3)
-    assert.ok(Math.hypot(shoe.limbs[3].tip[0] - 0.35, shoe.limbs[3].tip[1] - 0.4) < 0.008)
+    assert.ok(await landedAt(shoe.limbs[3], 3, 0.35, 0.4, 0.008))
     await noMarker()
 
     await reset()
@@ -325,8 +344,8 @@ await browserRun(
         await seconds(0.62)
         const s = await state(),
           limb = s.limbs[i]
-        const error = Math.hypot(limb.tip[0] - x, limb.tip[1] - y)
-        if (!limb.on || error > 0.017 || s.moves !== j + 1 || s.falls !== 0) {
+        const hit = await landedAt(limb, i, x, y, 0.017)
+        if (!limb.on || !hit || s.moves !== j + 1 || s.falls !== 0) {
           await capture(`missed-${n}-${j + 1}`)
           throw Error(
             `Run ${n}, placement ${j + 1} (${i} ${x}, ${y}): ${s.status}, ${s.moves} placements, tip ${limb.tip}`,

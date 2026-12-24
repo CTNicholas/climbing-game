@@ -4,17 +4,17 @@ import { side, type Limb } from '../../core/rig'
 import type { CameraRig } from '../camera'
 import type { Climb, HoldQuality } from '../climbing'
 
+const lifetime = 0.9
+
 export class HoldMarks {
   private readonly el = document.getElementById('hold-quality')!
   private readonly screen = new Vector3()
   private limb: Limb | null = null
   private since = 0
-  private continuing = false
 
-  show(i: Limb, quality: HoldQuality, time: number, continuing: boolean) {
+  show(i: Limb, quality: HoldQuality, time: number) {
     this.limb = i
     this.since = time
-    this.continuing = continuing
     this.el.dataset.quality = quality
     this.el.setAttribute('aria-label', `${quality} hold`)
     this.el.hidden = false
@@ -31,10 +31,7 @@ export class HoldMarks {
     if (i === null) return
     const age = game.time - this.since
     const limb = game.pose.limbs[i]
-    const lifetime = this.continuing ? 0.47 : 0.9
-    const moving = game.moving
-    if (age >= lifetime || !limb.contact || (moving !== null && (!this.continuing || moving === i)))
-      return this.clear()
+    if (age >= lifetime || !limb.contact || game.movements[i]) return this.clear()
 
     const { x, y, z } = rig.project(limb.tip, this.screen)
     if (Math.abs(z) >= 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) return this.clear()

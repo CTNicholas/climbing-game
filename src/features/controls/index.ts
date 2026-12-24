@@ -1,4 +1,5 @@
 export { Input } from './input'
+export { bindGrowth } from './growth'
 export { pitchChoice } from './launch'
-export { bindOutfit } from './outfit'
+export { bindCharacter, bindOutfit } from './outfit'
 export { bindTeam } from './team'

@@ -98,6 +98,17 @@ test('a Copper Rift invitation brings the other end of the rope to the same leve
   dom.window.close()
 })
 
+test('harder faces retain the selected start in an invite without passing along the developer menu', async () => {
+  for (const wall of ['sundial', 'needle', 'switchback', 'glass', 'book', 'seam']) {
+    const { dom, inviteButton, field } = boot(`&dev&wall=${wall}&start=upper-right`)
+    assert.deepEqual(pitchChoice(), { wall, start: 'upper-right' })
+    inviteButton.click()
+    await Promise.resolve()
+    assert.equal(field.value, `http://localhost:5301/pitch/?wall=${wall}&start=upper-right#team=${invite}`)
+    dom.window.close()
+  }
+})
+
 test('a guest joins once, sees their kit and can leave after a dropped connection', async () => {
   const { dom, notices, requests, inviteButton, leave, field, status } = boot(`#team=${invite}`)
   await Promise.resolve()

@@ -177,6 +177,35 @@ h1,
   opacity: 1;
   background-color: #0c191e70;
 }
+#rest {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(18px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 40px;
+  padding: 7px 11px 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #ffffff38;
+  background: #101815ba;
+}
+#rest:is(:hover, :focus-visible) {
+  background: #141b19ef;
+  border-color: #ffffff85;
+}
+#rest[data-resting] {
+  color: #ffcf94;
+  border-color: #ffcf94a6;
+}
+#rest kbd {
+  color: inherit;
+}
+#rest:active {
+  background: #070c0a;
+}
 #readout {
   padding-top: 72px;
   padding-bottom: 38px;
@@ -239,6 +268,7 @@ h1,
 }
 #launch,
 #outfit,
+#vegetation,
 #team-lock {
   min-width: 0;
   border: 0;
@@ -252,6 +282,65 @@ h1,
 }
 #outfit div + div {
   margin-top: 8px;
+}
+#vegetation > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 500;
+  color: #dee4df;
+  padding: 3px 2px 3px 0;
+}
+#vegetation > summary:hover {
+  color: white;
+}
+#vegetation > summary::-webkit-details-marker {
+  display: none;
+}
+#vegetation > summary::after {
+  content: '';
+  height: 6px;
+  width: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin-right: 5px;
+  transform: translateY(-2px) rotate(45deg);
+}
+#vegetation[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+#vegetation > div {
+  margin-top: 8px;
+}
+.growth-control {
+  gap: 8px;
+}
+.growth-control label {
+  flex: 0 0 54px;
+}
+.growth-control input[type='range'] {
+  accent-color: #ffcf94;
+  cursor: pointer;
+  width: 100%;
+  height: 24px;
+  min-width: 0;
+  margin: 0;
+}
+.growth-control output {
+  flex: 0 0 40px;
+  text-align: right;
+  color: #c8cec9;
+}
+#growth-reset {
+  margin-top: 8px;
+  padding: 3px 0;
+  color: #ffcf94;
+  text-underline-offset: 4px;
+}
+#growth-reset:hover:not(:disabled) {
+  text-decoration: underline;
 }
 #developer select {
   width: 65%;
@@ -325,14 +414,45 @@ h1,
 }
 #daytime:focus-visible,
 #developer select:focus-visible,
-#starts label:has(:focus-visible) {
+#starts label:has(:focus-visible),
+#vegetation > summary:focus-visible,
+.growth-control input[type='range']:focus-visible {
   outline: 2px solid #ffd194;
   outline-offset: 3px;
 }
-#developer > div:last-child {
+#developer > div:has(#breathing) {
   border-top: 1px solid #ffffff23;
   padding-top: 10px;
   color: #c8cec9;
+}
+.fatigue {
+  color: #c8cec9;
+  margin-top: 6px;
+  gap: 12px;
+}
+#fatigue {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  border: none;
+  appearance: none;
+  background: #ffffff24;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#fatigue::-webkit-meter-bar {
+  background: transparent;
+  border: none;
+}
+#fatigue::-webkit-meter-optimum-value {
+  background: #ffcf94;
+}
+#fatigue::-moz-meter-bar {
+  background: #ffcf94;
+}
+#fatigue-value {
+  min-width: 4ch;
+  text-align: right;
 }
 #golden {
   color: #ffcf94;
@@ -475,6 +595,15 @@ footer button {
   color: #fff;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+@media (max-width: 680px) {
+  #hint {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  #notice,
+  #selection {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
 }
 @media (max-width: 520px) {
   #hint {

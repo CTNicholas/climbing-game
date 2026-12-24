@@ -24,6 +24,9 @@
       <div id="hint" hidden>
         WASD to reach <span>·</span> Space or click to grip <span>·</span> H for help &amp; invites
       </div>
+      <button id="rest" type="button" aria-keyshortcuts="E" hidden>
+        <span>Rest</span><kbd aria-hidden="true">E</kbd>
+      </button>
       <button id="help" type="button" aria-label="Pause and show controls" title="Controls (H)" hidden>
         ?
       </button>
@@ -41,6 +44,12 @@
             <label for="wall">Rock face</label>
             <select id="wall">
               <option value="rift">Copper Rift</option>
+              <option value="sundial">Sundial Arête</option>
+              <option value="needle">Needle Gate</option>
+              <option value="switchback">Switchback</option>
+              <option value="glass">Pale Glass</option>
+              <option value="book">Black Book</option>
+              <option value="seam">Golden Seam</option>
               <option value="pillar">Split Pillar</option>
               <option value="sunward">Sunward Flake</option>
             </select>
@@ -50,7 +59,11 @@
           <button id="start-here" type="button">Start here</button>
         </fieldset>
         <p id="team-lock">Leave the rope team to change the wall or starting position.</p>
-        <fieldset id="outfit" aria-label="Clothing">
+        <fieldset id="outfit" aria-label="Climber">
+          <div>
+            <label for="character">Character</label>
+            <select id="character"></select>
+          </div>
           <div>
             <label for="top">Top</label>
             <select id="top"></select>
@@ -60,6 +73,29 @@
             <select id="trousers"></select>
           </div>
         </fieldset>
+        <details id="vegetation">
+          <summary>Vegetation</summary>
+          <div>
+            <label for="growth-area">Area</label>
+            <select id="growth-area"></select>
+          </div>
+          <div class="growth-control">
+            <label for="growth-lichen">Lichen</label>
+            <input type="range" id="growth-lichen" min="0" max="1" step="0.01" />
+            <output for="growth-lichen" id="growth-lichen-value"></output>
+          </div>
+          <div class="growth-control">
+            <label for="growth-moss">Moss</label>
+            <input type="range" id="growth-moss" min="0" max="1" step="0.01" />
+            <output for="growth-moss" id="growth-moss-value"></output>
+          </div>
+          <div class="growth-control">
+            <label for="growth-grass">Grass</label>
+            <input type="range" id="growth-grass" min="0" max="1" step="0.01" />
+            <output for="growth-grass" id="growth-grass-value"></output>
+          </div>
+          <button id="growth-reset" type="button">Reset area</button>
+        </details>
         <div>
           <label for="daytime">Time of day</label>
           <output for="daytime" id="clock"></output>
@@ -68,6 +104,11 @@
         <div>
           <span id="breathing"></span>
           <button id="golden" type="button">Golden hour</button>
+        </div>
+        <div class="fatigue">
+          <label for="fatigue">Fatigue</label>
+          <meter id="fatigue" min="0" max="100" value="0"></meter>
+          <span id="fatigue-value" aria-hidden="true">0%</span>
         </div>
       </section>
       <dialog aria-labelledby="route">
@@ -82,7 +123,7 @@
             <dd><kbd>WASD</kbd> · <kbd>Space</kbd> or click</dd>
           </div>
           <div>
-            <dt>Choose a limb</dt>
+            <dt>Choose a limb · pass cam</dt>
             <dd><kbd>Space</kbd> + scroll or WASD</dd>
           </div>
           <div>
@@ -106,8 +147,8 @@
             <dd>Hold right button or <kbd>X</kbd></dd>
           </div>
           <div>
-            <dt>Shake out · survey</dt>
-            <dd><kbd>Q</kbd> · hold <kbd>Tab</kbd></dd>
+            <dt>Rest on wall · shake out</dt>
+            <dd><kbd>E</kbd> · <kbd>Q</kbd></dd>
           </div>
           <div>
             <dt>Shift weight · push</dt>
@@ -118,12 +159,12 @@
             <dd><kbd>G</kbd> · aim &amp; click · <kbd>G</kbd></dd>
           </div>
           <div>
-            <dt>Rest or resume · remove cam</dt>
+            <dt>Rope rest · remove cam</dt>
             <dd><kbd>T</kbd> · <kbd>B</kbd></dd>
           </div>
           <div>
-            <dt>Turn camera</dt>
-            <dd>Right drag or <kbd>IJKL</kbd></dd>
+            <dt>Turn camera · survey</dt>
+            <dd>Right drag or <kbd>IJKL</kbd> · hold <kbd>Tab</kbd></dd>
           </div>
           <div>
             <dt>Recenter · eye view</dt>
@@ -140,7 +181,7 @@
             <dd>Left stick · X / □</dd>
           </div>
           <div>
-            <dt>Choose a limb</dt>
+            <dt>Choose a limb · pass cam</dt>
             <dd>RB / R1 + left stick</dd>
           </div>
           <div>
@@ -160,7 +201,7 @@
             <dd>D-pad ↑ · X / □ · ↑</dd>
           </div>
           <div>
-            <dt>Rest or resume · remove cam</dt>
+            <dt>Rope rest · remove cam</dt>
             <dd>D-pad ↓ · ←</dd>
           </div>
           <div>
@@ -178,7 +219,8 @@
         </dl>
         <p class="tip">
           One bar means a poor hold, two mean medium and three mean good. Even smooth rock gives a weak grip.
-          To rest on the rope, place a cam in a crack and clip above your harness.
+          Rest on solid feet to recover. To rest on the rope, place a cam in a crack and clip above your
+          harness.
         </p>
         <section id="team" aria-label="Rope team" hidden>
           <div>

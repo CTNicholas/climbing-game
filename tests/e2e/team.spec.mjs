@@ -123,6 +123,80 @@ test('switching tabs keeps both ends visible, even when joining a hidden host, u
   )
 })
 
+async function choose(page, character) {
+  await page.bringToFront()
+  await page.keyboard.press('F2')
+  await page.getByRole('combobox', { name: 'Character' }).selectOption(character)
+  await page.keyboard.press('F2')
+}
+
+function shows(page, own, partner) {
+  return page.waitForFunction(
+    ([own, partner]) => {
+      const { character, remote } = window.pitch?.read() ?? {}
+      return character === own && remote?.character === partner
+    },
+    [own, partner],
+    { timeout: 45000 },
+  )
+}
+
+test('each seat chooses its own character and both ends show it paused, live and after a reload', async () => {
+  const path = process.env.EVIDENCE ?? '.work/e2e'
+  await browserRun(
+    1040,
+    680,
+    async ({ page: host, key, seconds, state, shot }) => {
+      await choose(host, 'woman')
+      await key('h')
+      await host.getByRole('button', { name: 'Invite a friend' }).click()
+      await wait(host, () => window.pitch.read().team.state === 'waiting')
+      const link = new URL(await host.locator('#invite-link').inputValue())
+      assert.equal(link.search, '?wall=rift')
+      assert.match(link.hash, /^#team=[\w-]{32}$/)
+      link.searchParams.set('inspect', '')
+      const guest = await host
+        .context()
+        .browser()
+        .newPage({ viewport: { width: 980, height: 660 } })
+      const errors = []
+      guest.on('pageerror', (error) => errors.push(error.message))
+      guest.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text())
+      })
+      await guest.goto(link.href)
+      await shows(guest, 'man', 'woman')
+      await shows(host, 'woman', 'man')
+      await choose(guest, 'woman')
+      await shows(guest, 'woman', 'woman')
+      await shows(host, 'woman', 'woman')
+      await guest.reload()
+      await shows(guest, 'woman', 'woman')
+      await shows(host, 'woman', 'woman')
+      assert.equal((await read(guest)).team.seat, 1)
+      assert.ok((await state()).paused)
+      await host.bringToFront()
+      await host.getByRole('button', { name: 'Resume' }).click()
+      await choose(host, 'man')
+      await shows(host, 'man', 'woman')
+      await shows(guest, 'woman', 'man')
+      await seconds(0.8)
+      await shot(`${path}/team-characters`)
+      await guest.screenshot({ path: `${path}/team-characters-guest.jpg`, quality: 94, type: 'jpeg' })
+      assert.deepEqual(errors, [])
+      await guest.close()
+      await wait(host, () => window.pitch.read().team.state === 'waiting')
+      await seconds(0.2)
+      const alone = await state()
+      assert.equal(alone.remote, null)
+      assert.equal(alone.character, 'man')
+      await key('h')
+      await host.getByRole('button', { name: 'Leave team' }).click()
+    },
+    process.env.PITCH_URL ?? 'http://127.0.0.1:5175/',
+  )
+})
+
 test('a real invitation connects two independent climbers, routes both ends, shares weight and releases safely', async () => {
   const path = process.env.EVIDENCE ?? '.work/e2e'
   await browserRun(

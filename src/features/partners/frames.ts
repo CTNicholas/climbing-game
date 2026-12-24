@@ -1,16 +1,19 @@
 import { Vector3 } from 'three'
 import { limbs, Pose, type Grip } from '../../core/rig'
+import type { Character } from '../climber'
 import type { CamSite } from '../protection'
 
 export type Snapshot = {
   pose: Pose
+  character?: Character
   load: number
   resting: boolean
   sites: readonly CamSite[]
   line: Vector3[]
 }
 
-const version = 2
+const version = 3
+const characters: Character[] = ['man', 'woman']
 const grips: Grip[] = ['none', 'jam', 'crimp', 'ledge', 'sloper', 'smear', 'edge']
 const positions = ['pelvis', 'chest', 'neck', 'head', 'tie'] as const
 const rotations = ['pelvisQ', 'chestQ', 'headQ'] as const
@@ -18,9 +21,10 @@ const joints = ['root', 'bend', 'end', 'tip', 'normal'] as const
 const milli = (n: number) => Math.round(n * 1000)
 const force = (n: number) => Math.min(10000, Math.round(n))
 
-export function encode({ pose, sites, line, load, resting }: Snapshot) {
+export function encode({ pose, character = 'man', sites, line, load, resting }: Snapshot) {
   const data = [
     version,
+    characters.indexOf(character),
     force(load),
     resting ? 2 : Number(pose.falling),
     milli(pose.effort),
@@ -61,7 +65,8 @@ export function encode({ pose, sites, line, load, resting }: Snapshot) {
 }
 
 export function decode(data: readonly number[]): Snapshot | null {
-  if (data[0] !== version || data.length < 120 || data.length > 512) return null
+  const older = data[0] === 2
+  if ((!older && data[0] !== version) || data.length < 120 || data.length > 512) return null
   let cursor = 1,
     valid = true
   const take = (max: number, min = 0) => {
@@ -74,6 +79,7 @@ export function decode(data: readonly number[]): Snapshot | null {
   const read = (p = new Vector3()) => p.set(coord(), coord(), coord())
   const unit = () => take(10000, -10000) / 10000
   const pose = new Pose()
+  const character = older ? 'man' : (characters[take(255)] ?? 'man')
   const load = take(10000),
     state = take(2)
   pose.falling = state === 1
@@ -116,7 +122,7 @@ export function decode(data: readonly number[]): Snapshot | null {
   const line = Array.from({ length: size }, () => read())
   if (!valid || !line[0].equals(pose.tie)) return null
   if (sites.some((s) => s.clipped && !line.some((p) => p.equals(s.clip)))) return null
-  return { pose, sites, line, load, resting: state === 2 }
+  return { pose, character, sites, line, load, resting: state === 2 }
 }
 
 export function interpolate(current: Snapshot, next: Snapshot, dt: number) {
@@ -141,6 +147,7 @@ export function interpolate(current: Snapshot, next: Snapshot, dt: number) {
     a.strain = b.strain
     a.cam = b.cam
   }
+  current.character = next.character
   current.load = next.load
   current.resting = next.resting
   const reroute =

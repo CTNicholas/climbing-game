@@ -1,3 +1,4 @@
+import type { Pose } from '../../core/rig'
 import { bindLaunch } from './launch'
 
 export type Clock = {
@@ -11,6 +12,8 @@ export class DeveloperMenu {
   private panel = document.getElementById('developer')!
   private slider = document.querySelector<HTMLInputElement>('#daytime')!
   private rate = document.getElementById('breathing')!
+  private fatigue = document.querySelector<HTMLMeterElement>('#fatigue')!
+  private percentage = document.getElementById('fatigue-value')!
   private lastRate = 0
   private syncLaunch: () => void
 
@@ -73,9 +76,18 @@ export class DeveloperMenu {
     )
   }
 
-  update(rate: number) {
-    if (this.lastRate === Math.round(rate)) return
-    this.lastRate = Math.round(rate)
-    this.rate.textContent = `${this.lastRate} breaths/min`
+  update(pose: Pose) {
+    if (this.panel.hidden) return
+    const rate = Math.round(pose.breathRate)
+    if (rate !== this.lastRate) {
+      this.lastRate = rate
+      this.rate.textContent = `${rate} breaths/min`
+    }
+    let peak = 0
+    for (const limb of pose.limbs) peak = Math.max(peak, limb.fatigue)
+    const value = Math.round(peak * 100)
+    if (value === this.fatigue.value) return
+    this.fatigue.value = value
+    this.percentage.textContent = `${value}%`
   }
 }

@@ -90,3 +90,21 @@ test('Split Pillar stays within the same desktop frame and scene budgets', () =>
 
 test('Copper Rift keeps the full desktop buffer and the same draw and triangle budgets', () =>
   budget(wallURL('rift'), 'performance-rift'))
+
+test('Sundial Arête fits the original frame and scene budgets in all four views', () =>
+  budget(wallURL('sundial'), 'performance-sundial'))
+
+test('Needle Gate fits the original frame and scene budgets in all four views', () =>
+  budget(wallURL('needle'), 'performance-needle'))
+
+test('Switchback fits the original frame and scene budgets in all four views', () =>
+  budget(wallURL('switchback'), 'performance-switchback'))
+
+test('Pale Glass fits the original frame and scene budgets in all four views', () =>
+  budget(wallURL('glass'), 'performance-glass'))
+
+test('Black Book fits the original frame and scene budgets in all four views', () =>
+  budget(wallURL('book'), 'performance-book'))
+
+test('Golden Seam fits the original frame and scene budgets in all four views', () =>
+  budget(wallURL('seam'), 'performance-seam'))

@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { Granite, Stone } from '../features/rock'
 import { Climb, step } from '../features/climbing'
 import { CameraRig } from '../features/camera'
-import { Input, bindOutfit, bindTeam, pitchChoice } from '../features/controls'
+import { Input, bindCharacter, bindGrowth, bindOutfit, bindTeam, pitchChoice } from '../features/controls'
 import { Daylight, Valley } from '../features/scenery'
 import { Belay, ReturnStrand } from '../features/rope'
 import { loadHand } from '../features/climber'
@@ -47,19 +47,27 @@ async function openPitch() {
   const gear = new Protection(game, belay)
   const rig = new CameraRig(wall, game.pose)
   const p = game.pose
+  const chosen = bindCharacter()
   const player = hand.then(async (model) => {
     const avatar = new Avatar(wall.height, model, false)
-    await day.prepare(avatar.group, rig.camera)
+    const { character } = chosen
+    for (const look of [character === 'man' ? 'woman' : 'man', character] as const) {
+      avatar.setCharacter(look)
+      await day.prepare(avatar.group, rig.camera)
+    }
     return avatar
   })
   const [model, green] = await Promise.all([hand, player, stone.ready, valley.ready])
   day.scene.add(valley.group, stone.group, belay.group, green.group)
   const team = new RopeTeam()
   let rust: Avatar | undefined, strand: ReturnStrand | undefined
+  let local = green,
+    other: Avatar | undefined
   let guest = false,
     remote: Snapshot | null = null
   const snapshot = (): Snapshot => ({
     pose: p,
+    character: chosen.character,
     load: belay.ownLoad,
     resting: game.status === 'resting',
     sites: gear.sites,
@@ -71,6 +79,7 @@ async function openPitch() {
     previous = 0
   const input = new Input(canvas, game, rig, sound, reset, day.clock)
   const view: LocalView = { firstPerson: false, outlineMask: 0, outfit: bindOutfit(), openings: [] }
+  bindGrowth(stone)
   input.onGear = (action, hand) => gear.act(action, hand)
   function reset() {
     gear.reset()
@@ -108,12 +117,14 @@ async function openPitch() {
             minutes: day.clock.minutes,
             sun: day.clock.direction.toArray(),
             status: game.status,
+            relaxing: game.relaxing,
             moves: game.moves,
             falls: game.falls,
             first: rig.firstPerson,
             free: rig.free,
             wallFocus: rig.wallFocus,
             paused: input.paused,
+            character: local.character,
             hip: p.pelvis.toArray(),
             head: p.head.toArray(),
             neck: p.neck.toArray(),
@@ -133,6 +144,7 @@ async function openPitch() {
             gear: gear.sites.map(inspectCam),
             team: { state: team.state, seat: team.seat },
             remote: remote && {
+              character: other?.character,
               hip: remote.pose.pelvis.toArray(),
               tie: remote.pose.tie.toArray(),
               resting: remote.resting,
@@ -150,6 +162,7 @@ async function openPitch() {
               strain: c.strain,
               cam: c.cam,
               touching: !!game.supports[i].touch,
+              purchase: game.supports[i].touch?.purchase ?? 0,
               tip: c.tip.toArray(),
               pixel: rig.project(c.tip.clone().lerp(c.end, 0.3)).toArray(),
               root: c.root.toArray(),
@@ -206,14 +219,14 @@ async function openPitch() {
     green.group.visible = !guest || !!remote
     if (rust) rust.group.visible = guest || !!remote
     if (strand) strand.visible = !!remote
-    const local = guest ? rust! : green
-    const other = guest ? green : rust
+    local = guest ? rust! : green
+    other = guest ? green : rust
     view.firstPerson = rig.firstPerson
     view.outlineMask = input.outlineMask
     view.openings = gear.openCracks()
-    local.update(p, gear.sites, t, dt, view)
+    local.update(p, gear.sites, t, dt, chosen.character, view)
     if (remote && other && strand) {
-      other.update(remote.pose, remote.sites, t, dt)
+      other.update(remote.pose, remote.sites, t, dt, remote.character)
       strand.draw(
         remote.pose.tie,
         remote.line,

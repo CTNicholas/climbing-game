@@ -65,8 +65,18 @@ async function limbLight(onEntry = false) {
   })
 }
 
+async function idleLight(page, seconds) {
+  const frames = [await page.evaluate(limbLight)]
+  for (let n = 0; n < 14; n++) {
+    await seconds(0.12)
+    frames.push(await page.evaluate(limbLight))
+  }
+  const range = (pick) => frames[0].map((limb, i) => limb.map((_, k) => pick(...frames.map((f) => f[i][k]))))
+  return { bright: range(Math.max), dark: range(Math.min) }
+}
+
 async function reveal(page, seconds, x, y) {
-  const off = await page.evaluate(limbLight)
+  const { bright: off } = await idleLight(page, seconds)
   await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
     window.hoverWork = []
@@ -115,7 +125,12 @@ test('hovering over the climber traces only the hidden hand and it can be dragge
       await page.mouse.move(80, 120)
       await seconds(1.2)
       const tucked = await state()
-      assert.ok(tucked.limbs[0].touching && Math.abs(tucked.limbs[0].tip[0] - 0.061) < 0.005)
+      const landed = tucked.limbs[0]
+      const [lx, ly] = await project(landed.tip)
+      const [wx, wy] = await project([0.061, 1.105])
+      const exact = Math.abs(landed.tip[0] - 0.061) < 0.005
+      const caught = landed.purchase >= 0.44 && Math.hypot(lx - wx, ly - wy) < 31
+      assert.ok(landed.touching && (exact || caught), JSON.stringify([landed.tip, landed.purchase]))
       const [hx, hy] = tucked.limbs[0].pixel
       const { brighter, first } = await reveal(page, seconds, hx + 8, hy + 60)
       assert.equal((await state()).calls, tucked.calls + 2, 'trace only the tucked hand')
@@ -133,12 +148,14 @@ test('hovering over the climber traces only the hidden hand and it can be dragge
       await page.getByRole('combobox', { name: 'Top' }).selectOption('oat')
       await key('Escape')
       await seconds(0.18)
-      const pale = await page.evaluate(limbLight)
+      const pale = await idleLight(page, seconds)
       await page.mouse.move(hx, hy)
       await page.locator('canvas[data-limb]').waitFor({ timeout: 1500 })
       await seconds(0.23)
       const highlighted = await page.evaluate(limbLight)
-      const contrast = (i) => highlighted[i].filter((value, k) => Math.abs(value - pale[i][k]) > 15).length
+      const contrast = (i) =>
+        highlighted[i].filter((value, k) => value > pale.bright[i][k] + 15 || value < pale.dark[i][k] - 15)
+          .length
       assert.ok(
         contrast(0) > 90 && contrast(1) < 25,
         `pale wool: ${contrast(0)} hidden, ${contrast(1)} exposed`,

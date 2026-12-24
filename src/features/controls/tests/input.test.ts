@@ -8,6 +8,7 @@ import type { Vector3 } from 'three'
 import { Belay } from '../../rope'
 import { CameraRig } from '../../camera'
 import { Climb } from '../../climbing'
+import { Protection } from '../../protection'
 import { Foley } from '../../sound'
 import { Input } from '../input'
 import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
@@ -46,10 +47,13 @@ function boot(wall = rock) {
     dialog.removeAttribute('open')
   }
 
-  const game = new Climb(wall, new Belay(wall.height, stationFor(wall)))
+  const rope = new Belay(wall.height, stationFor(wall))
+  const game = new Climb(wall, rope)
   const rig = new CameraRig(wall, game.pose)
   const sound = new Foley()
   const input = new Input(canvas, game, rig, sound, () => game.reset())
+  const gear = new Protection(game, rope)
+  input.onGear = (action, hand) => gear.act(action, hand)
   return { dom, input, game, rig, canvas }
 }
 
@@ -166,9 +170,55 @@ function onWall(wall = rock) {
   return { dom, canvas, input, game, rig, tick, at }
 }
 
+test('selecting the opposite hand or scrolling with Space passes a cam once without placing it', () => {
+  const { dom, game, tick, canvas, input } = onWall(copperRift())
+  const press = (code: string) => {
+    fireEvent.keyDown(document, { code })
+    fireEvent.keyUp(document, { code })
+  }
+  const choose = (code: string) => {
+    fireEvent.keyDown(document, { code: 'Space' })
+    press(code)
+    fireEvent.keyUp(document, { code: 'Space' })
+  }
+  choose('KeyD')
+  press('KeyG')
+  tick(130)
+  const draw = game.drawing!
+  assert.equal(draw.hand, 1)
+  choose('KeyA')
+  choose('KeyD')
+  assert.ok(!draw.passing)
+  choose('KeyW')
+  assert.ok(draw.passing)
+  choose('KeyD')
+  tick(144)
+  assert.equal(input.steering.selected, 0)
+  assert.equal(game.pose.limbs[0].cam, draw.slot)
+  assert.ok(game.pose.limbs[1].contact)
+  fireEvent.keyDown(document, { code: 'Space' })
+  fireEvent.wheel(canvas, { deltaY: -120 })
+  fireEvent.keyUp(document, { code: 'Space' })
+  tick(144)
+  assert.equal(game.drawing, draw)
+  assert.equal(input.steering.selected, 1)
+  assert.equal(game.pose.limbs[1].cam, draw.slot)
+  assert.equal(game.moves, 0)
+  press('ShiftLeft')
+  tick(120)
+  assert.ok(!game.drawing && game.pose.limbs.every((l) => l.contact && l.cam === null))
+  choose('KeyW')
+  press('KeyG')
+  tick(120)
+  choose('KeyD')
+  assert.match(document.getElementById('notice')!.textContent!, /can’t pass/i)
+  assert.ok(game.pose.limbs[1].contact && game.pose.limbs[0].cam !== null)
+  dom.window.close()
+})
+
 test('a drag or click near a wrist or heel moves the fingers or toes by the pointer delta from the first pixel', () => {
   for (const [i, click, x, y] of [
-    [0, false, 0.198, 1.66],
+    [0, false, 0.15, 1.04],
     [1, true, 0.335, 1.338],
     [2, false, -0.4, 0.47],
     [3, true, 0.47, 0.32],
@@ -392,10 +442,135 @@ test('a hand a couple of pixels off a good lip settles onto the actual lip only 
   }
 })
 
-test('a poor hand can catch the nearest medium lip when no good lip is within reach', () => {
-  for (const [wall, x, y, distance] of [
-    [rock, 0.28, 1.33, Math.SQRT2],
-    [splitPillar(), 0.26, 1.23, 2],
+test('clicks and drags settle all four limbs on better rock up to thirty pixels from the offset aim', () => {
+  for (const [i, x, y, click] of [
+    [0, 0, 1.54, false],
+    [1, 0.36, 1.69, true],
+    [2, -0.69, 0.28, true],
+    [3, 0.3, 0.46, false],
+  ] as const) {
+    const { dom, canvas, game, rig, tick, at } = onWall()
+    rig.front()
+    tick(150)
+    const limb = game.pose.limbs[i]
+    const tip = at(limb.tip)
+    const grab = at(limb.end)
+    const weak = rock.contact(x, y, i >= 2)
+    const aim = at(weak.point)
+    const drop = {
+      ...grab,
+      clientX: grab.clientX + aim.clientX - tip.clientX,
+      clientY: grab.clientY + aim.clientY - tip.clientY,
+    }
+    assert.ok(weak.purchase < (i < 2 ? 0.44 : 0.54))
+    assert.ok(Math.hypot(drop.clientX - aim.clientX, drop.clientY - aim.clientY) > 5)
+    fireEvent.pointerDown(canvas, grab)
+    if (click) fireEvent.pointerUp(canvas, grab)
+    fireEvent.pointerMove(canvas, drop)
+    tick(8)
+    if (click) fireEvent.pointerDown(canvas, drop)
+    assert.ok(game.movements[i]!.target!.point.distanceTo(weak.point) < 0.0001)
+    fireEvent.pointerUp(canvas, drop)
+    const lip = game.movements[i]!.target!
+    const end = at(lip.point)
+    const pixels = Math.hypot(end.clientX - aim.clientX, end.clientY - aim.clientY)
+    assert.ok(pixels >= 22 && pixels <= 30.001, `limb ${i} corrected ${pixels} px`)
+    assert.ok(lip.purchase >= 0.81, `limb ${i} got ${lip.purchase}`)
+    assert.equal(game.preview(i, lip), 'good')
+    assert.ok(rig.pick(end.clientX, end.clientY)!.point.distanceTo(lip.point) < 0.001)
+    if (i === 2) {
+      const other = rig.pick(aim.clientX - 3, aim.clientY - 17)!.point
+      assert.equal(game.preview(i, rock.contact(other.x, other.y, true)), 'good')
+      assert.ok(other.z - weak.point.z > 0.06 && end.clientY > aim.clientY)
+    }
+    tick(110)
+    assert.ok(limb.contact && limb.tip.equals(lip.point))
+    assert.equal(game.moves, 1)
+    dom.window.close()
+  }
+})
+
+test('the radius is circular in CSS pixels, ignores obscured rock and bounds the search on misses', () => {
+  for (const mode of ['diagonal', 'larger', 'obscured'] as const) {
+    const wall = Object.create(rock) as typeof rock
+    const { dom, input, game, rig, tick } = onWall(wall)
+    rig.front()
+    tick(150)
+    if (mode === 'larger') {
+      Object.assign(globalThis, { innerWidth: 1600, innerHeight: 1000 })
+      rig.resize()
+    }
+    const weak = wall.contact(0.36, mode === 'diagonal' ? 1.715 : 1.69, false)
+    const aim = rig.project(weak.point)
+    const edge = wall.contact(0.316, 1.598, false)
+    assert.equal(game.preview(1, edge), 'good')
+    const near = rig.project(edge.point)
+    assert.ok(Math.abs(near.x - aim.x) < 30)
+    if (mode === 'diagonal') assert.ok(Math.abs(near.y - aim.y) < 30)
+    assert.equal(Math.hypot(near.x - aim.x, near.y - aim.y) > 30, mode !== 'obscured')
+    input.steering.select(1)
+    input.steering.point(weak)
+    let rays = 0
+    let samples = 0
+    const pick = rig.pick.bind(rig)
+    rig.pick = (x, y) => {
+      rays++
+      if (mode === 'obscured' && y > aim.y + 10) return null
+      return pick(x, y)
+    }
+    wall.contact = (x, y, foot) => {
+      samples++
+      return rock.contact(x, y, foot)
+    }
+    assert.ok(input.steering.release(true))
+    assert.equal(game.movements[1]!.target, weak, mode)
+    assert.ok(rays <= 64 && samples <= 400, `${mode}: ${rays} rays, ${samples} contacts`)
+    dom.window.close()
+  }
+})
+
+test('Space and the gamepad grip catch the nearer yellow foothold only when confirming the steered aim', () => {
+  for (const pad of [false, true]) {
+    const { dom, input, game, rig, tick } = onWall()
+    rig.front()
+    tick(150)
+    const grip = { pressed: false }
+    const device = { connected: true, mapping: 'standard', axes: [0, -1], buttons: [null, null, grip] }
+    if (pad) {
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [device] })
+      input.poll(0)
+    } else fireEvent.keyDown(document, { code: 'KeyW' })
+    tick(52)
+    const move = game.movements[2]!
+    const aimed = move.target!
+    assert.ok(aimed.purchase < 0.54 && !move.commit)
+    const before = rig.project(aimed.point)
+    if (pad) {
+      device.axes[1] = 0
+      grip.pressed = true
+      input.poll(0)
+    } else {
+      fireEvent.keyUp(document, { code: 'KeyW' })
+      fireEvent.keyDown(document, { code: 'Space' })
+      assert.equal(move.target, aimed)
+      fireEvent.keyUp(document, { code: 'Space' })
+    }
+    const lip = move.target!
+    assert.ok(move.commit && lip.purchase >= 0.54 && lip.purchase < 0.81, `${pad}: ${lip.purchase}`)
+    const pixels = before.distanceTo(rig.project(lip.point))
+    assert.ok(pixels > 15 && pixels < 25, `corrected ${pixels} px`)
+    tick(90)
+    assert.ok(game.pose.limbs[2].tip.equals(lip.point))
+    assert.equal(game.moves, 1)
+    dom.window.close()
+  }
+})
+
+test('a poor hand takes the closest medium lip or the green part of that same edge', () => {
+  for (const [wall, x, y, distance, green] of [
+    [rock, 0.47, 1.44, 2, false],
+    [rock, 0.28, 1.33, Math.SQRT2, true],
+    [splitPillar(), 0.26, 1.23, 2, true],
   ] as const) {
     const { dom, canvas, game, rig, tick, at } = onWall(wall)
     rig.front()
@@ -410,10 +585,12 @@ test('a poor hand can catch the nearest medium lip when no good lip is within re
     assert.ok(game.movements[1]!.target!.point.distanceTo(weak.point) < 0.0001)
     fireEvent.pointerUp(canvas, aim)
     const lip = game.movements[1]!.target!
-    assert.ok(lip.purchase >= 0.44 && lip.purchase < 0.81, `${wall.face}: ${lip.purchase}`)
+    assert.ok(lip.purchase >= 0.44)
+    assert.equal(lip.purchase >= 0.81, green, `${wall.face}: ${lip.purchase}`)
     const end = at(lip.point)
     const pixels = Math.hypot(end.clientX - aim.clientX, end.clientY - aim.clientY)
-    assert.ok(Math.abs(pixels - distance) < 0.01, `${wall.face}: corrected ${pixels} px`)
+    if (green) assert.ok(pixels > distance && pixels <= distance + 3)
+    else assert.ok(Math.abs(pixels - distance) < 0.01, `${wall.face}: corrected ${pixels} px`)
     assert.ok(lip.point.distanceTo(weak.point) <= 0.02)
     tick(110)
     assert.ok(hand.contact && hand.tip.equals(lip.point))
@@ -422,10 +599,12 @@ test('a poor hand can catch the nearest medium lip when no good lip is within re
   }
 })
 
-test('a nearby medium edge leaves an exact medium grip and a one-bar palm where they landed', () => {
-  for (const [x, y, medium] of [
-    [0.31, 1.3, true],
-    [0.49, 1.52, false],
+test('medium grips and one-bar palms improve near green but stay exact with no upgrade in range', () => {
+  for (const [x, y, medium, upgrade] of [
+    [0.31, 1.3, true, true],
+    [0.49, 1.52, false, true],
+    [0.69, 1.12, true, false],
+    [0.06, 1.04, false, false],
   ] as const) {
     const { dom, canvas, game, rig, tick, at } = onWall()
     rig.front()
@@ -437,21 +616,27 @@ test('a nearby medium edge leaves an exact medium grip and a one-bar palm where 
     fireEvent.pointerDown(canvas, at(hand.tip))
     fireEvent.pointerMove(canvas, aim)
     fireEvent.pointerUp(canvas, aim)
+    const lip = game.movements[1]!.target!
+    if (upgrade) {
+      assert.ok(lip.purchase >= 0.81)
+      assert.ok(rig.project(target.point).distanceTo(rig.project(lip.point)) < 10)
+    } else assert.ok(lip.point.distanceTo(target.point) < 0.0001)
     tick(110)
-    assert.ok(hand.tip.distanceTo(target.point) < 0.0001)
+    assert.ok(hand.tip.distanceTo(lip.point) < 0.0001)
     assert.ok(hand.contact && hand.load > 0)
-    assert.equal(hand.grip, medium ? target.grip : 'smear')
+    assert.equal(hand.grip, upgrade ? lip.grip : medium ? target.grip : 'smear')
     assert.equal(game.moves, 1)
     dom.window.close()
   }
 })
 
-test('only a slight overshoot drops onto green on release; exact grips and farther misses stay put', () => {
+test('a click above green still catches a precise downward lip or settles farther within range', () => {
   for (const [wall, x, y, dy, drop] of [
     [rock, 0.56, 1.323, 2, 0],
     [rock, 0.56, 1.323, -2, 5],
     [copperRift(), 0.49, 1.33, 0, 4],
-    [copperRift(), 0.49, 1.33, -3, 0],
+    [copperRift(), 0.49, 1.33, -3, 8],
+    [rock, 0.36, 1.715, 0, 0],
   ] as const) {
     const { dom, canvas, game, rig, tick, at } = onWall(wall)
     rig.front()
@@ -471,9 +656,9 @@ test('only a slight overshoot drops onto green on release; exact grips and farth
     if (drop) {
       const end = at(lip.point)
       assert.ok(lip.purchase >= 0.81 && lip.point.y < picked.point.y)
-      assert.ok(lip.point.distanceTo(picked.point) <= 0.025)
-      assert.ok(Math.abs(end.clientX - aim.clientX) <= 1.01)
-      assert.ok(Math.abs(end.clientY - aim.clientY - drop) < 0.01)
+      assert.ok(lip.point.distanceTo(picked.point) <= (drop > 5 ? 0.05 : 0.025))
+      assert.ok(Math.abs(end.clientX - aim.clientX) <= (drop > 5 ? 3 : 1.01))
+      assert.ok(Math.abs(end.clientY - aim.clientY - drop) < (drop > 5 ? 2 : 0.01))
     } else assert.equal(lip, picked)
     tick(110)
     assert.ok(hand.tip.distanceTo(lip.point) < 0.0001)
@@ -481,7 +666,7 @@ test('only a slight overshoot drops onto green on release; exact grips and farth
   }
 })
 
-test('the extra downward catch does not pull onto medium holds', () => {
+test('a medium lip four pixels below beats a separate green edge above the aim', () => {
   const wall = copperRift()
   const { dom, canvas, game, rig, tick, at } = onWall(wall)
   rig.front()
@@ -493,6 +678,8 @@ test('the extra downward catch does not pull onto medium holds', () => {
   const below = rig.pick(aim.clientX, aim.clientY + 4)!.point
   const yellow = wall.contact(below.x, below.y, false)
   assert.ok(yellow.purchase >= 0.44 && yellow.purchase < 0.81 && game.preview(1, yellow) === 'good')
+  const above = rig.pick(aim.clientX, aim.clientY - 7)!.point
+  assert.ok(wall.contact(above.x, above.y, false).purchase >= 0.81)
   fireEvent.pointerDown(canvas, start)
   fireEvent.pointerUp(canvas, start)
   fireEvent.pointerMove(canvas, aim)
@@ -501,7 +688,7 @@ test('the extra downward catch does not pull onto medium holds', () => {
   fireEvent.pointerDown(canvas, aim)
   fireEvent.pointerUp(canvas, aim)
   const released = game.movements[1]!.target!
-  assert.ok(released.purchase < 0.44, `${released.purchase}`)
+  assert.ok(released.point.distanceTo(yellow.point) < 0.001, `${released.purchase}`)
   tick(110)
   assert.ok(hand.tip.distanceTo(released.point) < 0.0001)
   dom.window.close()
@@ -959,20 +1146,51 @@ test('a held direction leaves the previous grade readable while the next limb st
   assert.ok(queryByRole(document.body, 'img', { name: 'good hold' }))
   tick(44)
   input.draw()
+  assert.ok(queryByRole(document.body, 'img', { name: 'good hold' }))
+  tick(44)
+  input.draw()
   assert.equal(queryByRole(document.body, 'img', { name: 'good hold' }), null)
   dom.window.close()
 })
 
-test('a quick Space tap or click can still catch a lip the moving fingers just crossed, but waiting or moving on misses', () => {
+test('pressing a direction just after a placement leaves its grade fully visible until it fades on time', () => {
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft']) {
+    const { dom, input, game, tick } = onWall(copperRift())
+    fireEvent.keyDown(document, { code: 'KeyW' })
+    tick(82)
+    fireEvent.keyUp(document, { code: 'KeyW' })
+    fireEvent.keyDown(document, { code: 'Space' })
+    fireEvent.keyUp(document, { code: 'Space' })
+    for (let i = 0; i < 100 && game.moving !== null; i++) tick()
+    assert.equal(game.moves, 1)
+    input.placed(2, 'good')
+    tick(12)
+    fireEvent.keyDown(document, { code })
+    tick(24)
+    input.draw()
+    assert.equal(input.steering.live !== null, code.startsWith('Key'), code)
+    const mark = queryByRole(document.body, 'img', { name: 'good hold' })
+    assert.ok(mark, `${code} cleared the grade`)
+    assert.equal(mark.style.opacity, '1', code)
+    tick(74)
+    input.draw()
+    assert.equal(queryByRole(document.body, 'img', { name: 'good hold' }), null, code)
+    dom.window.close()
+  }
+})
+
+test('a quick Space tap or click prefers the lip just crossed; after waiting or moving on only nearby rock counts', () => {
   const wall = copperRift()
   for (const [height, pause, space, grade] of [
     [1.624, 0, false, 'good'],
     [1.735, 0, true, 'medium'],
     [1.954, 0, true, 'good'],
-    [1.624, 35, false, 'none'],
-    [1.78, 0, false, 'none'],
+    [1.624, 35, false, 'nearby good'],
+    [1.78, 0, false, 'nearby medium'],
+    [2.04, 0, false, 'none'],
+    [2.04, 35, false, 'none'],
   ] as const) {
-    const { dom, canvas, input, game, tick } = onWall(wall)
+    const { dom, canvas, input, game, rig, tick } = onWall(wall)
     const click = { pointerId: 1, clientX: 80, clientY: 90, button: 0 }
     const place = () => {
       fireEvent.pointerDown(canvas, click)
@@ -984,10 +1202,13 @@ test('a quick Space tap or click can still catch a lip the moving fingers just c
     for (let t = 0; t < 60 && game.moving !== null; t++) tick()
     for (let t = 0; t < 100 && (game.movements[1]?.target?.point.y ?? -1) < height; t++) tick()
     assert.equal(input.steering.live, 1)
+    if (pause) {
+      fireEvent.keyUp(document, { code: 'KeyW' })
+      input.steering.point(wall.contact(game.movements[1]!.target!.point.x, height, false))
+    }
     const aimed = game.movements[1]!.target!
     assert.ok(Math.abs(aimed.point.y - height) < 0.01)
     assert.ok(aimed.purchase < 0.44)
-    if (pause) fireEvent.keyUp(document, { code: 'KeyW' })
     tick(pause)
     if (space) {
       fireEvent.keyDown(document, { code: 'Space' })
@@ -996,7 +1217,12 @@ test('a quick Space tap or click can still catch a lip the moving fingers just c
     } else place()
     const target = game.movements[1]!.target!
     if (grade === 'none') assert.equal(target, aimed)
-    else {
+    else if (grade === 'nearby good' || grade === 'nearby medium') {
+      assert.ok(target.purchase >= 0.44)
+      assert.equal(target.purchase >= 0.81, grade === 'nearby good')
+      assert.ok(Math.abs(target.point.x - aimed.point.x) > 0.01)
+      assert.ok(rig.project(target.point).distanceTo(rig.project(aimed.point)) <= 30)
+    } else {
       assert.ok(target.purchase >= (grade === 'good' ? 0.81 : 0.44), `at ${height}: ${target.purchase}`)
       assert.ok(target.point.y < aimed.point.y && target.point.distanceTo(aimed.point) <= 0.055)
       assert.equal(target.point.x, aimed.point.x)
@@ -1009,14 +1235,15 @@ test('a quick Space tap or click can still catch a lip the moving fingers just c
   }
 })
 
-test('a drag can settle back onto a crossed edge but cannot snap back across a gap or change a precise landing', () => {
+test('a drag catches a crossed edge until a gap, then only upgrades nearby misses and leaves precise landings alone', () => {
   const wall = copperRift()
   for (const [y, correction] of [
-    [1.624, true],
-    [1.666, false],
-    [1.576, false],
+    [1.624, 'crossed'],
+    [1.666, 'nearby'],
+    [1.576, 'exact'],
+    [1, 'exact'],
   ] as const) {
-    const { dom, canvas, game, tick, at } = onWall(wall)
+    const { dom, canvas, game, rig, tick, at } = onWall(wall)
     const hand = game.pose.limbs[1]
     const edge = wall.contact(0.56, 1.585, false)
     const drop = at(wall.contact(0.56, y, false).point)
@@ -1028,8 +1255,15 @@ test('a drag can settle back onto a crossed edge but cannot snap back across a g
     const before = game.movements[1]!.target!
     assert.ok(Math.abs(before.point.y - y) < 0.001)
     fireEvent.pointerUp(canvas, drop)
+    const released = game.movements[1]!.target!
+    if (correction === 'crossed') assert.ok(released.point.distanceTo(edge.point) < 0.001)
+    else if (correction === 'nearby') {
+      assert.ok(released.purchase >= 0.44 && released.purchase < 0.81)
+      assert.ok(released.point.distanceTo(edge.point) > 0.055)
+      assert.ok(rig.project(before.point).distanceTo(rig.project(released.point)) < 10)
+    } else assert.equal(released, before)
     tick(85)
-    assert.ok(hand.tip.distanceTo(correction ? edge.point : before.point) < 0.001, `released at ${y}`)
+    assert.ok(hand.tip.distanceTo(released.point) < 0.001, `released at ${y}`)
     dom.window.close()
   }
 })
@@ -1135,7 +1369,7 @@ test('only deliberate limb selection shows a name; grips, misses and releases ha
   dom.window.close()
 })
 
-test('hold feedback clears on a new reach, lost contact, camera change or pause, without replaying', () => {
+test('hold feedback outlasts another limb’s reach but clears when its own limb lifts, on lost contact, camera change or pause', () => {
   const { dom, input, game, rig } = boot()
   const marks = () => queryByRole(document.body, 'img', { name: /medium hold/i })
   const draw = () => {
@@ -1152,6 +1386,10 @@ test('hold feedback clears on a new reach, lost contact, camera change or pause,
   place()
   input.steering.select(3)
   input.steering.point(rock.contact(0.131, 0.237, true))
+  assert.ok(draw())
+  place()
+  input.steering.select(0)
+  input.steering.point(rock.contact(-0.21, 1.72, false))
   assert.equal(draw(), null)
   place()
   game.letGo()

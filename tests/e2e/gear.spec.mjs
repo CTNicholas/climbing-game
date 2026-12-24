@@ -137,6 +137,45 @@ test('climb, clip a cam, sit, stand, clean it, catch a fall and restart on a bar
   )
 })
 
+test('pass the cam into the left hand, take the weight on the old hold and place the same piece', async () => {
+  await browserRun(
+    1440,
+    900,
+    async ({ page, key, seconds, state, shot }) => {
+      const [start] = (await state()).limbs
+      await page.keyboard.press('Space+d')
+      await key('g')
+      await seconds(1.15)
+      const draw = await state()
+      const slot = draw.limbs[1].cam
+      assert.notEqual(slot, null)
+      await page.keyboard.press('Space+w')
+      await seconds(1)
+      const passed = await state()
+      assert.equal(passed.live, 0)
+      assert.equal(passed.selected, 0)
+      assert.equal(passed.limbs[0].cam, slot)
+      assert.ok(passed.limbs[1].on && passed.limbs[1].cam === null)
+      assert.deepEqual(passed.limbs[1].tip, start.tip)
+      assert.equal(passed.moves + passed.gear.length, 0)
+      const [x, y] = await page.evaluate(() => window.pitch.project(-0.267, 1.354))
+      await page.mouse.move(x, y)
+      await seconds(0.6)
+      await shot(`${process.env.EVIDENCE ?? '.work/e2e'}/cam-passed`)
+      await page.mouse.click(x, y)
+      await seconds(1.1)
+      const placed = await state()
+      assert.deepEqual(
+        placed.gear.map((s) => s.slot),
+        [slot],
+      )
+      assert.ok(placed.limbs.every((l) => l.on && l.cam === null))
+      assert.equal(placed.moves + placed.falls, 0)
+    },
+    wallURL('rift'),
+  )
+})
+
 test('the Split Pillar crack stands out as soon as the cam is up and accepts placement on the glow', async () => {
   await browserRun(
     1536,

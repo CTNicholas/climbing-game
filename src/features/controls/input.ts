@@ -23,6 +23,7 @@ export class Input {
   onGear?: (action: GearAction, hand?: 0 | 1) => { ok: boolean; message: string }
   private dialog = document.querySelector('dialog')!
   private help = element('help')
+  private rest = element('rest')
   private hint = element('hint')
   private readout = element('readout')
   private notice = element('notice')
@@ -87,7 +88,7 @@ export class Input {
     clock?: Clock,
   ) {
     if (clock) this.developer = new DeveloperMenu(clock, canvas, () => this.reset())
-    this.steering = new Steering(game, (aim, below) => nearFingertips(game.wall, rig, aim, below))
+    this.steering = new Steering(game, (...args) => nearFingertips(game.wall, rig, ...args))
     this.help.hidden = this.hint.hidden = false
     canvas.oncontextmenu = (e) => e.preventDefault()
     canvas.onpointerdown = (e) => this.begin(e)
@@ -105,7 +106,9 @@ export class Input {
       if (this.paused || this.rig.free || !e.deltaY) return
       if (this.key.has('Space')) {
         if (this.wheelTime < 0 || e.timeStamp - this.wheelTime > 105) {
-          this.choose(((this.steering.selected + 4 + Math.sign(e.deltaY)) % 4) as Limb)
+          const draw = this.game.drawing
+          if (draw) this.choose(draw.hand === 0 ? 1 : 0)
+          else this.choose(((this.steering.selected + 4 + Math.sign(e.deltaY)) % 4) as Limb)
           this.wheelTime = e.timeStamp
         }
       }
@@ -140,6 +143,11 @@ export class Input {
       this.sound.pause(this.paused)
     }
     this.help.onclick = () => this.menu()
+    this.rest.onclick = () => {
+      this.sound.unlock()
+      this.canvas.focus()
+      this.toggleRest()
+    }
     element('back').onclick = () => this.menu()
     element('roam').onclick = () => {
       this.menu()
@@ -173,6 +181,12 @@ export class Input {
     this.muted = !this.muted
     this.sound.mute(this.muted)
     element('audio').textContent = this.muted ? 'Sound off' : 'Sound on'
+  }
+  private toggleRest() {
+    if (this.paused || this.rig.free || !this.game.setRelaxing(!this.game.relaxing)) return
+    this.clear()
+    this.interacted = true
+    this.noticeUntil = 0
   }
   private toggleCamera() {
     this.clear()
@@ -226,7 +240,13 @@ export class Input {
   }
   private choose(i: Limb, source: 'keys' | 'grab' | 'pad' = 'keys') {
     this.spaceGrip = null
-    if (this.game.drawing) return
+    const draw = this.game.drawing
+    if (draw) {
+      if (draw.passing || draw.hand === i || (i !== 0 && i !== 1)) return
+      if (this.game.passCam(i)) this.noticeUntil = 0
+      else this.notify('Can’t pass from this stance · keep a good handhold within reach')
+      return
+    }
     if (this.mouseLanding) this.waitFor = null
     this.steering.select(i)
     if (source !== 'grab') this.grabOffset.set(0, 0)
@@ -277,7 +297,7 @@ export class Input {
     this.backTime = 0
   }
   placed(i: Limb, quality: HoldQuality) {
-    this.marks.show(i, quality, this.game.time, this.waitFor !== 'neutral' && this.waitFor?.landing === i)
+    this.marks.show(i, quality, this.game.time)
   }
   notify(message: string, duration = 2.7) {
     this.notice.textContent = message
@@ -295,7 +315,11 @@ export class Input {
         this.steering.select(draw.hand)
         this.grabOffset.set(0, 0)
         this.armed = this.rig.locked = this.pointing = true
-        this.notify(this.padMode ? 'Aim at a crack · X / □ to place' : 'Aim at a crack · click to place')
+        this.notify(
+          this.padMode
+            ? 'X / □ to place · RB / R1 + stick to pass'
+            : 'Click a crack to place · Space + W / D to pass',
+        )
         return
       }
       this.clear()
@@ -340,6 +364,7 @@ export class Input {
     if (e.code === 'KeyP') return this.toggleCamera()
     if (e.code === 'KeyM') return this.toggleSound()
     if (this.rig.free) return
+    if (e.code === 'KeyE') return this.toggleRest()
     const id = bindings.indexOf(e.code) as Limb | -1
     if (e.code === 'KeyR') {
       this.reset()
@@ -594,9 +619,15 @@ export class Input {
     if (i !== null && this.armed && !this.pointing) this.rig.locked = this.pointing = true
   }
   draw() {
-    const { status, time } = this.game
-    this.developer?.update(this.game.pose.breathRate)
+    const { status, time, relaxing } = this.game
+    this.developer?.update(this.game.pose)
     const ready = status !== 'sent' && status !== 'resting' && !this.paused && !this.rig.free
+    const showRest = ready && this.game.canRelax
+    if (this.rest.hidden === showRest) this.rest.hidden = !showRest
+    if (this.rest.hasAttribute('data-resting') !== relaxing) {
+      this.rest.toggleAttribute('data-resting', relaxing)
+      this.rest.firstElementChild!.textContent = relaxing ? 'Climb' : 'Rest'
+    }
     if (ready) this.marks.draw(this.game, this.rig)
     else this.marks.clear()
     this.notice.classList.toggle(
