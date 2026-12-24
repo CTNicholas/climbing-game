@@ -1,16 +1,20 @@
 import * as THREE from 'three'
 import { headOffset, neckBase, type Pose, type RockHeight } from '../../core/rig'
 import { Hand } from './alpinist/hands'
-import { head, neck } from './alpinist/head'
+import { Head } from './alpinist/head'
 import { finish, V } from './alpinist/surface'
 import { Idle } from './idle'
 
 const up = V(0, 1)
 
+export type Character = 'man' | 'woman'
+
 export class Alpinist {
   readonly group = new THREE.Group()
-  private readonly skull: THREE.Group
-  private readonly neck: THREE.Mesh
+  private readonly skull = new Head(finish(0.62, 0.065))
+  private readonly neck = this.skull.neck
+  private character: Character = 'man'
+  private helmet = true
   private readonly axis = V()
   private readonly along = V()
   private readonly align = new THREE.Quaternion()
@@ -20,20 +24,29 @@ export class Alpinist {
   readonly forearmAxes: THREE.Vector3[]
 
   constructor(height: RockHeight, hand: THREE.SkinnedMesh) {
-    const skin = finish(0.62, 0.065)
-    this.skull = head(skin)
-    this.neck = neck(skin)
     this.hands = [new Hand(-1, hand, height), new Hand(1, hand, height)]
     this.pads = this.hands.flatMap((hand) => hand.pads)
     this.forearmAxes = this.hands.map((hand) => hand.forearmX)
     this.group.add(this.skull, this.neck, this.hands[0].mesh, this.hands[1].mesh)
   }
 
+  setCharacter(character: Character) {
+    if (this.character === character) return
+    this.character = character
+    this.skull.select(character === 'woman')
+  }
+
+  setHelmet(visible: boolean) {
+    if (this.helmet === visible) return
+    this.helmet = visible
+    this.skull.protect(visible)
+  }
+
   update(p: Pose, time: number, dt: number, firstPerson: boolean): void {
+    this.skull.refine()
+    if (!firstPerson) this.skull.fit(p, dt)
     this.skull.visible = this.neck.visible = !firstPerson
     if (!firstPerson) {
-      this.skull.position.copy(p.head)
-      this.skull.quaternion.copy(p.headQ)
       neckBase(p, this.neck.position)
       const axis = headOffset(p, this.axis).negate().add(p.head).sub(this.neck.position)
       this.neck.scale.set(0.001, axis.length() / 150, 0.001)

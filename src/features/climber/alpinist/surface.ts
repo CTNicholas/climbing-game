@@ -6,6 +6,7 @@ export const clamp = (x: number) => T.MathUtils.clamp(x, 0, 1)
 export const bell = (x: number) => Math.exp(-x * x)
 export const paint = (hex: number, gain = 1) => new T.Color(hex).multiplyScalar(gain)
 export const tau = Math.PI * 2
+export const skin = 0xb77957
 export type Point = [number, number, number]
 
 export class Surface {

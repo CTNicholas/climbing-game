@@ -38,6 +38,29 @@ test('a hovering shoe rotates about its toe with the ankle instead of changing r
   }
 })
 
+test('a planted shoe stays on its toe and follows the ankle as the heel peels off before a step', () => {
+  const kit = new Wardrobe()
+  const pose = new Pose()
+  const axes = [new Vector3(1, 0, 0), new Vector3(-1, 0, 0)]
+  const foot = pose.limbs[2]
+  const mesh = kit.footwear[0]
+  foot.contact = true
+  foot.tip.set(-0.2, 0.4, 0.3)
+  const across = new Vector3(1, 0, 0)
+  const ankle = new Vector3()
+  let scale: Vector3 | undefined
+  for (const lift of [0, 0.3, 0.8]) {
+    ankle.set(0, 0.074, 0.177).applyAxisAngle(across, -lift)
+    foot.end.copy(ankle).add(foot.tip)
+    kit.update(pose, 0, axes)
+    scale ??= mesh.scale.clone()
+    const heel = new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
+    assert.ok(mesh.position.equals(foot.tip))
+    assert.ok(Math.abs(heel.y - Math.sin(lift)) < 0.001, `heel at ${heel.y} for a lift of ${lift}`)
+    assert.ok(mesh.scale.distanceTo(scale) < 0.001)
+  }
+})
+
 test('a breath moves the front of the knit a few millimetres without inflating the back', () => {
   const kit = new Wardrobe()
   const torso = kit.group.getObjectByName('Fir • stranded wool')

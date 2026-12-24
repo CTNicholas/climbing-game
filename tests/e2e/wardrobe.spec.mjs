@@ -72,3 +72,81 @@ test('F2 changes the visible outfit on a frozen pose and keeps it through a rest
     process.env.PITCH_URL,
   )
 })
+
+test('F2 switches the character on a frozen pose and the tab keeps it through a restart, a reload and a new wall', async () => {
+  const path = process.env.EVIDENCE ?? '.work/e2e'
+  await browserRun(
+    1280,
+    800,
+    async ({ page, key, seconds, state, shot }) => {
+      const panel = page.getByRole('region', { name: 'Developer menu' })
+      const character = panel.getByRole('combobox', { name: 'Character' })
+      const ready = () =>
+        page.waitForFunction(() => window.pitch?.read().time > 0.8, undefined, { timeout: 45000 })
+      const shown = (id) => page.waitForFunction((id) => window.pitch.read().character === id, id)
+      const changed = (before, after) => {
+        let count = 0
+        for (let i = 0; i < before.length; i += 3)
+          if ([0, 1, 2].some((k) => Math.abs(after[i + k] - before[i + k]) > 28)) count++
+        return count
+      }
+      const settled = async () => {
+        const clip = { x: 400, y: 160, width: 520, height: 560 }
+        let last
+        for (let i = 0; i < 120; i++) {
+          await page.evaluate(() => new Promise(requestAnimationFrame))
+          const image = await sharp(await page.screenshot({ clip }))
+            .removeAlpha()
+            .raw()
+            .toBuffer()
+          if (last && changed(last, image) < 40) return image
+          last = image
+        }
+        assert.fail('a frozen climber should come to rest')
+      }
+      await key('v')
+      await seconds(0.3)
+      await key('p')
+      await key('F2')
+      assert.deepEqual(await character.locator('option').allTextContents(), ['Man', 'Woman'])
+      assert.equal(await character.inputValue(), 'man')
+      const man = await settled()
+      const start = await state()
+      assert.ok(start.free)
+      assert.equal(start.character, 'man')
+      await character.press('w')
+      assert.equal(await character.inputValue(), 'woman')
+      await shown('woman')
+      const switched = changed(man, await settled())
+      const end = await state()
+      assert.ok(switched > 1000, 'the hair and fitted jumper should show from behind')
+      assert.equal(end.time, start.time)
+      assert.deepEqual(end.eye, start.eye)
+      assert.deepEqual(end.limbs, start.limbs)
+      await shot(`${path}/character`)
+      await character.selectOption('man')
+      await shown('man')
+      assert.ok(changed(man, await settled()) < switched / 10, 'switching back should restore the man')
+      assert.equal((await state()).calls, start.calls)
+      await character.selectOption('woman')
+      await key('Escape')
+      await key('p')
+      await key('r')
+      await seconds(0.5)
+      assert.equal((await state()).character, 'woman')
+      await page.reload()
+      await ready()
+      assert.equal((await state()).character, 'woman')
+      await key('F2')
+      assert.equal(await character.inputValue(), 'woman')
+      assert.equal(await panel.getByRole('combobox', { name: 'Top' }).inputValue(), 'team')
+      await panel.getByRole('combobox', { name: 'Rock face' }).selectOption('pillar')
+      await panel.getByRole('button', { name: 'Start here' }).click()
+      await page.waitForURL((url) => url.searchParams.get('wall') === 'pillar')
+      await ready()
+      assert.equal((await state()).character, 'woman')
+      assert.doesNotMatch(page.url(), /character|woman/)
+    },
+    process.env.PITCH_URL,
+  )
+})

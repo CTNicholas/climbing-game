@@ -1,6 +1,14 @@
 # Climber
 
-Dress your climber and see their fingers wrap the rock.
+Choose and dress your climber and see their fingers wrap the rock.
+
+The man is the default. The woman has her own face and neck, swept-back chestnut hair in a low ponytail and a fitted cut through the jumper, sleeves and trouser legs. Both use the same helmet, hand and foot contacts, belt and leg loops. Switching preserves the chosen fabrics, the Alpine band, cam grip and hidden-limb outline. Each climber can switch independently.
+
+Her face is made to be seen up close. The skin has pores, freckles and a flush over the cheeks and nose, and stays warm rather than grey in shadow. Her irises have fibres, her lashes are separate hairs, and her brows and hairline are painted one hair at a time. Highlights run across the strands of her hair. A coarse version of her skin appears at once and sharpens over the next few seconds of play, using about two milliseconds a frame. It waits while the game is paused. Two women share one face and one set of skin textures, and each moves her own hair.
+
+The helmet starts on for both characters. Taking it off hides the shell, liner, webbing and fittings together, revealing his short dark hair or her full swept-back hair. Switching characters keeps the helmet choice. The ponytail moves with or without the helmet. Her straps are taken in to fit a narrower jaw and pass behind her ears. Hair hidden inside the shell isn't drawn.
+
+The ponytail is tied below the helmet adjuster. Its loose ends trail a turn, swing and settle against the collar and upper back in about a second. In a fall it streams upwards around the outside of the helmet and drops again on the catch. Each climber has a separate chain of linked points. Every link pulls back on the one above it, so a sudden move sways the tail instead of cracking it like a whip. A reset or a jump in position settles it back onto the new pose. Eye view hides the local hair with the head and neck, then reinitializes the chain on return.
 
 Both hands share the scanned mesh and atlas, each with an independent skeleton. Finger segments retain fixed lengths. On a hold the palm rolls to clear a sharp lip under the index or little finger while the pads curl over the edge. On blank rock the wrist settles closer to the surface. A one-bar palm stays open with the fingers slightly spread even as it takes weight. This also applies to a partner's interpolated pose. A falling hand releases from the shoulder through the wrist.
 
@@ -21,19 +29,34 @@ Movement, strain, a lost contact or a reset interrupts these gestures. They move
 ## Files
 
 - `src/features/climber/alpinist.ts`: Bind exposed skin and limbs to the pose.
+- `src/features/climber/alpinist/complexion.ts`: Bake the woman's skin textures a slice at a time and soften the light across them.
+- `src/features/climber/alpinist/crown.ts`: Shape the man's short hair revealed by removing the helmet.
+- `src/features/climber/alpinist/ear.ts`: Shape the man's ears and their folded rims.
+- `src/features/climber/alpinist/fibre.ts`: Weave the strand textures for swept-back hair and run highlights across them.
 - `src/features/climber/alpinist/hands.ts`: Fit the hand mesh to grips, resting palms, idle readjustments and drawn cams.
-- `src/features/climber/alpinist/head.ts`: Shape and fit face, hair and neck.
+- `src/features/climber/alpinist/head.ts`: Switch the face, hair, straps and neck between characters and fit the head to the pose.
 - `src/features/climber/alpinist/helmet.ts`: Build the vented shell and straps.
+- `src/features/climber/alpinist/makeup.ts`: Choose the colour, roughness and relief at each point of the woman's skin, eyes, lips and hairline.
+- `src/features/climber/alpinist/mane.ts`: Build the swept-back cap, loose strands and ponytail as one mesh.
+- `src/features/climber/alpinist/markings.ts`: Draw the pores, freckles, brow hairs and iris fibres.
+- `src/features/climber/alpinist/parting.ts`: Trace the hairline, its fine roots and the path of each lock to the elastic.
+- `src/features/climber/alpinist/ponytail.ts`: Simulate the tail from a fixed elastic, keep it clear of the back and helmet and bend the locks along it.
+- `src/features/climber/alpinist/portrait.ts`: Build the woman's face, ears, lashes and neck.
+- `src/features/climber/alpinist/sculpt.ts`: Define the shape of the woman's head and where its features sit.
+- `src/features/climber/alpinist/skull.ts`: Build the man's face, nape hair and neck.
 - `src/features/climber/alpinist/surface.ts`: Share skin shading and mesh construction.
 - `src/features/climber/idle.ts`: Time quiet gestures and fit the shoulder, elbow and wrist around a fixed grip.
 - `src/features/climber/index.ts`: Public entry points for other features and the pitch.
 - `src/features/climber/outline.ts`: Trace occluded fingers, shoes and open cam slots only on pixels covered by the local climber.
+- `src/features/climber/tests/character.test.ts`: Check character and helmet changes, mask and kit reuse, draw budgets, hair cover, motion and contacts, and eye view.
 - `src/features/climber/tests/hands.test.ts`: Verify finger spans, palm contact, load response, cam pinch, shoulder drops and cuff fit.
 - `src/features/climber/tests/idle.test.ts`: Check regrips, shoulder shifts, wrist shakes, interruptions and manual shake-out.
+- `src/features/climber/tests/portrait.test.ts`: Check gradual skin baking, painted features, strap fit, lash shadows and shader names.
 - `src/features/climber/tests/sleeves.test.ts`: Check each armhole edge, seam length, shading and skin coverage in motion.
 - `src/features/climber/tests/wardrobe.test.ts`: Check toe-pivoted shoe rotations, breathing displacement, seam normals, shoulder continuity and independent garment changes.
 - `src/features/climber/wardrobe.ts`: Dress the climber and fit sleeves and trousers around bent joints.
 - `src/features/climber/wardrobe/cuffs.ts`: Join the sleeve and wrist with hollow ribbing.
+- `src/features/climber/wardrobe/cut.ts`: Fit the two clothing cuts to the same seams, cuffs and harness.
 - `src/features/climber/wardrobe/loft.ts`: Build garment panels with matching tangent seams.
 - `src/features/climber/wardrobe/outfits.ts`: Define garment choices, seat colours and dyes for yarn, trim and reinforced panels.
 - `src/features/climber/wardrobe/shoes.ts`: Fit climbing rubber, heels and straps to each foot.

@@ -36,8 +36,7 @@ function edges(panel: Mesh): Edge[] {
   })
 }
 
-test('both sleeve caps are sewn edge for edge into open armholes through a reach and a dropped arm', () => {
-  const kit = new Wardrobe()
+function checkSeams(kit: Wardrobe) {
   const body = kit.group.getObjectByName('Fir • stranded wool')
   const sleeves = kit.group.getObjectByName('Set-in sleeves')
   assert.ok(body instanceof Mesh && sleeves instanceof Mesh)
@@ -76,10 +75,9 @@ test('both sleeve caps are sewn edge for edge into open armholes through a reach
     )
   }
   assert.ok(game.pose.limbs[0].hang > 0.9)
-})
+}
 
-test('raised shoulders leave no bare patches through the jumper or sleeve caps', () => {
-  const kit = new Wardrobe()
+function checkCoverage(kit: Wardrobe) {
   const skin = kit.group.getObjectByName('Arms')
   const body = kit.group.getObjectByName('Fir • stranded wool')
   const sleeves = kit.group.getObjectByName('Set-in sleeves')
@@ -99,4 +97,20 @@ test('raised shoulders leave no bare patches through the jumper or sleeve caps',
       assert.ok(!exposed, `${start}: bare skin on ${panel.name}`)
     }
   }
+}
+
+test('both sleeve caps are sewn edge for edge into open armholes through a reach and a dropped arm', () => {
+  checkSeams(new Wardrobe())
+})
+
+test('raised shoulders leave no bare patches through the jumper or sleeve caps', () => {
+  checkCoverage(new Wardrobe())
+})
+
+test('the fitted Alpine knit stays closed at the shoulders and covers both arms through bent elbows', () => {
+  const kit = new Wardrobe()
+  kit.setCharacter('woman')
+  kit.wear({ top: 'alpine', trousers: 'indigo' })
+  checkSeams(kit)
+  checkCoverage(kit)
 })

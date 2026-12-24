@@ -1,4 +1,4 @@
-export { Alpinist } from './alpinist'
+export { Alpinist, type Character } from './alpinist'
 export { loadHand } from './alpinist/hands'
 export { LimbOutline } from './outline'
 export { Wardrobe } from './wardrobe'

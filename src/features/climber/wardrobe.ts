@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Chain, Pose } from '../../core/rig'
+import type { Character } from './alpinist'
 import { Idle } from './idle'
+import { tailoring } from './wardrobe/cut'
 import { Loft } from './wardrobe/loft'
 import { teamKit, topDye, trouserDye, type Outfit } from './wardrobe/outfits'
 import { weave } from './wardrobe/weave'
@@ -22,7 +24,7 @@ const up = new V(),
   frame = new T.Quaternion()
 const yoke = [new V(), new V()]
 
-function trunk(cloth: Loft, p: Pose, wind: number, idle?: Idle) {
+function trunk(cloth: Loft, p: Pose, wind: number, idle?: Idle, fitted = false) {
   const seat = !idle
   if (idle) {
     up.set(0, 1, 0).applyQuaternion(p.chestQ)
@@ -45,6 +47,7 @@ function trunk(cloth: Loft, p: Pose, wind: number, idle?: Idle) {
     const crown = ramp(y, 0.41, 0.505) * (1 - ramp(y, 0.505, 0.524))
     const blade = ramp(y, 0.245, 0.36) * (1 - ramp(y, 0.382, 0.493))
     const chestPanel = ramp(y, 0.21, 0.34) * (1 - ramp(y, 0.445, 0.517))
+    const shaping = fitted ? 0.032 * ramp(y, 0.246, 0.348) * (1 - ramp(y, 0.37, 0.47)) : 0
     const seatCurve = 1 - ramp(y, -0.048, 0.06)
     const taper = seat ? ramp(y, -0.109, -0.09) : ramp(y, 0.11, 0.142) * (1 - ramp(y, 0.51, 0.534))
     frame.slerpQuaternions(p.pelvisQ, p.chestQ, chest)
@@ -76,7 +79,7 @@ function trunk(cloth: Loft, p: Pose, wind: number, idle?: Idle) {
         if (z < 0) {
           const ridge = Math.abs(x) - 0.49 - 0.95 * (y - 0.35)
           r += blade * (0.011 / (1 + 36 * ridge * ridge) - 0.004 / (1 + 48 * x * x))
-        } else r += air * z * z * 0.00155
+        } else r += air * z * z * 0.00155 + shaping * z * (1 - 0.36 * x * x)
         r += bag * (wind * x * 0.0017 + x * z * 0.004)
       }
       r *= taper
@@ -213,6 +216,8 @@ export class Wardrobe {
   private readonly sleeves: Loft
   private readonly join: Yoke
   private readonly cuffs: Cuffs
+  private readonly cut: (fitted: boolean) => void
+  private character: Character = 'man'
 
   private knitBody(guest: boolean) {
     return new Loft(
@@ -476,7 +481,14 @@ export class Wardrobe {
     this.join = new Yoke(this.sweater)
     this.cuffs = new Cuffs(this.group)
     this.sleeves = this.knitSleeves()
+    this.cut = tailoring(this.sweater, this.sleeves, this.arms, this.legs)
     this.wear()
+  }
+
+  setCharacter(character: Character) {
+    if (this.character === character) return
+    this.character = character
+    this.cut(character === 'woman')
   }
 
   wear({ top, trousers }: Outfit = teamKit) {
@@ -497,7 +509,7 @@ export class Wardrobe {
   update(p: Pose, time: number, forearmAxes: readonly T.Vector3[]) {
     const gust = Math.sin(time * 2.73 + p.pelvis.y * 3) * 0.63 + Math.sin(time * 5.18 + p.pelvis.x * 7) * 0.37
     this.idle.update(p, time)
-    trunk(this.sweater, p, gust, this.idle)
+    trunk(this.sweater, p, gust, this.idle, this.character === 'woman')
     trunk(this.seat, p, 0)
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1

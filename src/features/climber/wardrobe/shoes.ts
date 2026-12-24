@@ -170,7 +170,7 @@ export class Shoes {
       dy = foot.end.y - foot.tip.y,
       dz = foot.end.z - foot.tip.z
     const span = Math.hypot(dx, dz)
-    const pitch = foot.contact ? 0 : T.MathUtils.clamp(neutral - Math.atan2(dy, span), -0.1, 0.1)
+    const pitch = T.MathUtils.clamp(neutral - Math.atan2(dy, span), -0.9, foot.contact ? 0 : 0.1)
     const c = Math.cos(pitch),
       s = Math.sin(pitch)
     shoe.position.copy(foot.tip)
