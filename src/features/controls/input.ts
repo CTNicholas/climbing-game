@@ -23,7 +23,6 @@ export class Input {
   onGear?: (action: GearAction, hand?: 0 | 1) => { ok: boolean; message: string }
   private dialog = document.querySelector('dialog')!
   private help = element('help')
-  private rest = element('rest')
   private hint = element('hint')
   private readout = element('readout')
   private notice = element('notice')
@@ -117,6 +116,7 @@ export class Input {
     window.onkeyup = (e) => {
       if (e.code === 'KeyF' && this.key.has(e.code) && !this.paused && !this.rig.free) this.game.push()
       this.key.delete(e.code)
+      if (e.code === 'KeyE') this.game.setRelaxing(false)
       if (e.code === 'ShiftLeft' && this.shiftTap) {
         this.shiftTap = false
         if (!this.active && !this.paused && !this.rig.free && !this.rig.scoping) this.back(true)
@@ -143,11 +143,6 @@ export class Input {
       this.sound.pause(this.paused)
     }
     this.help.onclick = () => this.menu()
-    this.rest.onclick = () => {
-      this.sound.unlock()
-      this.canvas.focus()
-      this.toggleRest()
-    }
     element('back').onclick = () => this.menu()
     element('roam').onclick = () => {
       this.menu()
@@ -182,9 +177,11 @@ export class Input {
     this.sound.mute(this.muted)
     element('audio').textContent = this.muted ? 'Sound off' : 'Sound on'
   }
-  private toggleRest() {
-    if (this.paused || this.rig.free || !this.game.setRelaxing(!this.game.relaxing)) return
+  private settle() {
+    if (!this.game.canRelax) return
     this.clear()
+    this.key.add('KeyE')
+    this.game.setRelaxing(true)
     this.interacted = true
     this.noticeUntil = 0
   }
@@ -217,6 +214,7 @@ export class Input {
     this.pad.reset()
     this.rig.locked = this.rig.scoping = false
     this.game.charging = false
+    this.game.setRelaxing(false)
     this.steering.cancel()
     this.selection.hidden = true
     this.marks.clear()
@@ -364,7 +362,7 @@ export class Input {
     if (e.code === 'KeyP') return this.toggleCamera()
     if (e.code === 'KeyM') return this.toggleSound()
     if (this.rig.free) return
-    if (e.code === 'KeyE') return this.toggleRest()
+    if (e.code === 'KeyE') return this.settle()
     const id = bindings.indexOf(e.code) as Limb | -1
     if (e.code === 'KeyR') {
       this.reset()
@@ -595,6 +593,17 @@ export class Input {
       return
     }
     if (!x && !y) this.neutral()
+    if (
+      has('KeyE') &&
+      !x &&
+      !y &&
+      !this.active &&
+      !this.game.charging &&
+      !this.game.lean.lengthSq() &&
+      this.game.moving === null &&
+      this.steering.manual === null
+    )
+      this.game.setRelaxing(true)
     if (this.key.has('Space') || this.pad.selecting) {
       this.waitFor = 'neutral'
       return
@@ -619,15 +628,9 @@ export class Input {
     if (i !== null && this.armed && !this.pointing) this.rig.locked = this.pointing = true
   }
   draw() {
-    const { status, time, relaxing } = this.game
+    const { status, time } = this.game
     this.developer?.update(this.game.pose)
     const ready = status !== 'sent' && status !== 'resting' && !this.paused && !this.rig.free
-    const showRest = ready && this.game.canRelax
-    if (this.rest.hidden === showRest) this.rest.hidden = !showRest
-    if (this.rest.hasAttribute('data-resting') !== relaxing) {
-      this.rest.toggleAttribute('data-resting', relaxing)
-      this.rest.firstElementChild!.textContent = relaxing ? 'Climb' : 'Rest'
-    }
     if (ready) this.marks.draw(this.game, this.rig)
     else this.marks.clear()
     this.notice.classList.toggle(

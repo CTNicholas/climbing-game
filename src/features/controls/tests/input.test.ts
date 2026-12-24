@@ -170,6 +170,46 @@ function onWall(wall = rock) {
   return { dom, canvas, input, game, rig, tick, at }
 }
 
+test('the climber rests only while E is held, settling again after a move and letting go when focus is lost', () => {
+  const { dom, game, input, tick } = onWall(copperRift())
+  const down = (code: string) => fireEvent.keyDown(document, { code })
+  const up = (code: string) => fireEvent.keyUp(document, { code })
+  assert.equal(document.getElementById('rest'), null)
+  down('KeyE')
+  tick(60)
+  assert.ok(game.relaxing)
+  up('KeyE')
+  assert.equal(game.relaxing, false)
+
+  down('KeyW')
+  tick(30)
+  assert.notEqual(input.steering.live, null)
+  down('KeyE')
+  tick(90)
+  assert.ok(game.relaxing && input.steering.live === null && !game.moves)
+
+  down('KeyA')
+  tick(20)
+  assert.ok(!game.relaxing && input.steering.live !== null)
+  up('KeyA')
+  tick(20)
+  assert.ok(!game.relaxing && input.steering.live !== null)
+  down('Escape')
+  up('Escape')
+  up('KeyE')
+  tick(90)
+
+  down('ArrowLeft')
+  down('KeyE')
+  tick(5)
+  assert.equal(game.relaxing, true)
+  fireEvent.blur(window)
+  assert.equal(game.relaxing, false)
+  tick(60)
+  assert.equal(game.relaxing, false)
+  dom.window.close()
+})
+
 test('selecting the opposite hand or scrolling with Space passes a cam once without placing it', () => {
   const { dom, game, tick, canvas, input } = onWall(copperRift())
   const press = (code: string) => {
