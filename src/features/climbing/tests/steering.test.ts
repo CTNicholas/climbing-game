@@ -4,7 +4,7 @@ import { lower, upper } from '../anatomy'
 import { Climb, step, type Feedback } from '../climb'
 import { Belay } from '../../rope'
 import { Steering } from '../steering'
-import { rock, splitPillar, station, stationFor } from '../../../../tests/granite'
+import { rock, splitPillar, stationFor } from '../../../../tests/granite'
 
 function start(feedback?: Feedback, wall = rock) {
   const game = new Climb(wall, new Belay(wall.height, stationFor(wall)), feedback)
@@ -445,7 +445,7 @@ test('a one-bar palm survives cancel and undo but cannot take a rope rest or arr
     assert.ok(limbs[0].tip.equals(blank.point) && limbs[0].contact && limbs[0].grip === 'smear')
   }
   touch()
-  assert.equal(game.sit(station), false)
+  assert.equal(game.sit(limbs[1].tip.clone()), false)
   input.select(0)
   input.point(original)
   run(28)

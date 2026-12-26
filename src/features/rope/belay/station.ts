@@ -10,11 +10,29 @@ const tape = 0xd79a39,
   selvedge = 0xf2cc84
 const up = new T.Vector3(0, 1, 0)
 
-export function station(height: RockHeight, master: T.Vector3) {
+export function lowerStation(height: RockHeight): T.Vector3 {
+  const x = -0.49,
+    y = -0.64
+  return new T.Vector3(x, y, height(x, y) + 0.22)
+}
+
+export function finishPitons(height: RockHeight): T.Vector3[] {
+  return [-0.875, 0.345].map((x) => {
+    const y = 4.61
+    const z = Math.max(height(x, y) + 0.12, height(x, y + 0.18) + 0.066)
+    return new T.Vector3(x, y, z)
+  })
+}
+
+export function station(
+  height: RockHeight,
+  master: T.Vector3,
+  pitons: readonly T.Vector3[] = finishPitons(height),
+) {
   const hardware: T.BufferGeometry[] = [],
     textile: T.BufferGeometry[] = []
   const group = new T.Group()
-  group.name = 'Two-bolt top station'
+  group.name = 'Lower belay and summit pitons'
 
   function part(g: T.BufferGeometry, tint: number, batch = hardware) {
     const color = new T.Color(tint)
@@ -32,7 +50,7 @@ export function station(height: RockHeight, master: T.Vector3) {
     part(g.translate(mid.x, mid.y, mid.z), tint)
   }
 
-  function locker(a: T.Vector3, b: T.Vector3, across: T.Vector3) {
+  function locker(a: T.Vector3, b: T.Vector3, across: T.Vector3, tint = silver) {
     const along = b.clone().sub(a)
     const side = across.clone().projectOnPlane(along).normalize()
     const at = (u: number, t: number) => a.clone().addScaledVector(along, t).addScaledVector(side, u)
@@ -48,7 +66,7 @@ export function station(height: RockHeight, master: T.Vector3) {
       at(0.014, 0.94),
       at(0.018, 0.77),
     ])
-    part(new T.TubeGeometry(curve, 36, 0.0055, 9), silver)
+    part(new T.TubeGeometry(curve, 36, 0.0055, 9), tint)
     const gate = (t: number) => at(0.0225 - 0.006 * t, t)
     pin(gate(0.22), gate(0.8), 0.0048, steel)
     pin(gate(0.31), gate(0.61), 0.0074, bright)
@@ -140,6 +158,18 @@ export function station(height: RockHeight, master: T.Vector3) {
   pin(at(0, 0.009, 0.012), at(0, 0.009, 0.015), 0.017, steel, 18)
   pin(at(0.002, 0.008, 0.015), at(0.002, 0.008, 0.018), 0.005, bright, 6)
   pin(at(-0.014, 0.001, -0.013), at(-0.025, 0.024, -0.013), 0.005, gunmetal)
+
+  for (const { x, y, z } of pitons) {
+    const end = z - 0.046
+    const depth = end - height(x, y + 0.18) + 0.034
+    const blade = new T.BoxGeometry(0.032, 0.009, depth)
+    part(blade.translate(x, y + 0.18, end - depth / 2), gunmetal)
+    const eye = new T.TorusGeometry(0.017, 0.005, 10, 26)
+    part(eye.translate(x, y + 0.164, end - 0.004), steel)
+    const rail = new T.Vector3(x, y + 0.088, z - 0.014)
+    sling(rail, new T.Vector3(x, y + 0.147, end - 0.004))
+    locker(new T.Vector3(x, y - 0.0115, z), rail, new T.Vector3(Math.sign(x), 0, 0.45), 0xf59921)
+  }
 
   function batch(parts: T.BufferGeometry[], name: string, metalness: number, roughness: number) {
     const mat = new T.MeshStandardMaterial({ vertexColors: true, metalness, roughness, side: T.DoubleSide })

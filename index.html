@@ -12,7 +12,7 @@
     <main>
       <canvas
         id="view"
-        aria-label="Above the Merced climbing game. Steer a limb with WASD and tap Space or click to grip, or drag a hand or foot. Press H for controls."
+        aria-label="Above the Merced climbing game. Steer a limb with WASD and tap Space or click to grip, or drag a hand or foot. Clip the top piton with G. Press H for controls."
         tabindex="0"
       ></canvas>
       <div id="hold-quality" role="img" aria-label="Hold quality" hidden>
@@ -22,7 +22,8 @@
       <div id="readout" role="status" hidden><strong></strong><span></span></div>
       <div id="notice" class="fade" role="status"></div>
       <div id="hint" hidden>
-        WASD to reach <span>·</span> Space or click to grip <span>·</span> H for help &amp; invites
+        WASD to reach <span>·</span> Space or click to grip <span>·</span> G to clip the top piton
+        <span>·</span> H for help
       </div>
       <button id="help" type="button" aria-label="Pause and show controls" title="Controls (H)" hidden>
         ?
@@ -111,9 +112,7 @@
       <dialog aria-labelledby="route">
         <p class="eyebrow">Above the Merced</p>
         <h1 id="route">Copper Rift</h1>
-        <p class="objective">
-          Follow the small granite edges. Get both hands on the ledge beside the upper anchor.
-        </p>
+        <p class="objective">Climb above the lower anchor and clip the piton at the top with G or D-pad ↑.</p>
         <dl id="keys">
           <div>
             <dt>Reach · grip</dt>
@@ -148,8 +147,8 @@
             <dd>Hold <kbd>E</kbd> · <kbd>Q</kbd></dd>
           </div>
           <div>
-            <dt>Shift weight · push</dt>
-            <dd>Arrows · hold &amp; release <kbd>F</kbd></dd>
+            <dt>Push off</dt>
+            <dd>Hold &amp; release <kbd>F</kbd></dd>
           </div>
           <div>
             <dt>Draw cam · place · clip</dt>
@@ -215,9 +214,8 @@
           </div>
         </dl>
         <p class="tip">
-          One bar means a poor hold, two mean medium and three mean good. Even smooth rock gives a weak grip.
-          Rest on solid feet to recover. To rest on the rope, place a cam in a crack and clip above your
-          harness.
+          One bar means a poor hold, two mean medium and three mean good. Clip a cam to protect a fall, or
+          clip above your harness to rest. If you fall without a clip, press R or Back to reset.
         </p>
         <section id="team" aria-label="Rope team" hidden>
           <div>

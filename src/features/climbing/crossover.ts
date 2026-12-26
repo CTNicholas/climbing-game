@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { clamp, mix, ramp } from '../../core/math'
 import { side, type Chain, type Limb, type Pose } from '../../core/rig'
+import { between } from './mobility'
 
 const { abs, exp, max, min, sqrt } = Math
 const shoeRoom = 0.12
@@ -8,29 +9,12 @@ const legRoom = 0.135
 const stepOver = 0.12
 const heelSwing = 0.143
 const u = new Vector3(),
-  v = new Vector3(),
-  w = new Vector3(),
   heel = new Vector3()
-
-function between(a: Vector3, b: Vector3, c: Vector3, d: Vector3) {
-  u.subVectors(b, a)
-  v.subVectors(d, c)
-  w.subVectors(a, c)
-  const uu = max(1e-9, u.lengthSq()),
-    vv = max(1e-9, v.lengthSq()),
-    uv = u.dot(v),
-    uw = u.dot(w),
-    vw = v.dot(w)
-  const det = uu * vv - uv * uv
-  let s = det > 1e-9 ? clamp((uv * vw - uw * vv) / det) : 0
-  const t = clamp((uv * s + vw) / vv)
-  s = clamp((uv * t - uw) / uu)
-  return w.addScaledVector(u, s).addScaledVector(v, -t).length()
-}
 
 export class Crossover {
   front: Limb | null = null
   amount = 0
+  parallel = 0
   private abreast = 0
   private wary = 0
   private uncross = 0
@@ -60,6 +44,16 @@ export class Crossover {
     this.uncross = dt ? mix(this.uncross, uncross, 1 - exp(-dt * 8)) : 0
     const abreast = this.pose.falling ? 0 : level(apart, right.tip.y - left.tip.y)
     this.abreast = dt ? mix(this.abreast, abreast, 1 - exp(-dt * 12)) : abreast
+    const offset = (left.tip.x + right.tip.x) * 0.5 - this.pose.pelvis.x
+    const paired =
+      left.contact && right.contact && left.grip !== 'smear' && right.grip !== 'smear' && apart > 0
+        ? abreast *
+          ramp(0.14, 0.045, abs(left.tip.y - right.tip.y)) *
+          ramp(0.085, 0.04, abs(left.tip.z - right.tip.z))
+        : 0
+    const turn = Math.sign(offset) * ramp(0.025, 0.085, abs(offset)) * paired
+    this.parallel = dt ? mix(this.parallel, turn, 1 - exp(-dt * 7)) : turn
+    if (abs(this.parallel) < 0.001) this.parallel = 0
   }
 
   turn(i: Limb) {
@@ -68,7 +62,8 @@ export class Crossover {
 
   makeRoom(i: Limb, turn: number, abreast = this.abreast) {
     const s = side(i)
-    return s * max(s * turn, mix(-heelSwing, 0.01, abreast))
+    const straight = s * max(s * turn, mix(-heelSwing, 0.01, abreast))
+    return mix(straight, -0.088 * Math.sign(this.parallel) + 0.004 * s, abs(this.parallel))
   }
 
   beside(i: Limb, x: number) {
@@ -84,6 +79,11 @@ export class Crossover {
 
   headroom(i: Limb, x: number) {
     return this.raised[i - 2] * ramp(0.12, 0.04, abs(x - this.spots[i - 2].x))
+  }
+
+  reserve(i: Limb, at: Vector3) {
+    this.spots[i - 2].copy(at)
+    this.raised[i - 2] = 0.36
   }
 
   settle(i: Limb, over: number, dt: number) {
@@ -112,8 +112,10 @@ export class Crossover {
   over(i: Limb, x: number, y: number, landing = false) {
     const other = this.pose.limbs[5 - i]
     if (this.front !== i || !other.contact) return -Infinity
-    if (landing) return cover(other.tip, other.end, x, y, shoeRoom - 0.015, 0)
-    return max(cover(other.tip, other.end, x, y, legRoom), cover(other.end, other.bend, x, y, legRoom))
+    const shoe = cover(other.tip, other.end, x, y, shoeRoom - 0.015, 0)
+    return landing
+      ? shoe
+      : max(shoe, cover(other.tip, other.end, x, y, legRoom), cover(other.end, other.bend, x, y, legRoom))
   }
 
   through(i: Limb, tip: Vector3, velocity: Vector3) {
@@ -130,7 +132,8 @@ export class Crossover {
   crowding(leg: Chain, knee: Vector3, i: Limb) {
     const behind = max(0, min(leg.root.z, leg.end.z) + 0.02 - knee.z)
     const tucked = 9 * this.abreast * behind ** 2
-    if (!this.wary) return tucked
+    const wary = max(this.wary, abs(this.parallel))
+    if (!wary) return tucked
     const other = this.pose.limbs[5 - i]
     this.thigh.lerpVectors(leg.root, knee, 0.45)
     this.otherThigh.lerpVectors(other.root, other.bend, 0.45)
@@ -141,7 +144,7 @@ export class Crossover {
       between(this.thigh, knee, this.otherThigh, other.bend),
     )
     const inward = this.uncross * max(0, 0.1 - side(i) * (knee.x - leg.root.x))
-    return tucked + 1.8 * inward + 9 * min(1, 2 * this.wary) * max(0, legRoom + 0.02 - gap) ** 2
+    return tucked + 1.8 * inward + 9 * min(1, 2 * wary) * max(0, legRoom + 0.02 - gap) ** 2
   }
 
   aim(i: Limb, pole: Vector3, high: number) {
@@ -149,10 +152,13 @@ export class Crossover {
     const { root, tip } = this.pose.limbs[i]
     const reaching = max(0.8 * ramp(0.1, 0.34, s * (root.x - tip.x)), 0.35 * this.abreast)
     const k = max(reaching, i === this.front ? this.amount : 0)
-    if (!k) return
-    pole.x = mix(pole.x, -s * 0.2, k)
-    pole.y = mix(pole.y, 0.1 + 0.9 * high, k)
-    pole.z = mix(pole.z, 0.95, k)
+    pole.x = mix(pole.x, s * 0.52, k)
+    pole.y = mix(pole.y, 0.56 + 0.47 * high, k)
+    pole.z = mix(pole.z, 0.24, k)
+    if (s * this.parallel < 0) {
+      const turn = Math.PI * ramp(0.08, 0.96, abs(this.parallel))
+      pole.set(s * Math.cos(turn), 0.25, 0.18 + Math.sin(turn))
+    }
   }
 }
 
@@ -163,7 +169,15 @@ function level(gap: number, rise: number) {
 function cover(from: Vector3, to: Vector3, x: number, y: number, room: number, sink = 0.03) {
   const dx = to.x - from.x,
     dy = to.y - from.y
-  const t = clamp(((x - from.x) * dx + (y - from.y) * dy) / max(1e-9, dx * dx + dy * dy))
+  const length = max(1e-9, dx * dx + dy * dy)
+  let t = ((x - from.x) * dx + (y - from.y) * dy) / length
+  if (!sink) {
+    const dz = to.z - from.z
+    const width = room ** 2 - (x - from.x - t * dx) ** 2 - (y - from.y - t * dy) ** 2
+    if (width <= 0) return -Infinity
+    t += dz * sqrt(width / (length * (length + dz * dz)))
+  }
+  t = clamp(t)
   const off = (x - from.x - t * dx) ** 2 + (y - from.y - t * dy) ** 2
   return off < room ** 2 ? mix(from.z, to.z, t) + sqrt(room ** 2 - off) - sink : -Infinity
 }

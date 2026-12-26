@@ -4,6 +4,7 @@ import { clamp, mix, ramp } from '../../core/math'
 import { type Contact } from '../rock'
 import { limbs, side, type Limb } from '../../core/rig'
 import { shoeSpeed } from './anatomy'
+import { matchFoot, occupiedToe } from './footwork'
 import { holdQuality } from './support'
 import { nearbyTouch } from './touch'
 
@@ -77,7 +78,7 @@ export class Steering {
   }
 
   select(i: Limb) {
-    if (this.game.status === 'sent') return
+    if (!this.game.canSteer) return
     const old = this.live
     if (old !== null && i !== old) this.game.place(old, true)
     this.choice = i
@@ -101,7 +102,7 @@ export class Steering {
       this.manual !== null ||
       game.moving !== null ||
       game.status !== 'climbing' ||
-      game.atBelay ||
+      game.summit ||
       !limbs.every((i) => game.pose.limbs[i].contact || i === game.trailing)
     )
       return false
@@ -110,7 +111,7 @@ export class Steering {
   }
 
   private begin() {
-    if (this.game.status === 'sent' || this.game.status === 'falling') return null
+    if (!this.game.canSteer) return null
     if (this.game.moving === null) this.game.lift(this.selected)
     return this.live
   }
@@ -149,6 +150,10 @@ export class Steering {
       if (Math.hypot(tip.x - lip.point.x, tip.y - lip.point.y) > 0.055) continue
       if (this.game.preview(i, lip) === 'good') return lip
     }
+  }
+
+  canAim(i: Limb, patch: Contact | null) {
+    return this.game.preview(i, patch) !== 'out' || !!(patch && occupiedToe(this.game, i, patch))
   }
 
   point(patch: Contact | null) {
@@ -208,6 +213,7 @@ export class Steering {
     if (i === null || this.game.drawing) return false
     const { target: to, old, replacing, hovering } = this.game.movements[i]!
     const tip = this.game.pose.limbs[i].tip
+    if (to && !sameSpot(old, to) && matchFoot(this.game, i, to)) return this.commit(i)
     if (
       !to ||
       this.game.preview(i, to) === 'out' ||

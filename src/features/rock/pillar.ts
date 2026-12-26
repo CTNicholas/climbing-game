@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three'
 import { mix } from '../../core/math'
+import { seamRelief } from './seam'
 
 const width = 601,
   rows = 901,
@@ -56,5 +57,5 @@ export function bakedGranite(bytes: Uint8Array, face: BakedFace) {
     const b = mix(data[n + width], data[n + width + 1], u - i)
     return mix(a, b, v - j) * scale
   }
-  return { face, blade, lift }
+  return { face, blade, lift: face === 'seam' ? seamRelief(lift) : lift }
 }

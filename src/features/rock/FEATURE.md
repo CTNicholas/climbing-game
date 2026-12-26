@@ -15,7 +15,7 @@ The harder faces each load their own relief and matching mineral map. Their hold
 - Switchback crosses one sloping sheet. The smooth band above the right middle stance offers no usable lip. Follow the break down and right, then climb back left above it. The second line stays on the western slope.
 - Pale Glass has little relief between staggered crimps. Move left around the bare section and reuse the handholds for the feet.
 - Black Book forms an inside corner. Thin flakes lead diagonally left out of it. The opposite bank has its own sequence of broken edges.
-- Golden Seam separates broad, nearly blank sheets of pale granite. Where the lips oppose each other, the opening takes a jam or a cam. The silver-grey and honey-coloured rock, dark runoff and small patches of lichen stay in place as the light moves. The upper slabs are almost bare; moss and grass collect in the more sheltered breaks below.
+- Golden Seam separates broad, nearly blank sheets of pale granite. Where the lips oppose each other, the opening takes a jam or a cam. On the thin diagonal holds the mesh builder averages samples along the rim. On the left crack it follows the sloping bank up to the ledge, keeping the inner edge of the bevel fixed so the slot still takes a hand, a shoe and a cam. This smooths the centimetre steps without flattening the holds. The silver-grey and honey-coloured rock, dark runoff and small patches of lichen stay in place as the light moves. The upper slabs are almost bare; moss and grass collect in the more sheltered breaks below.
 
 Sunward Flake is the original slab with sharp shelves, a curling flake and a horizontal cam slot. Split Pillar has a deep cleft, an overhanging blade and two climbing lines over uneven granite. The blade and smaller wedges have sides, backs and undercuts. Look up from below to see daylight through the breaks. Only this face loads `public/stone/pillar.bin`, the Blender bake of the blade and the broad relief from two rock scans.
 
@@ -51,7 +51,7 @@ The [offline pitch generator](../../../README.md#generating-pitches) combines a 
 - `src/features/rock/pillar.ts`: Decode the chosen Blender depth field and closed rock pieces.
 - `src/features/rock/plates.ts`: Build the chipped wedges, small flakes and mineral knobs on each baked face.
 - `src/features/rock/rift-light.ts`: Shade mineral grain, sheltered growth, iron deposits and reflected light on weathered faces.
-- `src/features/rock/seam.ts`: Set the few jams, edges and broken plates beside the bare sheets of Golden Seam.
+- `src/features/rock/seam.ts`: Smooth the thin diagonal rims and left crack lip at load time and place the small edges and plate on Golden Seam.
 - `src/features/rock/seam-light.ts`: Shade the pale granite, honey weathering, dark runoff and sparse growth on Golden Seam.
 - `src/features/rock/shelves.ts`: Form small broken lips, plates and crystal clusters in the contact surface.
 - `src/features/rock/stone.ts`: Shade the granite and update localized chalk and falling particles.
@@ -66,7 +66,7 @@ The [offline pitch generator](../../../README.md#generating-pitches) combines a 
 - `src/features/rock/tests/pillar.test.ts`: Verify sharp corners, continuous slopes, solid wedges, relief, air gaps, underside hits and exact contact depth.
 - `src/features/rock/tests/rift.test.ts`: Check the fin, closed slabs, exposed sides, worn rims and purchase on both lines.
 - `src/features/rock/tests/rock.test.ts`: Check grip quality, shelf sharpness, continuous rims and agreement with visible ray hits.
-- `src/features/rock/tests/seam.test.ts`: Check the leaning crack, blank sheets, closed roof and scarcity of good holds.
+- `src/features/rock/tests/seam.test.ts`: Check the leaning crack, blank sheets, closed roof, sparse holds and continuous diagonal rims.
 - `src/features/rock/tests/seam-light.test.ts`: Check that only Golden Seam gets the pale finish, without extra textures or materials.
 - `src/features/rock/tests/sundial.test.ts`: Measure undercuts, grip density, chimney cross sections and the Needle Gate crux.
 - `src/features/rock/tests/switchback.test.ts`: Verify a continuous slope with a blank centre and a usable way around it.

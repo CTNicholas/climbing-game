@@ -71,7 +71,7 @@ export class Input {
       !this.rig.scoping &&
       !this.rig.firstPerson &&
       this.game.moving === null &&
-      (this.game.status === 'climbing' || this.game.status === 'caught') &&
+      this.game.canSteer &&
       overClimber(this.game.pose, this.rig.camera, this.cursor)
     )
   }
@@ -233,10 +233,12 @@ export class Input {
   private device(pad: boolean) {
     if (this.padMode === pad) return
     this.padMode = pad
+    this.message = 'device'
     element('keys').hidden = pad
     element('buttons').hidden = !pad
   }
   private choose(i: Limb, source: 'keys' | 'grab' | 'pad' = 'keys') {
+    if (!this.game.canSteer) return
     this.spaceGrip = null
     const draw = this.game.drawing
     if (draw) {
@@ -304,6 +306,7 @@ export class Input {
     this.interacted = true
   }
   private gear(action: GearAction) {
+    if (!this.game.canSteer && this.game.status !== 'resting') return
     const hand = this.steering.manual
     const result = this.onGear?.(action, hand === 0 || hand === 1 ? hand : undefined)
     if (!result) return
@@ -353,8 +356,8 @@ export class Input {
       else this.menu()
       return
     }
-    if (this.paused) return
-    if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
+    if (this.paused || e.code.startsWith('Arrow')) return
+    if (e.code === 'Space' || e.code === 'Tab') e.preventDefault()
     if (e.repeat) return
     this.device(false)
     this.key.add(e.code)
@@ -363,25 +366,24 @@ export class Input {
     if (e.code === 'KeyM') return this.toggleSound()
     if (this.rig.free) return
     if (e.code === 'KeyE') return this.settle()
-    const id = bindings.indexOf(e.code) as Limb | -1
-    if (e.code === 'KeyR') {
-      this.reset()
-    } else if (e.code === 'KeyG' || e.code === 'KeyT' || e.code === 'KeyB') {
-      this.gear(e.code === 'KeyG' ? 'place' : e.code === 'KeyT' ? 'rest' : 'clean')
-    } else if (this.game.status === 'resting') {
+    if (e.code === 'KeyR') return this.reset()
+    if (e.code === 'KeyG' || e.code === 'KeyT' || e.code === 'KeyB')
+      return this.gear(e.code === 'KeyG' ? 'place' : e.code === 'KeyT' ? 'rest' : 'clean')
+    if (!this.active && (e.code === 'KeyV' || e.code === 'KeyC')) {
+      this.rig.locked = false
       if (e.code === 'KeyV') this.rig.pov(this.game.pose)
-      if (e.code === 'KeyC') this.rig.front()
-    } else if (e.code === 'KeyX') {
+      else this.rig.front()
+      return
+    }
+    if (!this.game.canSteer) return
+    if (e.code === 'KeyX') {
       this.clear()
       this.game.letGo()
     } else if (e.code === 'KeyF') {
       this.game.charging = true
     } else if (!this.active) {
-      if (e.code === 'ShiftLeft')
-        this.shiftTap = !this.rig.scoping && !this.key.has('Space') && this.game.status !== 'sent'
-      if (e.code === 'KeyV' || e.code === 'KeyC') this.rig.locked = false
-      if (e.code === 'KeyV') this.rig.pov(this.game.pose)
-      if (e.code === 'KeyC') this.rig.front()
+      const id = bindings.indexOf(e.code) as Limb | -1
+      if (e.code === 'ShiftLeft') this.shiftTap = !this.rig.scoping && !this.key.has('Space')
       if (e.code === 'KeyQ') this.game.shakeOut()
       if (e.code === 'Space') {
         this.wheelTime = -1
@@ -452,8 +454,7 @@ export class Input {
     this.touch = null
     if (this.rig.free) this.active = 'turn'
     else if (this.rig.scoping || e.altKey) this.active = 'look'
-    else if (this.game.status === 'sent' || this.game.status === 'resting')
-      this.active = e.button === 2 ? 'turn' : 'look'
+    else if (!this.game.canSteer) this.active = e.button === 2 ? 'turn' : 'look'
     else if (e.button === 2) this.active = 'back'
     else if (e.shiftKey) this.active = 'lean'
     else if (this.pointing || this.steering.live !== null) this.active = 'grip'
@@ -466,7 +467,7 @@ export class Input {
   private follow() {
     const i = this.steering.selected
     const patch = this.target(i)
-    if (!this.pointing && this.active !== 'limb' && this.game.preview(i, patch) === 'out') return
+    if (!this.pointing && this.active !== 'limb' && !this.steering.canAim(i, patch)) return
     this.rig.locked = this.pointing = this.steering.point(patch)
   }
   private move(e: PointerEvent) {
@@ -550,7 +551,7 @@ export class Input {
       return
     }
     if (pad.gear) return this.gear(pad.gear)
-    if (this.game.status === 'resting') return
+    if (!this.game.canSteer) return
     if (pad.pick !== null) this.choose(pad.pick, 'pad')
     if (pad.grip) this.finish()
     if (pad.rest) this.game.shakeOut()
@@ -579,10 +580,8 @@ export class Input {
     }
     if (this.game.status === 'falling' && (this.armed || this.rig.locked)) this.clear()
     this.rig.scoping = this.key.has('Tab') || this.pad.scope
-    if (this.game.status === 'resting') return
-    if (this.active !== 'lean') {
-      this.game.lean.set(has('ArrowRight') - has('ArrowLeft'), has('ArrowUp') - has('ArrowDown'))
-    }
+    if (!this.game.canSteer) return
+    if (this.active !== 'lean') this.game.lean.setScalar(0)
     if (this.active === 'back' || this.padBack) {
       this.backTime += dt
       if (this.backTime >= 0.6) {
@@ -628,14 +627,15 @@ export class Input {
     if (i !== null && this.armed && !this.pointing) this.rig.locked = this.pointing = true
   }
   draw() {
-    const { status, time } = this.game
+    const { status, time, needsReset } = this.game
     this.developer?.update(this.game.pose)
-    const ready = status !== 'sent' && status !== 'resting' && !this.paused && !this.rig.free
+    const ready = this.game.canSteer && !this.paused && !this.rig.free
     if (ready) this.marks.draw(this.game, this.rig)
     else this.marks.clear()
     this.notice.classList.toggle(
       'fade',
-      time >= this.noticeUntil || (!this.rig.free && (status === 'sent' || status === 'caught')),
+      time >= this.noticeUntil ||
+        (!this.rig.free && (status === 'sent' || status === 'caught' || needsReset)),
     )
     const i = this.steering.live
     const choosing =
@@ -651,23 +651,32 @@ export class Input {
     const fade = choosing || this.interacted || time > 6.8 || status !== 'climbing'
     this.hint.classList.toggle('fade', fade)
     this.help.classList.toggle('fade', fade)
-    const msg = this.rig.free
-      ? ''
-      : status === 'sent'
-        ? 'sent'
-        : status === 'caught' && i === null
-          ? 'caught'
-          : ''
+    let msg = ''
+    if (!this.rig.free) {
+      if (needsReset) msg = 'reset'
+      else if (status === 'sent') msg = 'sent'
+      else if (status === 'caught' && i === null) msg = 'caught'
+      else if (ready && time >= this.noticeUntil && this.game.summit) msg = 'clip'
+    }
     if (this.message !== msg) {
       this.message = msg
       this.readout.hidden = !msg
-      this.readout.firstElementChild!.textContent =
-        msg === 'sent' ? 'Belay reached' : msg === 'caught' ? 'On the rope' : ''
+      const title = this.readout.firstElementChild!
+      const detail = this.readout.lastElementChild!
       const reset = this.padMode ? 'Back' : 'R'
-      this.readout.lastElementChild!.textContent =
-        msg === 'sent'
-          ? `${this.game.moves} placements  ·  ${reset} to climb again`
-          : `Reach back to the rock or press ${reset} to retry`
+      if (msg === 'sent') {
+        title.textContent = 'Piton clipped'
+        detail.textContent = `${this.game.moves} placements  ·  ${reset} to climb again`
+      } else if (msg === 'reset') {
+        title.textContent = 'Off the wall'
+        detail.textContent = `${reset} to reset`
+      } else if (msg === 'caught') {
+        title.textContent = 'On the rope'
+        detail.textContent = `Reach back to the rock or press ${reset} to retry`
+      } else {
+        title.textContent = ''
+        detail.textContent = msg === 'clip' ? `${this.padMode ? 'D-pad ↑' : 'G'} to clip the piton` : ''
+      }
     }
   }
 }

@@ -255,6 +255,8 @@ test('skinned hands reach real rock without lengthening, including through the r
     sim.place(limb)
     run(40)
   }
+  assert.ok(sim.clipPiton())
+  run(45)
   assert.equal(sim.status, 'sent')
   sim.reset()
   run(45, true)

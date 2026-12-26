@@ -117,6 +117,7 @@ test('the developer clock changes the light live without advancing a frozen clim
       await key('`')
       assert.ok(await panel.isVisible())
       assert.equal(await clock.inputValue(), '1140')
+      await panel.getByText(/breaths\/min/).waitFor({ timeout: 2000 })
       assert.match(await panel.innerText(), /1[12] breaths\/min/)
       await shot(`${path}/clock`)
       const light = async (x = 0.58, y = 0.7) =>

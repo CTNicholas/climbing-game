@@ -14,13 +14,17 @@ This demo shows you how to implement a multiplayer climbing game builder with [L
 
 ### Info
 
+Lead up the wall from the anchor below you. The rope pays out as you climb. Keep a hand and a foot on the rock near the top, then press **G** or **D-pad up** to clip the summit piton with your other hand. The pitch ends when that hand reaches the carabiner.
+
 Press **C** to face the wall squarely. The first suggested limb is the left foot. Hold **W** to lift it, add **D** to move towards the crack, then stop. The shoe should already be there before you click. Change direction at any point before committing. Read the rock and the limb itself: there are no hold labels or targeting rings.
 
 After a hand or shoe grips, **one coral bar means poor, two yellow bars mean medium and three green bars mean good**. The bars fade within a second. Even on smooth stone, a flat palm or shoe can take a little weight. A palm can press against the rock but can't pull you in.
 
 Aim for the lip itself. When you place a hand or foot, it can catch a better edge within 30 screen pixels. It must be visible, reachable and on the same piece of rock. A close yellow edge beats a separate green one farther away. A quick press can also catch an edge the fingers just passed. A hovering shoe tilts slightly towards a good foothold without moving the toe.
 
-For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness. The shoe lifts to clear projecting rock as it moves sideways. In a wide, low stance the climber stands a little taller as both feet take weight.
+To match feet, place one toe on the other. Both shoes share the ledge if they fit, turning together when the ledge is off to one side. On a tiny foothold, the planted foot lifts as the new toe takes its place. Steer past the other shoe to cross legs instead.
+
+The hips ease towards a hold just beyond the normal stance. For a high step, open the knee out to the side. The shoe can reach a little higher on the raised side of the hips. Bring that foot across the body and it dips below the harness. The shoe lifts to clear projecting rock as it moves sideways. In a wide, low stance the climber stands a little taller as both feet take weight. Reach across with a hand and the shoulders turn to make space; the moving hand arcs around the other grip.
 
 If a lip is just out of reach, plant one shoe high on a solid edge and keep reaching up for about a second. With a secure supporting hand, the climber lifts the lower shoe and pushes up through the higher leg. Grip the lip, then find a new spot for the free foot. A quick reach leaves both shoes in place.
 
@@ -32,9 +36,10 @@ If a loaded limb starts shaking, shift your weight or find a better hold. A slip
 - **Grab anywhere on a hand or shoe.** The fingertips or toe keep their original offset from the cursor whether you drag or click twice.
 - **Hover over your climber** to reveal a warm outline where the body hides a hand or shoe. Grab the outline as you would a visible limb.
 - **Space + scroll** overrides the suggestion. Or hold **Space** and tap **W / D** for left / right hand, **A / S** for left / right foot. Release Space before steering. Choosing alone doesn't release a hold.
-- **Right-click or tap Left Shift** over a hand or foot to lift it straight off its hold. Away from the climber, either lifts the last placement. Move the pointer to adjust and tap Space or click to grip, or **tap either again** to return that limb to its previous hold. Escape keeps the newer hold. An ordinary reach still cancels in one tap. Hold the right button still for 0.6 seconds to let go, or press **X**. Re-grip from the rope or press **R** to reset.
+- **Right-click or tap Left Shift** over a hand or foot to lift it straight off its hold. Away from the climber, either lifts the last placement. Move the pointer to adjust and tap Space or click to grip, or **tap either again** to return that limb to its previous hold. Escape keeps the newer hold. An ordinary reach still cancels in one tap. Hold the right button still for 0.6 seconds to let go, or press **X**.
+- After a fall onto a clipped cam, reach back to the rock or reset. Without a clip, the attempt ends. Press **R** or controller **Back** to restart.
 - Hold **E** to settle your weight onto your feet. Good footing lets tired limbs recover faster and can save a slipping stance. Poor footing only buys time. Move or let go to resume. This works without a clip and cannot stop a fall once you are off the wall.
-- **Q** shakes out a hand in a balanced stance. **Arrow keys** or **Shift + drag** shift weight. Hold **F** to load the legs, then release to push.
+- **Q** shakes out a hand in a balanced stance. **Shift + drag** shifts weight manually. Hold **F** to load the legs, then release to push.
 - **Right-drag** or **IJKL** turns the camera. **C** recenters a turn, then toggles a straight-on view. Hold **Tab** to survey. **V** toggles eye view. The follow camera ignores small shifts of weight. Middle-click and plain scrolling have no camera action.
 - **P** or **Free camera** in the pause panel freezes your climber and lets you fly. **WASD** moves, **Q/E** descends/ascends, **Shift** speeds up and dragging turns the view. **P** or **Esc** returns to the climb.
 - **H** or **?** opens controls. **Esc** cancels an active reach or toggles pause. **M** toggles sound.
@@ -67,7 +72,7 @@ The [on-wall control notes](docs/superpowers/specs/2026-12-21-live-climbing-desi
 
 ### Cams and resting
 
-Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click or tap Left Shift to cancel. Press **G** again to clip the rope through the carabiner.
+Press **G** to draw one of five removable cams from the belt. A gold outline shows the open sections of crack that hand can reach. A fainter outline shows through your climber if they block the view. Aim with the mouse or **WASD**, then **click** or press **G** to place the cam. Right-click or tap Left Shift to cancel. Press **G** again to clip the rope through the carabiner. When the summit prompt appears, **G** clips the piton without using a cam.
 
 Choose a hand before drawing, or pass a drawn cam using **Space + W** for left, **Space + D** for right, **Space + scroll** or **RB / R1 + stick**. The hands trade the load when the supporting grip is secure and within reach. Keep at least one shoe planted. Not every crack is deep enough or has room for the carabiner.
 
@@ -77,7 +82,7 @@ On a controller use **D-pad up** to draw, the **left stick** to aim, **X / Squar
 
 ### Climb with a friend
 
-Open **H → Invite a friend → Copy link**. The default team colours are green for the host and rust for the guest. The link puts the guest on the same wall, opposite the host's starting position. One rope runs from harness to harness through the clipped gear and upper station. Each end feels a portion of the other player's load.
+Open **H → Invite a friend → Copy link**. The default team colours are green for the host and rust for the guest. The link puts the guest on the same wall, opposite the host's starting position. One rope runs from harness to harness through the clipped gear and lower station. Each end feels a portion of the other player's load. Both climbers can finish and restart independently.
 
 Restart resets only your climb. Pausing or flying doesn't pause your friend. When a connected player switches tabs, their climber, gear and rope stay visible. If updates stop for a second, the rope stops pulling on their partner until fresh movement data arrives. **Leave team** frees the guest seat or, for the host, closes the invite.
 
@@ -131,9 +136,9 @@ The [rope team playtest](docs/rope-team-verification.md) covers automatic framin
 
 The [motion clip](evidence/motion/shoulders.mp4) shows a [missed grip](evidence/motion/arm-turned.jpg), the return to the wall and a [high step](evidence/motion/arm-high-step.jpg). The shoulder settles back as the arm drops, and the wrist follows the forearm. Near the top of a step, the hips lift and tilt slightly. From the starting stance this adds about 3.8 cm to the left shoe's reach without lengthening the leg.
 
-The full playthrough uses scripted mouse and keyboard input in Chrome at 1440 × 900. Before clicking to grip, **W** lifted the left shoe 21.5 cm and **S** reversed it. A right click returned it to its original hold. In a separate test the rope caught the climber after a 1.21 m drop, and the right hand regained a hold without resetting.
+The archived playthrough below predates lead climbing. The current Chrome test uses scripted mouse and keyboard input at 1440 × 900 to check foot steering, a manual reset after an unprotected fall and a return to the wall after a cam catch.
 
-The first ascent used **Space** to choose each limb, mouse movement to steer and a click to grip. After an in-game reset, the second used direct drag and release. Both finished with 32 placements and zero falls. The video ends at the first finish; the log covers both.
+The first ascent uses **Space** to choose each limb, mouse movement to steer and a click to grip. After an in-game reset, the second uses direct drag and release. Both require a final **G** to clip the summit piton after 32 placements.
 
 [Playthrough with sound](evidence/motion/playthrough.mp4) · [Wrist and cuff](evidence/motion/arm-grip.jpg) · [Foot steering](evidence/motion/before-grip.jpg) · [Move 24](evidence/motion/move-24.jpg) · [First finish](evidence/motion/finish-1.jpg) · [Second finish](evidence/motion/finish-2.jpg) · [Input and result log](evidence/motion/playtest.json)
 

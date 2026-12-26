@@ -155,7 +155,7 @@ test('wall rest ends on release or reset and cannot catch a fall or override a r
   assert.equal(climb.relaxing, false)
   run(climb, 180)
   assert.ok(climb.setRelaxing(true))
-  assert.ok(climb.sit(stationFor(rift)))
+  assert.ok(climb.sit(climb.pose.limbs[1].tip.clone()))
   assert.equal(climb.status, 'resting')
   assert.equal(climb.relaxing, false)
   assert.equal(climb.setRelaxing(true), false)

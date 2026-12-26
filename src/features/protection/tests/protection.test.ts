@@ -329,9 +329,25 @@ test('a loaded piece cannot be cleaned and the climber still gets caught on it',
   game.letGo()
   advance(1.5)
   assert.equal(game.status, 'caught')
+  assert.equal(game.needsReset, false)
   assert.ok(start - game.pose.pelvis.y < 0.55)
   assert.equal(gear.act('clean').ok, false)
   assert.equal(gear.sites.length, 1)
+  game.lift(1)
+  assert.equal(game.moving, 1)
+})
+
+test('a cam on the wall cannot protect a fall until the rope runs through it', () => {
+  const { game, gear, advance, place } = pitch()
+  assert.ok(place().ok)
+  advance()
+  assert.equal(gear.sites[0].clipped, false)
+  game.letGo()
+  advance(2)
+  assert.ok(game.needsReset)
+  assert.equal(gear.act('place').ok, false)
+  game.lift(1)
+  assert.equal(game.moving, null)
 })
 
 test('quick inputs during the clip animation preserve the original handhold on return', () => {

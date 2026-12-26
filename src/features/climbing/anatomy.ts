@@ -8,11 +8,13 @@ import { Crossover } from './crossover'
 import type { Edging } from './edging'
 import type { Support } from './support'
 import { Gaze } from './gaze'
+import { armCost, clearSleeve, crossedArms, crossTurn, kneeCost } from './mobility'
 
 const { cos, max, min, sin, sqrt } = Math
 export const upper = [0.311, 0.311, 0.437, 0.437]
 export const lower = [0.264, 0.264, 0.423, 0.423]
 export const reach = [0.572, 0.572, 0.856, 0.856]
+export const handSpan = 0.155
 export const shoeSpeed = 2.2
 const fastShoe = 2.6
 const folded = [0.161, 0.161, 0.287, 0.287]
@@ -28,8 +30,9 @@ const towards = new Vector3(),
   correction = new Vector3(),
   alongLimb = new Vector3()
 const palm = new Vector3(),
-  offset = new Vector3(),
-  handSpan = 0.155
+  offset = new Vector3()
+const back = new Vector3(),
+  sole = new Vector3()
 
 function elbowPole(side: number) {
   const cross = max(0, -axis.x * side)
@@ -84,7 +87,7 @@ export class Anatomy {
     )
   }
 
-  joint(i: Limb, tip: Vector3, out: Vector3, braced = false) {
+  joint(i: Limb, tip: Vector3, out: Vector3, braced = false, followElbow = false) {
     const a = this.pose.limbs[i]
     const s = side(i)
     if (i < 2) {
@@ -107,8 +110,13 @@ export class Anatomy {
       const dx = clamp((a.root.x - tip.x) * 1.42 + s * 0.19, -0.76, 0.76)
       palm.set(dx, -sqrt(1 - dx * dx), 0.51)
       offset.lerp(palm.normalize(), 0.38).normalize()
+      if (followElbow) {
+        palm.subVectors(a.bend, tip).normalize()
+        offset.lerp(palm, 0.78 * ramp(0.91, 0.48, offset.dot(palm))).normalize()
+      }
 
       let rise = braced ? 0.018 : 0.074
+      if (followElbow && !a.contact) rise -= 0.06 * ramp(0.045, 0.125, tip.z - this.h(tip.x, tip.y))
       offset.z = braced ? 0 : max(offset.z, rise / handSpan)
       offset.setLength(handSpan)
       for (let k = 0; k < 3; k++) {
@@ -136,7 +144,9 @@ export class Anatomy {
       const lift = this.heelLift[i - 2]
       const rise = lift ? heelRise * cos(lift) + heelSpan * sin(lift) : heelRise
       const span = this.shoeSpan(i)
-      const swing = lift ? 0.8 * span : 0.143
+      const width = Math.abs(a.root.x - tip.x)
+      const wide = ramp(0.43, 0.71, width) * ramp(-0.56, -0.24, tip.y - a.root.y)
+      const swing = lift ? 0.8 * span : max(0.143 - 0.088 * wide, width - 0.73)
       const pivot = 0.143 * this.stride.turn(i) * (this.stride.front === 2 ? -1 : 1)
       let turn = clamp((a.root.x - tip.x) * 0.265 - 0.008 * s + pivot, -min(0.143, swing), min(0.143, swing))
       turn = this.stride.makeRoom(i, turn)
@@ -217,19 +227,23 @@ export class Anatomy {
       0.15 * close * move +
       0.17 * max(elbowRoom(l, p.pelvis, -1), elbowRoom(r, p.pelvis, 1))
     const twist = clamp(0.08 + highFoot * 0.42 + highHand * 0.9 - centre * 0.71 * move, -0.54, 0.54)
+    const turn = free ? 0 : crossTurn(r, p.pelvis, 1, look) - crossTurn(l, p.pelvis, -1, look)
     const shift = move * (0.68 * sin(time * 0.75 + 0.31 * sin(time * 1.33)) + 0.32 * sin(time * 1.51))
     orient(
       p.pelvisQ,
       free ? 0.2 + this.sway.x : 0.064 + this.sway.x,
-      (free ? 0.98 : mix(0.24, -0.36, opening)) * highFoot + 0.6 * across + this.sway.y,
+      (free ? 0.98 : mix(0.24, -0.36, opening)) * highFoot +
+        0.6 * across -
+        0.54 * this.stride.parallel +
+        this.sway.y,
       0.22 * highFoot + roll + this.sway.z,
       k,
       free || !dt ? Infinity : hipTurn * dt,
     )
     orient(
       p.chestQ,
-      free ? -0.04 + this.sway.x : pitch,
-      twist + 0.16 * across + this.sway.y + 0.009 * shift,
+      free ? -0.04 + this.sway.x : pitch + Math.abs(turn) * 0.13,
+      twist * (1 - Math.abs(turn)) + 0.61 * turn + 0.16 * across + this.sway.y + 0.009 * shift,
       0.31 * highHand - lean + (0.009 + 0.004 * p.effort) * shift,
       k,
     )
@@ -257,6 +271,7 @@ export class Anatomy {
 
   limitHandAim(i: Limb, aim: Vector3) {
     const { root } = this.pose.limbs[i]
+    const across = ramp(0.2, 0.45, side(i) * (root.x - aim.x))
     for (let pass = 0; pass < 2; pass++) {
       const wrist = this.joint(i, aim, towards)
       const distance = wrist.distanceTo(root)
@@ -264,7 +279,8 @@ export class Anatomy {
       const excess = 1 - reach[i] / distance
       aim.x += (root.x - wrist.x) * excess
       aim.y += (root.y - wrist.y) * excess
-      aim.z = this.h(aim.x, aim.y)
+      const front = this.h(aim.x, aim.y)
+      aim.z = mix(front, max(front, aim.z + (root.z - wrist.z) * excess), across)
     }
   }
 
@@ -288,8 +304,9 @@ export class Anatomy {
   maxToeHeight(i: Limb, x: number, centre = this.pose.pelvis) {
     const alone = this.stepHeight(i, x, centre, 0.52)
     const beside = this.stride.beside(i, x)
-    const matched = min(this.pose.limbs[5 - i].tip.y + 0.02, this.stepHeight(i, x, centre, 0.16))
-    return max(alone + this.stride.headroom(i, x), mix(alone, matched, beside))
+    const high = this.stepHeight(i, x, centre, 0.16)
+    const matched = min(this.pose.limbs[5 - i].tip.y + 0.02, high)
+    return max(min(high, alone + this.stride.headroom(i, x)), mix(alone, matched, beside))
   }
 
   stepTarget(i: Limb, at: Vector3, out: Vector3) {
@@ -370,7 +387,7 @@ export class Anatomy {
     return worst
   }
 
-  private swivel(i: Limb, radius: number, dt: number, tremor: number) {
+  private swivel(i: Limb, radius: number, dt: number, tremor: number, crossed: number) {
     const c = this.pose.limbs[i],
       memory = this.poles[i],
       arm = i < 2,
@@ -390,7 +407,8 @@ export class Anatomy {
         .addScaledVector(perpendicular, sin(turn) * radius)
     }
     let desired = angle
-    if (arm && !c.hang && !this.pose.falling) {
+    const reaching = arm && !c.hang && !this.pose.falling
+    if (reaching) {
       palm.subVectors(c.end, c.tip).normalize()
       let best = Infinity
       for (let j = -8; j <= 8; j++) {
@@ -402,8 +420,10 @@ export class Anatomy {
         const clearance = this.penetration(c, towards, true)
         alongLimb.subVectors(towards, c.end).normalize()
         const sideways = palm.x * alongLimb.y - palm.y * alongLimb.x
+        const wrist = palm.dot(alongLimb)
         const discomfort =
-          0.036 * (1 - palm.dot(alongLimb)) +
+          armCost(this.pose, c, towards, wrist, crossed) +
+          0.036 * (1 - wrist) +
           0.043 * sideways ** 2 +
           1.6 * high ** 2 +
           0.9 * max(0, -across - 0.014) ** 2 +
@@ -419,8 +439,13 @@ export class Anatomy {
           desired = Math.atan2(sin(turn), Math.cos(turn))
         }
       }
+    } else if (!arm) {
+      back.set(0, 0, 1).applyQuaternion(this.pose.pelvisQ)
+      sole.subVectors(c.tip, c.end).normalize()
     }
     const want = clamp(desired * (1 - expDecay(dt, arm ? 19 : 22)), -limit, limit)
+    const guide = arm ? 0 : ramp(0.16, 0.8, -s * this.stride.parallel)
+    const spread = arm ? 0 : ramp(0.48, 0.7, Math.abs(c.tip.x - c.root.x))
     const cost = (turn: number) => {
       position(turn)
       const depth = this.penetration(c, towards, arm)
@@ -433,17 +458,28 @@ export class Anatomy {
           const gap = correction.addScaledVector(alongLimb, -t).length()
           return movement + max(0, wall, depth) + 1.8 * max(0, 0.159 - gap) ** 2
         }
-        return movement + max(0, wall, depth) + 0.35 * max(0, towards.y - c.end.y + 0.07) ** 2
+        const room = reaching
+          ? armCost(
+              this.pose,
+              c,
+              towards,
+              palm.dot(alongLimb.subVectors(towards, c.end).normalize()),
+              crossed,
+            )
+          : 0
+        return movement + room + max(0, wall, depth) + 0.35 * max(0, towards.y - c.end.y + 0.07) ** 2
       }
 
       const room = max(0, 0.185 - towards.distanceTo(opposite.bend))
       const foldedHigh = max(0, towards.y - max(c.root.y + 0.222, c.end.y + 0.15))
       return (
         movement +
+        guide * radius * (turn - desired) ** 2 +
         max(0, depth + 0.007) +
-        2 * max(0, c.end.y + 0.15 - towards.y) ** 2 +
-        3 * foldedHigh ** 2 +
+        (5 + 15 * spread) * max(0, c.end.y + 0.15 - towards.y) ** 2 +
+        6 * foldedHigh ** 2 +
         1.7 * room ** 2 +
+        (this.pose.falling ? 0 : kneeCost(c, towards, back, sole)) +
         this.stride.crowding(c, towards, i)
       )
     }
@@ -464,8 +500,16 @@ export class Anatomy {
     else c.bend.addScaledVector(memory, radius)
   }
 
-  solve(dt: number, time: number, supports?: readonly Support[], draw?: Draw, edging?: Edging) {
+  solve(
+    dt: number,
+    time: number,
+    supports?: readonly Support[],
+    handMove?: { draw?: Draw; commit: boolean } | null,
+    edging?: Edging,
+  ) {
     const p = this.pose
+    const draw = handMove?.draw
+    const crossed = handMove?.commit || (p.limbs[0].contact && p.limbs[1].contact) ? crossedArms(p) : 0
 
     this.com
       .copy(p.pelvis)
@@ -485,7 +529,7 @@ export class Anatomy {
       if (c.hang) {
         const w = this.wrists[i]
         c.end.z = max(c.end.z, this.h(c.end.x - w.x, c.end.y - w.y) + w.z + 0.012)
-      } else this.joint(i, c.tip, c.end, braced)
+      } else this.joint(i, c.tip, c.end, braced, dt > 0 && !braced && !draw)
       if (!hand) {
         const heel = this.heels[i - 2]
         const yaw = Math.atan2(c.end.x - c.tip.x, c.end.z - c.tip.z)
@@ -544,7 +588,9 @@ export class Anatomy {
       if (pole.lengthSq() < 0.005) pole.copy(this.poles[i])
       pole.normalize()
       c.bend.copy(c.root).addScaledVector(axis, along)
-      this.swivel(i, radius, dt, tremor)
+      this.swivel(i, radius, dt, tremor, crossed)
+      if (hand && !c.hang && !c.contact && !braced && !draw && !p.falling)
+        clearSleeve(c, p.limbs[1 - i], this.h, a, b)
       if (c.hang) {
         const wrist = this.wrists[i]
         offset.subVectors(c.bend, c.end).setLength(handSpan)

@@ -18,6 +18,13 @@ test('each of the six starts puts both climbers on separate, solid holds at the 
           assert.equal(game.time, 0)
           assert.equal(game.status, 'climbing')
           assert.equal(game.moving, null)
+          assert.equal(game.summit, null, at)
+          const anchor = rope.line().at(-1)!
+          assert.ok(anchor.y < Math.min(...game.pose.limbs.map((c) => c.tip.y)), at)
+          assert.ok(
+            rope.line().every((v) => v.y <= game.pose.tie.y),
+            at,
+          )
           const points = game.pose.limbs.map((limb) => limb.tip.clone())
           for (let tick = 0; tick < 480; tick++) game.tick()
           assert.equal(game.status, 'climbing', at)
@@ -25,6 +32,7 @@ test('each of the six starts puts both climbers on separate, solid holds at the 
           assert.ok(Math.abs(game.pose.pelvis.y - height) < 0.34, at)
           assert.ok((side === 'left') !== guest ? game.pose.pelvis.x < -0.75 : game.pose.pelvis.x > -0.2, at)
           assert.ok(game.pose.panic < 0.05 && rope.tension < 55, at)
+          assert.ok(rope.line().at(-1)!.equals(stationFor(wall)), at)
           for (const [i, limb] of game.pose.limbs.entries()) {
             assert.ok(limb.contact && limb.tip.distanceTo(points[i]) < 0.001, `${at}, limb ${i}`)
             assert.ok(Math.abs(limb.tip.z - wall.height(limb.tip.x, limb.tip.y)) < 0.0001)

@@ -4,7 +4,7 @@ import { Climb, step } from '../features/climbing'
 import { CameraRig } from '../features/camera'
 import { Input, bindCharacter, bindGrowth, bindOutfit, bindTeam, pitchChoice } from '../features/controls'
 import { Daylight, Valley } from '../features/scenery'
-import { Belay, ReturnStrand } from '../features/rope'
+import { Belay, lowerStation, ReturnStrand } from '../features/rope'
 import { loadHand } from '../features/climber'
 import { RopeTeam, type Snapshot } from '../features/partners'
 import { Protection, type CamSite } from '../features/protection'
@@ -33,7 +33,7 @@ async function openPitch() {
   const hand = loadHand()
   const valley = new Valley(day.clock)
   const wall = await granite
-  const master = new Vector3(0.94, 4.81, wall.height(0.94, 4.81) + 0.248)
+  const master = lowerStation(wall.height)
   const sound = new Foley()
   const stone = new Stone(wall, scans)
   const belay = new Belay(wall.height, master)
@@ -117,6 +117,8 @@ async function openPitch() {
             minutes: day.clock.minutes,
             sun: day.clock.direction.toArray(),
             status: game.status,
+            needsReset: game.needsReset,
+            pitons: belay.pitons.map((point) => point.toArray()),
             relaxing: game.relaxing,
             moves: game.moves,
             falls: game.falls,
@@ -213,7 +215,7 @@ async function openPitch() {
     rig.update(p, dt)
     if ((guest || remote) && !rust) {
       rust = new Avatar(wall.height, model, true)
-      strand = new ReturnStrand(wall.height, master)
+      strand = new ReturnStrand(wall.height, master, belay.pitons)
       day.scene.add(rust.group, strand)
     }
     green.group.visible = !guest || !!remote

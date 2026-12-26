@@ -144,13 +144,14 @@ test('survey, lock and reset behavior stay stable', () => {
   assert.ok(rig.pick(projected.x, projected.y))
 })
 
-test('a sustained survey holds the finish and the lowest foot, then returns without drifting', () => {
+test('a sustained survey holds both finishing pitons and the lowest foot, then returns without drifting', () => {
   const { game, rig } = setup()
   const start = rig.camera.position.clone()
   rig.scoping = true
   stepRig(game, rig, 240)
-  for (const point of [station, game.pose.limbs[2].tip]) {
+  for (const point of [...game.rope.pitons, game.pose.limbs[2].tip]) {
     const pixel = rig.project(point)
+    assert.ok(pixel.x > 15 && pixel.x < innerWidth - 15)
     assert.ok(pixel.y > 15 && pixel.y < innerHeight - 15)
   }
   const middle = rig.camera.position.clone()

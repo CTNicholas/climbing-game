@@ -77,6 +77,8 @@ function traverse(fps: number, wall = rock, route = moves, guest = false) {
     }
   }
   run(1)
+  assert.equal(Boolean(climb.summit), false)
+  assert.equal(climb.clipPiton(), false)
   for (const [n, [i, x, y]] of route.entries()) {
     const patch = wall.contact(x, y, i >= 2)
     const start = climb.pose.limbs[i].tip.clone()
@@ -95,7 +97,20 @@ function traverse(fps: number, wall = rock, route = moves, guest = false) {
     )
   }
   run(1)
+  assert.equal(climb.status, 'climbing', 'reaching the top holds does not clip the rope')
+  assert.ok(!events.includes('finish'))
+  const target = climb.summit
+  assert.ok(target, `${wall.face} ${guest ? 'west' : 'east'} line has no reachable piton`)
+  assert.equal(target.point.x < 0, guest)
+  assert.ok(!belay.line().some((p) => p.equals(target.point)))
+  assert.ok(climb.clipPiton())
+  assert.equal(climb.moving, target.hand)
+  assert.equal(climb.clipPiton(), false)
+  for (let k = 0; k < 120; k++) climb.tick()
   assert.equal(climb.status, 'sent')
+  assert.ok(climb.pose.limbs[target.hand].tip.distanceTo(target.point) < 0.012)
+  assert.ok(belay.line().some((p) => p.equals(target.point)))
+  assert.equal(climb.clipPiton(), false)
   assert.equal(climb.moves, route.length)
   assert.equal(climb.falls, 0)
   assert.equal(events.filter((name) => name === 'finish').length, 1)

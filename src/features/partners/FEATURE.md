@@ -2,7 +2,7 @@
 
 Invite one friend to climb the same pitch on a shared rope.
 
-The host wears green. Opening the invitation starts a second climber in rust on the same wall, on the opposite side of the chosen starting level. Each plays with independent holds, camera, stamina and rack. The harnesses share an upper station. The other end shows the actual pose, cam placements and strand, including weight on the rope. Joining never restarts the host. A guest can leave and free the second seat. Host departure retires the team.
+The host wears green. Opening the invitation starts a second climber in rust on the same wall, on the opposite side of the chosen starting level. Each plays with independent holds, camera, stamina and rack. The harnesses share a lower station. The other end shows the actual pose, cam placements and strand, including weight on the rope. Each climber can clip their own summit piton, finish and restart independently. Joining never restarts the host. A guest can leave and free the second seat. Host departure retires the team.
 
 Both climbers see the other draw a cam, steer it before committing, clip and swap bracing hands on a rope rest. Pose packets include strain and the carried rack slot. Reject a cam held by two hands, a weight-bearing hand or a climber who has already placed that piece. The lighting clock is local to each view.
 
@@ -25,7 +25,7 @@ Vite dev and preview read `LIVEBLOCKS_SECRET_KEY` on the server from the environ
 - `src/features/partners/liveblocks.ts`: Lazily join a private room, renew a seat and relay transient presence.
 - `src/features/partners/server.ts`: Create private rooms, allocate seats and admit same-origin requests and local sockets.
 - `src/features/partners/session.ts`: Drive the provider-independent connection lifecycle and sample cadence.
-- `src/features/partners/tests/ascent.test.ts`: Climb both lines at once while exchanging real pose and rope samples.
+- `src/features/partners/tests/ascent.test.ts`: Climb and clip both lines at once while exchanging real pose and rope samples.
 - `src/features/partners/tests/frames.test.ts`: Check real clipped stances, each seat's character, older and invalid packets and interpolation.
 - `src/features/partners/tests/rooms.test.ts`: Exercise two-seat admission, expiry, reload, closure and local socket binding.
 - `src/features/partners/tests/session.test.ts`: Check transport substitution, cadence, cancellation and idle pose retention without stale tension.

@@ -72,13 +72,15 @@ export class Protection {
   act(action: GearAction, preferred?: 0 | 1) {
     const { game, sites } = this
     const draw = game.drawing
+    const moving = game.moving
+    const gesture = moving === null ? null : game.movements[moving]
+    if (gesture?.action === 'clip') return reject('Clipping the piton')
     if (draw?.passing) return reject('Finish passing the cam first')
     if (draw && action !== 'place') return reject('Place the cam or cancel first')
     if (action === 'rest') return this.rest()
     if (game.status === 'resting') return reject('Stand back up before handling gear')
     if (game.status !== 'climbing' || game.pose.falling) return reject('Regain the wall first')
-    const moving = game.moving
-    const gesture = moving === null ? null : game.movements[moving]
+    if (action === 'place' && game.clipPiton()) return success('Clipping the piton')
     if (
       moving !== null &&
       (moving > 1 || (gesture?.commit && !gesture.handling) || gesture?.action === 'shake')

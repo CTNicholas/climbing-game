@@ -46,8 +46,12 @@ test('two tied-in climbers can reach the upper break side by side on separate ho
     return { game, rope, route, steer: new Steering(game) }
   })
 
-  for (let n = -1; n < Math.max(moves.length, west.length); n++) {
+  for (let n = -1; n <= Math.max(moves.length, west.length); n++) {
     const gestures = players.map(({ game, steer, route }) => {
+      if (n === route.length) {
+        assert.equal(game.status, 'climbing')
+        assert.ok(game.clipPiton())
+      }
       if (!route[n]) return
       const [i, x, y] = route[n]
       const from = game.pose.limbs[i].tip.clone()
@@ -77,6 +81,11 @@ test('two tied-in climbers can reach the upper break side by side on separate ho
           }),
         )
         assert.ok(other, `unreadable frame from seat ${seat} at move ${n + 1}`)
+        if (game.status === 'sent') {
+          const target = rope.pitons.find((p) => p.x < 0 === (seat === 1))!
+          assert.ok(other.line.some((p) => p.distanceTo(target) < 0.001))
+        }
+        assert.ok(other.line.at(-1)!.distanceTo(station) < 0.001)
         players[1 - seat].rope.partnerLoad = other.load
       }
     }

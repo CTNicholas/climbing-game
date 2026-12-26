@@ -12,6 +12,7 @@ import { Protection } from '../../protection'
 import { Foley } from '../../sound'
 import { Input } from '../input'
 import { copperRift, rock, splitPillar, stationFor } from '../../../../tests/granite'
+import { moves } from '../../../../tools/take.mjs'
 
 function boot(wall = rock) {
   const htmlPath = fileURLToPath(new URL('../../../../index.html', import.meta.url))
@@ -98,6 +99,67 @@ test('gear shortcuts show only temporary feedback and do not repeat or run in th
   press('KeyH')
   press('KeyG')
   assert.equal(calls.length, 3)
+  dom.window.close()
+})
+
+test('the top holds offer a clip, D-pad up sends the pitch once and Back resets it', () => {
+  const { dom, game, input } = boot()
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false }))
+  const device = { connected: true, mapping: 'standard', axes: [0, 0], buttons }
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [device] })
+  const tap = (index: number) => {
+    buttons[index].pressed = true
+    input.poll(0)
+    buttons[index].pressed = false
+    input.poll(0)
+  }
+  const run = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) game.tick()
+    input.draw()
+  }
+  const readout = document.getElementById('readout')!
+  game.reset(false, 'upper-right')
+  input.poll(0)
+  run(120)
+  assert.ok(readout.hidden)
+  for (const [limb, x, y] of moves.slice(-8)) {
+    input.steering.select(limb)
+    input.steering.point(rock.contact(x, y, limb >= 2))
+    run(60)
+    assert.ok(input.steering.grip())
+    run(75)
+  }
+  assert.equal(game.status, 'climbing')
+  assert.match(readout.textContent, /G.*clip.*piton/i)
+  assert.ok(!readout.hidden && !input.steering.offerNext())
+  tap(12)
+  run(120)
+  assert.equal(game.status, 'sent')
+  assert.match(readout.textContent, /Piton clipped.*Back/i)
+  assert.equal(game.moves, 8)
+  tap(8)
+  run(30)
+  assert.equal(game.status, 'climbing')
+  assert.ok(readout.hidden && !game.rope.clipped && !game.moves)
+  dom.window.close()
+})
+
+test('an unprotected fall prompts for reset and rejects movement until R', () => {
+  const { game, dom, input } = boot()
+  const key = (code: string) => fireEvent.keyDown(document, { code })
+  key('KeyX')
+  for (let n = 0; n < 210; n++) game.tick()
+  key('KeyW')
+  input.step(1 / 120)
+  input.draw()
+  const readout = document.getElementById('readout')!
+  assert.equal(game.moving, null)
+  assert.ok(!readout.hidden)
+  assert.match(readout.textContent, /R to reset/)
+  assert.doesNotMatch(readout.textContent, /reach back/i)
+  key('KeyR')
+  input.draw()
+  assert.ok(readout.hidden && !game.falls && !game.needsReset)
   dom.window.close()
 })
 
@@ -207,6 +269,38 @@ test('the climber rests only while E is held, settling again after a move and le
   assert.equal(game.relaxing, false)
   tick(60)
   assert.equal(game.relaxing, false)
+  dom.window.close()
+})
+
+test('arrow keys are left to the browser and no longer lean the climber', () => {
+  const { dom, game, tick } = onWall()
+  const start = game.pose.pelvis.clone()
+  for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+    assert.ok(fireEvent.keyDown(document, { code, cancelable: true }))
+    tick(60)
+    assert.equal(game.lean.lengthSq(), 0)
+    assert.ok(game.pose.pelvis.distanceTo(start) < 0.012)
+    fireEvent.keyUp(document, { code })
+  }
+  assert.doesNotMatch(document.getElementById('keys')!.textContent, /Arrows/i)
+  dom.window.close()
+})
+
+test('dragging directly onto a planted shoe matches the ledge without lifting the standing foot', () => {
+  const { dom, game, canvas, at, tick } = onWall(copperRift())
+  const [, , left, right] = game.pose.limbs
+  const held = right.tip.clone()
+  const target = at(held)
+  fireEvent.pointerDown(canvas, at(left.tip))
+  fireEvent.pointerMove(canvas, target)
+  tick(95)
+  assert.ok(!left.contact && right.contact && right.tip.equals(held))
+  fireEvent.pointerUp(canvas, target)
+  tick(150)
+  assert.equal(game.moves, 1)
+  assert.ok(left.contact && right.contact && right.tip.equals(held))
+  assert.ok(left.tip.distanceTo(held) < 0.21 && left.tip.distanceTo(held) > 0.11)
+  assert.equal(game.falls, 0)
   dom.window.close()
 })
 

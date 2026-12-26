@@ -146,8 +146,8 @@ export class Ponytail {
     const { out } = this
     out.subVectors(node, p.chest).applyQuaternion(this.turn)
     const x = abs(out.x),
-      side = min(1, x / mix(0.26, 0.075, ramp(0.07, 0.1, out.y)))
-    const spine = 0.0572 + 0.0438 * ramp(0.108, 0.045, out.y) + 0.028 * ramp(0.045, -0.04, out.y)
+      side = min(1, x / mix(0.26, 0.075, ramp(0.09, 0.14, out.y)))
+    const spine = 0.0572 + 0.0438 * ramp(0.124, 0.05, out.y) + 0.028 * ramp(0.045, -0.04, out.y)
     const back =
       spine * sqrt(1 - side * side) +
       0.013 * ramp(0, 0.07, x) * ramp(0.085, 0.03, out.y) -

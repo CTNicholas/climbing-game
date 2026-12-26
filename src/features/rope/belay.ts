@@ -3,7 +3,7 @@ import type { RockHeight } from '../../core/rig'
 import { clamp, ramp } from '../../core/math'
 import { Attachment, Strand } from './belay/strand'
 import { RopeSkin } from './belay/rope'
-import { station } from './belay/station'
+import { finishPitons, lowerStation, station } from './belay/station'
 
 const SLACK = 0.6
 const CLIPPED_SLACK = 0.145
@@ -11,6 +11,7 @@ const CLIMBER_MASS = 74
 
 export class Belay {
   readonly group = new Group()
+  readonly pitons: readonly Vector3[]
   tension = 0
   ownLoad = 0
   partnerLoad = 0
@@ -23,17 +24,27 @@ export class Belay {
   private readonly strand: Strand
   private readonly skin: RopeSkin
 
-  constructor(height: RockHeight, anchor: Vector3) {
+  constructor(height: RockHeight, anchor = lowerStation(height)) {
+    this.pitons = finishPitons(height)
     this.brake.at(anchor)
     this.strand = new Strand(height, this.knots)
     this.skin = new RopeSkin(height)
     this.group.name = 'Belay'
-    this.group.add(station(height, anchor), this.skin)
+    this.group.add(station(height, anchor, this.pitons), this.skin)
+  }
+
+  get clipped() {
+    return this.knots.length > 2
   }
 
   reset(tie: Vector3): void {
     this.transferred = this.partnerLoad = 0
     this.route([], tie)
+  }
+
+  clip(point: Vector3, tie: Vector3) {
+    const guides = this.knots.slice(1, -1).map((k) => k.position)
+    this.route([...guides, point], tie)
   }
 
   route(clips: readonly Vector3[], tie: Vector3) {
@@ -62,7 +73,7 @@ export class Belay {
   step(dt: number, tie: Vector3, velocity: Vector3, takeIn: boolean, resting = false): Vector3 {
     if (!this.strand.points.length) this.reset(tie)
     this.climber.at(tie, velocity)
-    const clipped = this.knots.length > 2
+    const clipped = this.clipped
     const guide = clipped ? this.knots[this.knots.length - 2] : this.brake
     const transfer = clamp(this.partnerLoad * 0.28, 0, 218)
     this.transferred = transfer

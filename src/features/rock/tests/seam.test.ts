@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Ray, Vector3 } from 'three'
 import { copperRift, seam } from '../../../../tests/granite'
 
 const wall = seam()
@@ -45,6 +46,7 @@ test('hands, toes and cams fit between the real walls of both cracks', () => {
     [0.286, 0.274, true],
     [0.498, 1.578, true],
     [0.572, 2.608, true],
+    [-0.846, 1.588, false],
     [-0.846, 1.588, true],
   ] as const) {
     const { grip, purchase } = wall.contact(x, y, foot)
@@ -125,4 +127,54 @@ test('a huge clean blade overhangs beside the crack and tapers away below', () =
   const reach = (y: number) => Math.max(...range(1, 1.8, 0.02).map((x) => h(x, y)))
   assert.ok(reach(3) > 0.85, `only ${reach(3)}`)
   assert.ok(reach(3) > reach(2) + 0.15 && h(1.3, 2) > h(1.3, 0.8) + 0.2)
+})
+
+test('the diagonal lips on Golden Seam keep their rise without centimetre steps along the crest', () => {
+  const ray = new Ray(new Vector3(), new Vector3(0, 0, -1))
+  for (const [a, b, c, d] of [
+    [-1.07, 3.762, -0.86, 3.88],
+    [-1.13, 0.71, -0.87, 0.85],
+    [-0.05, 2.667, 0.03, 2.704],
+  ]) {
+    const lip = (x: number) => b + ((x - a) * (d - b)) / (c - a)
+    const crest = (x: number) => h(x, lip(x))
+    const xs = range(a + 0.01, c - 0.01, 0.005)
+    let rise = 0,
+      ripple = 0
+    for (const x of xs) {
+      const y = lip(x)
+      rise += h(x, y - 0.012) - h(x, y + 0.012)
+      ripple += Math.abs(crest(x) - (crest(x - 0.005) + crest(x + 0.005)) / 2)
+      ray.origin.set(x, y, 1)
+      const hit = wall.ray(ray)
+      assert.ok(hit && hit.point.distanceTo(wall.contact(x, y, false).point) < 1e-5)
+    }
+    assert.ok(rise / xs.length > 0.01, `lip at ${a}, ${b} rises only ${rise / xs.length}`)
+    assert.ok(ripple / xs.length < 0.00035, `lip at ${a}, ${b} ripples by ${ripple / xs.length}`)
+  }
+  assert.ok(wall.contact(-0.92, 3.85, false).purchase > 0.6)
+  assert.ok(wall.contact(0.2, 4.14, false).purchase >= 0.56)
+})
+
+test('the slanted bank of the left crack stays continuous up to the thin ledge without filling the slot', () => {
+  for (const [y0, x0, y1, x1, depth] of [
+    [1.42, -0.942, 1.74, -0.849, 0.033],
+    [1.77, -0.838, 1.83, -0.801, 0.02],
+  ]) {
+    const bank = (y: number) => x0 + ((y - y0) * (x1 - x0)) / (y1 - y0)
+    const edge = (y: number) => h(bank(y) + 0.01, y)
+    const ys = range(y0, y1, 0.0025)
+    let ripple = 0,
+      drop = 0
+    for (const y of ys) {
+      const x = bank(y)
+      const bite = h(x - 0.012, y) - h(x + 0.025, y)
+      assert.ok(bite > 0.01, `shallow crack at ${y}`)
+      drop += bite
+      ripple += Math.abs(edge(y) - (edge(y - 0.005) + edge(y + 0.005)) / 2)
+    }
+    assert.ok(drop / ys.length > depth)
+    assert.ok(ripple / ys.length < 0.00035, `crack at ${y0} ripples by ${ripple / ys.length}`)
+  }
+  assert.ok(wall.contact(-0.74, 1.876, true).purchase >= 0.81)
 })

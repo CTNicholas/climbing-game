@@ -1,23 +1,28 @@
 import { Vector2, Vector3 } from 'three'
-import { Anatomy, reach } from './anatomy'
+import { Anatomy, handSpan, reach } from './anatomy'
 import { clamp, mix, ramp } from '../../core/math'
 import { Granite, type Contact } from '../rock'
 import { limbs, side, type Limb, type SoundCue } from '../../core/rig'
 import { Balance, holdQuality, plant, takesWeight, type HoldQuality } from './support'
 import { canTouch, nearbyTouch } from './touch'
 import { followAim } from './steering'
+import { passArm, passHand, type Passage } from './mobility'
+import { canSwitch } from './footwork'
 import { Breathing } from './breath'
 import { Draw, seatCam } from './draw'
 import { Edging } from './edging'
 import { Seat } from './rest'
 import { Rise } from './rise'
+import { shiftWeight } from './weight'
 import { startingStance, type Start } from './starts'
 
 export const step = 1 / 120
-export const finishHeight = 4.33
 const { abs, max, min, exp, sin } = Math
 
 export interface Strand {
+  readonly pitons: readonly Vector3[]
+  readonly clipped: boolean
+  clip(point: Vector3, tie: Vector3): void
   reset(tie: Vector3): void
   step(dt: number, tie: Vector3, velocity: Vector3, takeIn: boolean, resting?: boolean): Vector3
   tension: number
@@ -37,13 +42,17 @@ type Reach = {
   age: number
   released: number
   commit: boolean
-  action: 'reach' | 'return' | 'undo' | 'shake' | 'gear'
+  action: 'reach' | 'return' | 'undo' | 'shake' | 'gear' | 'clip'
   replacing?: Contact
+  exchange?: Contact
+  matching?: boolean
   bracing?: boolean
   handling?: boolean
   hovering?: boolean
   eager?: boolean
   moving?: number
+  lift?: number
+  passage?: Passage
   draw?: Draw
   seatingFrom?: Vector3
 }
@@ -77,10 +86,10 @@ export class Climb {
   private flight = 0
   private noHands = 0
   private dynoTime = 0
-  private topped = 0
   private readonly breathing = new Breathing()
   private readonly edging = new Edging()
   private readonly rise = new Rise()
+  private readonly shift = new Vector3()
   private rattle = 0
   private hasCaught = false
   private seat: Seat | null = null
@@ -132,22 +141,66 @@ export class Climb {
     this.relaxed = on
     return true
   }
-  get atBelay() {
-    const [left, right] = this.pose.limbs
-    return (
-      this.pose.pelvis.y > 3.21 &&
-      left.contact &&
-      right.contact &&
-      left.tip.y >= finishHeight &&
-      right.tip.y >= finishHeight
-    )
+  get needsReset() {
+    return this.pose.falling && !this.rope.clipped
+  }
+  get canSteer() {
+    return this.status === 'climbing' || (this.status === 'caught' && !this.needsReset)
+  }
+  private supportedClip(hand: 0 | 1) {
+    const limbs = this.pose.limbs
+    const support = limbs[1 - hand]
+    return support.contact && support.grip !== 'smear' && (limbs[2].contact || limbs[3].contact)
+  }
+  get summit() {
+    if (this.status !== 'climbing' || this.moving !== null || this.charging) return null
+    let best: { hand: 0 | 1; point: Vector3 } | null = null
+    let range = Infinity
+    for (const point of this.rope.pitons) {
+      if (point.y > this.pose.pelvis.y + 1.5) continue
+      for (const hand of [0, 1] as const) {
+        const distance = this.pose.limbs[hand].root.distanceToSquared(point)
+        if (distance > range || !this.supportedClip(hand) || !canTouch(this.body, hand, point)) continue
+        best = { hand, point }
+        range = distance
+      }
+    }
+    return best
+  }
+
+  clipPiton() {
+    const target = this.summit
+    if (!target) return false
+    this.handle(target.hand, target.point)
+    const move = this.movements[target.hand]!
+    move.action = 'clip'
+    move.commit = true
+    return true
+  }
+
+  private finishClip(i: 0 | 1, move: Reach) {
+    if (!this.supportedClip(i) || move.released > 0.85) {
+      this.place(i, true)
+      return
+    }
+    const point = move.target!.point
+    const arm = this.pose.limbs[i]
+    if (arm.contact || arm.tip.distanceToSquared(point) > 0.01 ** 2) return
+    arm.tip.copy(point)
+    this.movements[i] = null
+    this.swing[i].setScalar(0)
+    this.rope.clip(point, this.pose.tie)
+    this.status = 'sent'
+    this.velocity.setScalar(0)
+    this.cue('gear', point, 1)
+    this.cue('finish', point, 1)
   }
 
   reset(guest = false, start: Start = 'lower-right') {
     const p = this.pose
     const { x, y, holds } = startingStance(start, guest)
     this.time = this.moves = this.falls = this.flight = this.noHands = this.dynoTime = this.charge = 0
-    this.topped = this.rattle = 0
+    this.rattle = 0
     this.status = 'climbing'
     this.seat = null
     this.relaxed = false
@@ -156,6 +209,7 @@ export class Climb {
     p.effort = p.panic = 0
     this.body.sway.setScalar(0)
     this.lean.setScalar(0)
+    this.shift.setScalar(0)
     this.angular.setScalar(0)
     this.velocity.setScalar(0)
     for (const i of limbs) {
@@ -236,7 +290,7 @@ export class Climb {
   }
 
   lift(i: Limb, hovering = false) {
-    if (this.status === 'sent' || this.seat || this.moving !== null) return
+    if (!this.canSteer || this.moving !== null) return
     this.relaxed = false
     const old = this.supports[i].touch
     const { root, tip } = this.pose.limbs[i]
@@ -250,6 +304,10 @@ export class Climb {
       if (!move.commit || move.action !== 'reach' || !move.target) return null
       this.relaxed = false
       move.commit = move.bracing = false
+      move.target = move.exchange ?? move.target
+      move.exchange = undefined
+      move.matching = false
+      move.passage = undefined
       move.hovering = true
       move.released = 0
       return move.target.point
@@ -290,6 +348,8 @@ export class Climb {
       this.pose.limbs[i].cam = null
     }
     if (cancel) {
+      move.exchange = undefined
+      move.matching = false
       if (this.supports[i].touch || !move.old) {
         this.supports[i].share = 1
         this.movements[i] = null
@@ -410,13 +470,14 @@ export class Climb {
     this.cancelInput()
     const seat = new Seat(this.pose, guide, [left, right], this.wall, hand === 0 || hand === 1 ? hand : null)
     this.seat = seat
+    this.shift.setScalar(0)
     seat.adjust(0, goal)
     this.status = 'resting'
     this.anchor(seat.braced, seat.braces[seat.braced])
     this.anchor(seat.loose, null)
     for (const a of this.pose.limbs) a.strain = 0
     this.pose.panic = 0
-    this.noHands = this.dynoTime = this.topped = 0
+    this.noHands = this.dynoTime = 0
     this.angular.setScalar(0)
     return true
   }
@@ -527,6 +588,7 @@ export class Climb {
         support.share = 1 - ramp(0, 0.032, move.age)
         if (!support.patch || !support.share) this.anchor(i, null)
       }
+      if (move.matching && move.target && !support.touch) this.body.stride.reserve(i, move.target.point)
     }
   }
 
@@ -575,6 +637,9 @@ export class Climb {
     if (hand && !to && !a.hang && !p.falling) vel.z = max(vel.z, 0.86)
     a.hang = hand && !to ? min(1, a.hang + dt * 3.8) : max(0, a.hang - dt * 4.5)
     const point = a.hang ? a.end : a.tip
+    const crossing = hand && to && !a.hang && m.action === 'reach' && !m.commit && !m.hovering
+    if (crossing && m.lift) point.z -= m.lift
+    else if (m?.lift) m.lift = 0
     if (to) {
       if (!hand && m.action === 'reach' && !m.hovering) this.body.stepTarget(i, to.point, wish)
       else wish.copy(to.point)
@@ -590,6 +655,7 @@ export class Climb {
         !m.hovering &&
         (!m.commit || this.preview(i, to) === 'out')
       ) {
+        if (crossing) m.passage = passArm(a, p.limbs[1 - i], wish, s, reach[i] + handSpan, m.passage)
         this.body.limitHandAim(i, wish)
       }
       const d = point.distanceTo(wish)
@@ -657,8 +723,30 @@ export class Climb {
         point.z = rock + 0.0005
         vel.z = max(0, vel.z)
       }
+      if (crossing) {
+        const from = m.old?.point ?? a.root
+        const lateral = abs(vel.x) > 0.4 || abs(to.point.x - from.x) > abs(to.point.y - from.y) * 0.5
+        const lift = m.lift ?? 0
+        const arc = lateral ? passHand(a, p.limbs[1 - i], vel, lift) : 0
+        m.lift = lift + clamp(arc - lift, -1.9 * dt, 2.8 * dt)
+        point.z += m.lift
+      }
     }
-    if (!m?.commit) return
+    if (!m?.commit || m.action === 'clip') return
+    if (m.exchange && to) {
+      const other = (5 - i) as Limb
+      if (this.supports[other].patch !== m.exchange || m.released > 0.72) {
+        this.place(i, true)
+      } else if (a.tip.distanceToSquared(to.point) < 0.045 ** 2 && canSwitch(this, i, m.exchange)) {
+        this.anchor(other, null)
+        this.previous.delete(other)
+        this.swing[other].set(side(other) * 1.45, 0.85, 1.4)
+        m.target = m.exchange
+        m.exchange = undefined
+        m.released = 0
+      }
+      return
+    }
     const close = to && to.point.distanceTo(a.tip) < (m.bracing ? 0.012 : 0.006)
     if (close) {
       const candidate = this.preview(i, to)
@@ -698,7 +786,7 @@ export class Climb {
     }
   }
 
-  private stance() {
+  private stance(dt: number) {
     const p = this.pose
     let hx = 0,
       hy = 0,
@@ -715,7 +803,7 @@ export class Climb {
       const settling = m?.hovering || m?.action === 'return' || m?.action === 'undo'
       const beside = i < 2 || s.patch || settling ? null : m ? m.action === 'reach' && m.target : s.touch
       const joining = beside
-        ? 0.8 * this.body.stride.joins(i, beside.point) * (m ? ramp(0.02, 0.3, m.age) : 1)
+        ? 0.8 * (m?.matching ? 1 : this.body.stride.joins(i, beside.point)) * (m ? ramp(0.02, 0.3, m.age) : 1)
         : 0
       const patch = s.patch ?? (settling ? m.target : joining ? beside : null)
       if (!patch || !(joining || takesWeight(patch)) || (m?.hovering && i === this.rise.trailing)) continue
@@ -788,6 +876,7 @@ export class Climb {
       stanceDepth,
     )
     this.body.project(goal, this.supports)
+    shiftWeight(this, goal, this.shift, dt)
     return goal
   }
 
@@ -799,6 +888,7 @@ export class Climb {
     const rope = this.rope.step(dt, p.tie, v, supported && hands > 0 && !p.falling)
     if (!supported && !p.falling) {
       this.relaxed = false
+      this.shift.setScalar(0)
       this.previous.clear()
       this.movements.fill(null)
       for (const a of p.limbs) a.cam = null
@@ -812,7 +902,7 @@ export class Climb {
     if (supported) {
       this.status = 'climbing'
       const launching = this.dynoTime > 0
-      const dest = this.stance()
+      const dest = this.stance(dt)
       acceleration
         .subVectors(dest, p.pelvis)
         .multiplyScalar(launching ? 23 : 94)
@@ -873,6 +963,7 @@ export class Climb {
       this.look()
       this.body.torso(dt, headLook, this.velocity, this.time)
       this.body.solve(dt, this.time)
+      this.rope.step(dt, p.tie, this.velocity, true)
       return
     }
     if (this.seat) return this.rest(dt, this.seat)
@@ -930,14 +1021,11 @@ export class Climb {
     p.panic = max(warning, p.panic * exp(-dt * 8))
     if (p.panic < 0.001) p.panic = 0
     this.edging.update(this, dt)
-    this.body.solve(dt, this.time, this.supports, this.drawing, this.edging)
+    this.body.solve(dt, this.time, this.supports, this.movements[0] ?? this.movements[1], this.edging)
 
-    const stable = hands === 2 && feet > 0 && this.atBelay && this.velocity.lengthSq() < 0.18
-    this.topped = stable ? this.topped + dt : 0
-    if (this.topped > 0.36) {
-      this.relaxed = false
-      this.status = 'sent'
-      this.cue('finish', p.tie, 1)
+    for (const i of [0, 1] as const) {
+      const move = this.movements[i]
+      if (move?.action === 'clip') this.finishClip(i, move)
     }
   }
 }

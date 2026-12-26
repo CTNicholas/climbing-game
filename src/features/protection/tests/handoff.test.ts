@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Vector3 } from 'three'
+import { Line3, Vector3 } from 'three'
 import { copperRift, stationFor } from '../../../../tests/granite'
 import { Climb, type Start } from '../../climbing'
 import { Belay } from '../../rope'
@@ -144,6 +144,13 @@ test('both hands can trade the closer holds and a cam without a new move or grad
     run(240)
     assert.ok(limbs.every((limb) => limb.contact))
     assert.ok(limbs[0].tip.equals(holds[1]) && limbs[1].tip.equals(holds[0]))
+    const forearm = new Line3(limbs[0].bend, limbs[0].end)
+    const closest = new Vector3()
+    for (let k = 0; k <= 12; k++) {
+      const at = new Vector3().lerpVectors(limbs[1].bend, limbs[1].end, k / 12)
+      const gap = forearm.closestPointToPoint(at, true, closest).distanceTo(at)
+      assert.ok(gap > 0.06, `crossed sleeves only ${gap} m apart after handoff`)
+    }
     assert.equal(game.moves + game.falls, 0)
     assert.deepEqual(grades, [])
   }

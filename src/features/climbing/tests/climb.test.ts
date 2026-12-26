@@ -7,6 +7,8 @@ import type { Granite, Contact } from '../../rock'
 import { reach, upper, lower } from '../anatomy'
 import type { Limb } from '../../../core/rig'
 import { rock as wall, station } from '../../../../tests/granite'
+import { moves } from '../../../../tools/take.mjs'
+import { Steering } from '../steering'
 
 const limbs: Limb[] = [0, 1, 2, 3]
 
@@ -176,10 +178,12 @@ test('smooth rock plants a weak friction hold while a neighboring edge gives mor
   )
 })
 
-test('voluntary letGo falls onto rope catch, then reset restores recoverable climbing state', () => {
+test('an unclipped drop ends the attempt until the player resets, even after the lower rope takes the load', () => {
   const { climb, rope } = setup()
   tickFor(climb, 120)
   const startY = climb.pose.pelvis.y
+  const input = new Steering(climb)
+  assert.ok(rope.line().at(-1)!.y < Math.min(...climb.pose.limbs.map((c) => c.tip.y)))
   climb.letGo()
   for (const i of limbs) assert.equal(climb.pose.limbs[i].contact, false, `limb ${i} should release on letGo`)
 
@@ -201,9 +205,17 @@ test('voluntary letGo falls onto rope catch, then reset restores recoverable cli
     `fall was too small before catch: start=${startY} now=${climb.pose.pelvis.y}`,
   )
   assert.equal(climb.falls, 1)
+  assert.ok(climb.needsReset)
+  input.select(0)
+  assert.equal(input.point(wall.contact(0, -1.4, false)), false)
+  climb.lift(1)
+  tickFor(climb, 480)
+  assert.equal(climb.moving, null)
+  assert.ok(climb.needsReset && climb.pose.limbs.every((limb) => !limb.contact))
 
   climb.reset()
   assert.equal(climb.status, 'climbing')
+  assert.equal(climb.needsReset, false)
   assert.equal(climb.time, 0)
   assert.equal(climb.falls, 0)
   assert.equal(climb.moves, 0)
@@ -217,6 +229,27 @@ test('voluntary letGo falls onto rope catch, then reset restores recoverable cli
     recovery.stillContact && recovery.plantedDistance < 0.03,
     'post-reset control placement did not recover',
   )
+})
+
+test('losing support before the hand reaches the piton aborts the clip and reset clears the attempt', () => {
+  const { climb, rope } = setup()
+  climb.reset(false, 'upper-right')
+  tickFor(climb, 120)
+  assert.ok(!climb.clipPiton())
+  for (const [limb, x, y] of moves.slice(-8)) {
+    const result = placeWithControls(climb, limb, wall.contact(x, y, limb >= 2), 60)
+    assert.ok(result.stillContact)
+    tickFor(climb, 55)
+  }
+  assert.ok(climb.clipPiton())
+  tickFor(climb, 3)
+  assert.equal(rope.clipped, false)
+  climb.letGo()
+  tickFor(climb, 260)
+  assert.ok(!rope.clipped && climb.needsReset)
+  climb.reset()
+  assert.equal(climb.status, 'climbing')
+  assert.ok(!rope.clipped && !climb.needsReset && !climb.summit)
 })
 
 test('granite contact patch aligns with physical surface and ray-hit triangle height', () => {

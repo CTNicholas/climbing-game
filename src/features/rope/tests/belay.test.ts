@@ -88,6 +88,56 @@ test('controlled ascent, traverse and downclimb maintain slack without hauling t
   assert.ok(trial.firstLoad > 0.5 && trial.firstLoad < 0.72)
 })
 
+test('leading pays out from below and a fall runs past the last clip before loading it', () => {
+  const lower = new Vector3(-0.2, -0.6, 0.18)
+  const belay = new Belay(flat, lower)
+  const guide = new Vector3(0, 1.2, 0.17)
+  const tie = start.clone()
+  belay.reset(tie)
+  assert.equal(belay.clipped, false)
+  assert.ok(belay.line().every((point) => point.y <= tie.y))
+  belay.clip(guide, tie)
+  assert.equal(belay.clipped, true)
+  const v = new Vector3(0, 0.6, 0)
+  for (let k = 0; k < 180; k++) {
+    tie.addScaledVector(v, dt)
+    belay.step(dt, tie, v, true)
+    assert.ok(belay.tension < 60)
+  }
+  assert.ok(belay.line().at(-1)!.equals(lower))
+  assert.ok(belay.line().some((p) => p.equals(guide)))
+  const { firstLoad, peak, p } = fall(belay, tie)
+  assert.ok(firstLoad > 1.2 && firstLoad < 1.5, `loaded after ${firstLoad} m`)
+  assert.ok(peak > weight && p.y < guide.y)
+})
+
+test('the last guide is a top piton, ahead of the cams on both strands until reset', () => {
+  const belay = new Belay(flat)
+  const lower = new Vector3(-0.23, 1.48, 0.16)
+  const higher = new Vector3(0.08, 3.12, 0.18)
+  const tie = new Vector3(0.1, 3.95, 0.22)
+  belay.reset(start)
+  const station = belay.line().at(-1)!.clone()
+  assert.ok(station.y < start.y)
+  assert.equal(belay.pitons.length, 2)
+  for (const piton of belay.pitons) {
+    belay.route([lower, higher], tie)
+    assert.ok(!belay.line().some((p) => p.equals(piton)))
+    belay.clip(piton, tie)
+    const path = belay.line()
+    const indices = [tie, piton, higher, lower, station].map((q) => path.findIndex((p) => p.equals(q)))
+    assert.ok(
+      indices.every((k, i) => (i ? k > indices[i - 1] : k === 0)),
+      indices.join(','),
+    )
+    const other = new ReturnStrand(flat, station)
+    other.draw(tie, path, [lower, higher])
+    assert.ok(other.points.some((p) => p.knot && p.position.equals(piton)))
+    belay.reset(start)
+    assert.ok(!belay.clipped && belay.line().every((p) => p.y <= start.y))
+  }
+})
+
 test('two knots transfer their combined loads and the distributed rope weight to one station', () => {
   const lower = new Attachment(0, 74).at(new Vector3(0, 1, 0.15))
   const upper = new Attachment(1.8, 62).at(new Vector3(0, 2.8, 0.15))
